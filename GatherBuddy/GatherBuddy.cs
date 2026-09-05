@@ -100,6 +100,7 @@ public partial class GatherBuddy : IDalamudPlugin
 
     internal readonly GatherBuddyIpc Ipc;
     internal readonly AutomationIpc  AutomationIpc;
+    internal readonly CraftingIpc    CraftingIpc;
     //    internal readonly WotsitIpc Wotsit;
 
     public GatherBuddy(IDalamudPluginInterface pluginInterface)
@@ -211,6 +212,7 @@ public partial class GatherBuddy : IDalamudPlugin
 
             Ipc = new GatherBuddyIpc(this);
             AutomationIpc = new AutomationIpc(this);
+            CraftingIpc = new CraftingIpc(this);
             CheckForOGGB();
             //Wotsit = new WotsitIpc();
         }
