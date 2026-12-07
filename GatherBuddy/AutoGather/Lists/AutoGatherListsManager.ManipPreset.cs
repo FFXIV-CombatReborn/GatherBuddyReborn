@@ -521,51 +521,14 @@ public partial class AutoGatherListsManager
     }
 
     public bool RemoveCompletedItemFromLists(IGatherable item)
-    {
-        var removedAny = false;
-        foreach (var list in _fileSystem.Values)
-        {
-            if (!list.Enabled || !list.RemoveCompletedItems || list.Fallback)
-            {
-                continue;
-            }
-
-            if (!list.EnabledItems.TryGetValue(item, out var itemEnabled) || !itemEnabled)
-            {
-                continue;
-            }
-
-            var totalCount = item.GetTotalCount(list.UsesRetainerInventory);
-            if (!list.Quantities.TryGetValue(item, out var quantity) || totalCount < quantity)
-            {
-                continue;
-            }
-
-            var index = list.Items.IndexOf(item);
-            if (index < 0)
-            {
-                continue;
-            }
-
-            GatherBuddy.Log.Debug(
-                $"[Auto-Gather] Auto-removing completed item '{item.Name[GatherBuddy.Language]}' from list '{list.Name}' ({totalCount}/{quantity}).");
-            list.RemoveAt(index);
-            removedAny = true;
-        }
-
-        if (!removedAny)
-        {
-            return false;
-        }
-
-        Save();
-        SetActiveItems();
-        return true;
-    }
+        => RemoveCompletedItemsFromLists(item);
 
     public bool RemoveCompletedItemsFromLists()
+        => RemoveCompletedItemsFromLists(null);
+
+    private bool RemoveCompletedItemsFromLists(IGatherable? onlyItem)
     {
-        if (!RemoveCompletedItemsFromEnabledLists())
+        if (!RemoveCompletedItemsFromEnabledLists(onlyItem))
         {
             return false;
         }
@@ -575,39 +538,42 @@ public partial class AutoGatherListsManager
         return true;
     }
 
-    private bool RemoveCompletedItemsFromEnabledLists()
+    private bool RemoveCompletedItemsFromEnabledLists(IGatherable? onlyItem)
     {
+        HashSet<IGatherable>? completed = null;
         var removedAny = false;
         foreach (var list in _fileSystem.Values)
         {
             if (!list.Enabled || !list.RemoveCompletedItems || list.Fallback)
             {
                 continue;
+            }
+
+            if (completed == null)
+            {
+                completed = [];
+                foreach (var (item, quantity) in _activeItems)
+                {
+                    if ((onlyItem == null || item == onlyItem) && item.GetTotalCount(UsesRetainerInventory(item)) >= quantity)
+                    {
+                        completed.Add(item);
+                    }
+                }
+                if (completed.Count == 0)
+                {
+                    return false;
+                }
             }
 
             for (var i = list.Items.Count - 1; i >= 0; --i)
             {
                 var item = list.Items[i];
-                if (!list.EnabledItems.TryGetValue(item, out var itemEnabled) || !itemEnabled)
+                if (completed.Contains(item) && list.EnabledItems.TryGetValue(item, out var enabled) && enabled)
                 {
-                    continue;
+                    GatherBuddy.Log.Debug($"[Auto-Gather] Auto-removing completed item '{item.Name[GatherBuddy.Language]}' from list '{list.Name}'.");
+                    list.RemoveAt(i);
+                    removedAny = true;
                 }
-
-                if (!list.Quantities.TryGetValue(item, out var quantity))
-                {
-                    continue;
-                }
-
-                var totalCount = item.GetTotalCount(list.UsesRetainerInventory);
-                if (totalCount < quantity)
-                {
-                    continue;
-                }
-
-                GatherBuddy.Log.Debug(
-                    $"[Auto-Gather] Auto-removing completed item '{item.Name[GatherBuddy.Language]}' from list '{list.Name}' ({totalCount}/{quantity}).");
-                list.RemoveAt(i);
-                removedAny = true;
             }
         }
 

@@ -32,6 +32,23 @@ public class AutoHookPresetBuilder
         return InventoryManager.Instance()->GetInventoryItemCount(itemRowId < 100000 ? itemRowId : itemRowId - 100000, itemRowId >= 100000);
     }
 
+    private static uint ResolveEffectiveBaitId(uint baitId)
+    {
+        if (GetInventoryItemCount(baitId) > 0)
+        {
+            return baitId;
+        }
+
+        if (GetInventoryItemCount(VersatileLureId) > 0)
+        {
+            GatherBuddy.Log.Warning($"[AutoHook] User does not have bait {baitId} in inventory, using Versatile Lure ({VersatileLureId}) instead");
+            return VersatileLureId;
+        }
+
+        GatherBuddy.Log.Warning($"[AutoHook] User has neither bait {baitId} nor Versatile Lure ({VersatileLureId}) in inventory. AutoHook will not cast until the bait is restocked");
+        return baitId;
+    }
+
     private static bool GetFishingToggleConfig(ConfigPreset? gbrPreset, Func<ConfigPreset.FishingActionsRec, ConfigPreset.ToggleConfig> selector,
         bool fallbackEnabled)
         => gbrPreset == null ? fallbackEnabled : selector(gbrPreset.FishingActions).Enabled;
@@ -321,12 +338,7 @@ public class AutoHookPresetBuilder
                 continue;
             }
 
-            var effectiveBaitId = baitId;
-            if (GetInventoryItemCount(baitId) == 0)
-            {
-                GatherBuddy.Log.Warning($"[AutoHook] User does not have bait {baitId} in inventory, using Versatile Lure ({VersatileLureId}) instead");
-                effectiveBaitId = VersatileLureId;
-            }
+            var effectiveBaitId = ResolveEffectiveBaitId(baitId);
 
             if (actualBaitId == null)
             {
@@ -421,12 +433,7 @@ public class AutoHookPresetBuilder
                 continue;
             }
 
-            var effectiveBaitId = baitId;
-            if (GetInventoryItemCount(baitId) == 0)
-            {
-                GatherBuddy.Log.Warning($"[AutoHook] User does not have bait {baitId} in inventory, using Versatile Lure ({VersatileLureId}) instead");
-                effectiveBaitId = VersatileLureId;
-            }
+            var effectiveBaitId = ResolveEffectiveBaitId(baitId);
 
             if (actualBaitId == null)
             {
@@ -502,12 +509,7 @@ public class AutoHookPresetBuilder
                 continue;
             }
 
-            var effectiveBaitId = baitId;
-            if (GetInventoryItemCount(baitId) == 0)
-            {
-                GatherBuddy.Log.Warning($"[AutoHook] User does not have bait {baitId} in inventory, using Versatile Lure ({VersatileLureId}) instead");
-                effectiveBaitId = VersatileLureId;
-            }
+            var effectiveBaitId = ResolveEffectiveBaitId(baitId);
 
             if (actualBaitId == null)
             {
@@ -586,8 +588,8 @@ public class AutoHookPresetBuilder
         }
 
         var biteTimers = GatherBuddy.BiteTimerService.GetBiteTimers(fish.ItemId);
-        var minTime = biteTimers?.WhiskerMin ?? 0;
-        var maxTime = biteTimers?.WhiskerMax ?? 0;
+        var minTime = biteTimers?.Min ?? 0;
+        var maxTime = biteTimers != null ? biteTimers.Max + 1 : 0;
 
         var requiredLure = fish.Lure != Lure.None ? fish.Lure : (Lure?)null;
         if (configureLures)

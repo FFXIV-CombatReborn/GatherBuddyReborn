@@ -3,7 +3,7 @@
   "Name": "GatherBuddy Reborn",
   "InternalName": "GatherBuddyReborn",
   "RepoUrl": "https://github.com/FFXIV-CombatReborn/GatherBuddyReborn",
-  "Description": "Adds commands to simplify gathering by finding nodes and fish and their locations via item name and a UI to keep track of special uptime and weather conditions. Also automatically gathers items based on these conditions using lists that you specify. Automated gathering requires vnavmesh.",
+  "Description": "Adds commands that find gathering nodes, fish and their locations by item name, and a UI that tracks special uptimes and weather. It can also gather the items on your lists automatically when those conditions are met. Automated gathering requires vnavmesh.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "TestingDalamudApiLevel": 15,

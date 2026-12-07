@@ -515,13 +515,13 @@ public static class RaphaelAssessmentService
     private static string BuildReadySummary(RaphaelAssessmentOutcome outcome, int hqChance)
         => outcome switch
         {
-            RaphaelAssessmentOutcome.FullQuality => "Validated — completes with full quality and progress.",
-            RaphaelAssessmentOutcome.CollectibleTier3 => "Validated — reaches collectible tier 3.",
-            RaphaelAssessmentOutcome.CollectibleTier2 => "Validated — reaches collectible tier 2.",
-            RaphaelAssessmentOutcome.CollectibleTier1 => "Validated — reaches collectible tier 1.",
-            RaphaelAssessmentOutcome.MinimumQualityMet => "Validated — meets the required quality target.",
-            RaphaelAssessmentOutcome.NoQualityRequired => "Validated — completes progress. No quality target is required.",
-            RaphaelAssessmentOutcome.PartialQuality => $"Validated — completes progress at {hqChance}% HQ chance.",
+            RaphaelAssessmentOutcome.FullQuality => "Validated: completes with full quality and progress.",
+            RaphaelAssessmentOutcome.CollectibleTier3 => "Validated: reaches collectible tier 3.",
+            RaphaelAssessmentOutcome.CollectibleTier2 => "Validated: reaches collectible tier 2.",
+            RaphaelAssessmentOutcome.CollectibleTier1 => "Validated: reaches collectible tier 1.",
+            RaphaelAssessmentOutcome.MinimumQualityMet => "Validated: meets the required quality target.",
+            RaphaelAssessmentOutcome.NoQualityRequired => "Validated: completes progress. No quality target is required.",
+            RaphaelAssessmentOutcome.PartialQuality => $"Validated: completes progress at {hqChance}% HQ chance.",
             RaphaelAssessmentOutcome.FailedDurability => "Raphael generated a solve, but simulation fails on durability.",
             RaphaelAssessmentOutcome.FailedQualityRequirement => "Raphael generated a solve, but simulation misses the quality target.",
             RaphaelAssessmentOutcome.Incomplete => "Raphael generated a solve, but simulation does not finish the craft.",

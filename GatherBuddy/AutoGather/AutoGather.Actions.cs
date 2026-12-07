@@ -300,13 +300,16 @@ namespace GatherBuddy.AutoGather
                 {
                     case FishingState.None:
                     case FishingState.PoleReady:
-                        HandleReady(target, config);
+                        HandleReady(target, state);
+                        break;
+                    default:
+                        OnAutoHookFishingActive();
                         break;
                 }
             }
         }
 
-        private void HandleReady(GatherTarget target, ConfigPreset config)
+        private void HandleReady(GatherTarget target, FishingState state)
         {
             LureSuccess = false;
 
@@ -329,6 +332,8 @@ namespace GatherBuddy.AutoGather
                     EnqueueActionWithDelay(() => UseAction(Actions.Snagging));
                     return;
                 }
+
+                EnsureAutoHookCasting(target, state);
 
                 var autoStartIsOn = AutoHook.GetAutoStartFishing?.Invoke() == true;
                 if (autoStartIsOn)

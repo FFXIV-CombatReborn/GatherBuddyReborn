@@ -307,7 +307,7 @@ public class GatherGroupManager
                 {
                     Title = "GatherBuddy Error",
                     Content =
-                        "Failed to load some gather groups. See the plugin log for more details. This is not saved, if it keeps happening you need to manually change an Gather Group to cause a save.",
+                        "Failed to load some gather groups. See the plugin log for more details. The file is not rewritten automatically. If this keeps happening, change any gather group by hand to force a save.",
                     MinimizedText = "Failed to load gather groups.",
                     Type = NotificationType.Error,
                 });

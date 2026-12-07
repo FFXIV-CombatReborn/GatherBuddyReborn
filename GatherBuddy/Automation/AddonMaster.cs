@@ -67,21 +67,9 @@ public static unsafe class AddonMaster
 
         public void Yes()
         {
-            if (Addon->YesButton != null)
+            if (Addon->YesButton != null && Addon->YesButton->IsEnabled)
             {
-                if (!Addon->YesButton->IsEnabled)
-                {
-                    GatherBuddy.Log.Debug($"[AddonMaster.SelectYesno] Force enabling Yes button");
-                    var flagsPtr = (ushort*)&Addon->YesButton->AtkComponentBase.OwnerNode->AtkResNode.NodeFlags;
-                    *flagsPtr ^= 1 << 5;
-                }
-                GatherBuddy.Log.Debug($"[AddonMaster.SelectYesno] Firing callback(0) on SelectYesno - Base ready: {Base->IsReady}");
                 Callback.Fire(Base, true, 0);
-                GatherBuddy.Log.Debug("[AddonMaster.SelectYesno] Callback fired");
-            }
-            else
-            {
-                GatherBuddy.Log.Warning("[AddonMaster.SelectYesno] YesButton is null");
             }
         }
 

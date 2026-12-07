@@ -48,7 +48,7 @@ public partial class GatherBuddy
 
         _commands["/gather"] = new CommandInfo(OnGather)
         {
-            HelpMessage = "Mark the nearest node containing the item supplied, teleport to the nearest aetheryte, equip appropriate gear.\n"
+            HelpMessage = "Mark the nearest node containing the item supplied, teleport to the nearest aetheryte and equip appropriate gear.\n"
               + "You can use 'alarm' to gather the last triggered alarm or 'next' to gather the same item as before, but in the next-best location.",
             ShowInHelp = true,
         };
@@ -56,14 +56,14 @@ public partial class GatherBuddy
         _commands["/gatherbtn"] = new CommandInfo(OnGatherBtn)
         {
             HelpMessage =
-                "Mark the nearest botanist node containing the item supplied, teleport to the nearest aetheryte, equip appropriate gear.",
+                "Mark the nearest botanist node containing the item supplied, teleport to the nearest aetheryte and equip appropriate gear.",
             ShowInHelp = true,
         };
 
         _commands["/gathermin"] = new CommandInfo(OnGatherMin)
         {
             HelpMessage =
-                "Mark the nearest miner node containing the item supplied, teleport to the nearest aetheryte, equip appropriate gear.",
+                "Mark the nearest miner node containing the item supplied, teleport to the nearest aetheryte and equip appropriate gear.",
             ShowInHelp = true,
         };
 
@@ -93,7 +93,7 @@ public partial class GatherBuddy
 
         _commands["/vulcan"] = new CommandInfo(OnVulcan)
         {
-            HelpMessage = "Open the Vulcan crafting interface. Use with a list ID/name to jump to that list, or 'craft <recipeId|name> [qty]' to start the full gather+craft pipeline immediately.",
+            HelpMessage = "Open the Vulcan crafting interface. Use with a list ID/name to jump to that list, or 'craft <recipeId|name> [qty]' to gather the materials and craft it right away.",
             ShowInHelp = true,
         };
 

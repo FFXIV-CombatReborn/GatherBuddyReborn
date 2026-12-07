@@ -175,18 +175,15 @@ namespace GatherBuddy.AutoGather
             var hSeparation = Vector2.Distance(gameObject.Position.ToVector2(), Player.Position.ToVector2());
             var vSeparation = Math.Abs(gameObject.Position.Y - Player.Position.Y);
 
-            if (hSeparation < 3.5)
+            if (hSeparation < 3.5 && vSeparation < 3)
             {
-                if (vSeparation < 3)
+                if (Dalamud.Conditions[ConditionFlag.Mounted])
                 {
-                    if (Dalamud.Conditions[ConditionFlag.Mounted])
-                    {
-                        EnqueueDismount();
-                    }
-                    else
-                    {
-                        EnqueueSpearfishingNodeInteraction(gameObject, targetFish, expectedSpot);
-                    }
+                    EnqueueDismount();
+                }
+                else
+                {
+                    EnqueueSpearfishingNodeInteraction(gameObject, targetFish, expectedSpot);
                 }
 
                 if (!Dalamud.Conditions[ConditionFlag.Diving])
