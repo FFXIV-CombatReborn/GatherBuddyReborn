@@ -11,7 +11,6 @@ using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using DalamudObjectKind = global::Dalamud.Game.ClientState.Objects.Enums.ObjectKind;
 using ValueType = FFXIVClientStructs.FFXIV.Component.GUI.AtkValueType;
@@ -558,7 +557,7 @@ public static class VendorInteractionHelper
         }
 
         var reader = new VendorGrandCompanyExchangeReader(addon);
-        var targetItem = reader.Items.FirstOrDefault(item => item.ItemId == requestedItemId);
+        var targetItem = reader.Items.Find(item => item.ItemId == requestedItemId);
         if (targetItem == null)
         {
             error = $"Could not find requested item {requestedItemId} in live GrandCompanyExchange rows.";
@@ -850,7 +849,7 @@ public static class VendorInteractionHelper
         {
             return fateShopSheet != null
                 && fateShopSheet.TryGetRow(menuEntry.RowId, out var fateShop)
-                && fateShop.SpecialShop.Any(specialShop => specialShop.RowId == shopId);
+                && ContainsSpecialShop(fateShop, shopId);
         }
 
         if (menuEntry.RowId != npcId || fateShopSheet == null || !fateShopSheet.TryGetRow(menuEntry.RowId, out var npcFateShop))
@@ -858,13 +857,26 @@ public static class VendorInteractionHelper
             return false;
         }
 
-        var matched = npcFateShop.SpecialShop.Any(specialShop => specialShop.RowId == shopId);
+        var matched = ContainsSpecialShop(npcFateShop, shopId);
         if (matched)
         {
             GatherBuddy.Log.Debug($"[VendorInteractionHelper] Matched special shop {shopId} via untyped FateShop row {menuEntry.RowId} for vendor {npcId}");
         }
 
         return matched;
+    }
+
+    private static bool ContainsSpecialShop(FateShop fateShop, uint shopId)
+    {
+        foreach (var specialShop in fateShop.SpecialShop)
+        {
+            if (specialShop.RowId == shopId)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string DescribeMenuShopType(VendorMenuShopType shopType)
@@ -882,10 +894,15 @@ public static class VendorInteractionHelper
     private static unsafe bool TryGetVisibleMenuRowIds(uint npcId, IReadOnlyList<RowRef> menuEntries, out List<uint> visibleMenuRowIds)
     {
         visibleMenuRowIds = [];
-        var candidateRowIds = menuEntries
-            .Where(entry => IsSelectableMenuEntry(npcId, entry))
-            .Select(entry => entry.RowId)
-            .ToHashSet();
+        var candidateRowIds = new HashSet<uint>();
+        foreach (var entry in menuEntries)
+        {
+            if (IsSelectableMenuEntry(npcId, entry))
+            {
+                candidateRowIds.Add(entry.RowId);
+            }
+        }
+
         if (candidateRowIds.Count == 0)
         {
             return false;

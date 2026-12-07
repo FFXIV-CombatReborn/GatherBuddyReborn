@@ -10,7 +10,6 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
 using System.Numerics;
 using FishingSpot = GatherBuddy.Classes.FishingSpot;
 
@@ -58,7 +57,19 @@ public partial class FishRecord
     public const int Version2ByteLength = 4 + 4 + 4 + 4 + 4 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 4 + 4 + 4 + 4 + 16 + 4;
     public const int ByteLength = Version2ByteLength;
 
-    public static readonly Effects ValidEffects = Enum.GetValues<Effects>().Aggregate((a, b) => a | b);
+    public static readonly Effects ValidEffects = CombineAllEffects();
+
+    private static Effects CombineAllEffects()
+    {
+        var values = Enum.GetValues<Effects>();
+        var result = values[0];
+        for (var i = 1; i < values.Length; i++)
+        {
+            result |= values[i];
+        }
+
+        return result;
+    }
 
 
     [Key(0)]

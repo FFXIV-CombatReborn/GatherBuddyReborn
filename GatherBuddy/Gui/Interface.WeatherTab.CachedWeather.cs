@@ -1,6 +1,5 @@
 ﻿using Dalamud.Interface.Textures;
 using GatherBuddy.Weather;
-using System.Linq;
 
 namespace GatherBuddy.Gui;
 
@@ -33,7 +32,7 @@ public partial class Interface
         }
 
         public static CachedWeather[] CreateWeatherCache()
-            => [.. GatherBuddy.WeatherManager.UniqueZones.Select(t =>
+            => [.. GatherBuddy.WeatherManager.UniqueZones.ConvertAll(t =>
             {
                 var ret = new CachedWeather(t);
                 ret.Update();

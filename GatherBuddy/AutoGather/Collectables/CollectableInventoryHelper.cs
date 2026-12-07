@@ -3,7 +3,6 @@ using GatherBuddy.Config;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -98,13 +97,19 @@ public static class CollectableInventoryHelper
         }
 
         var items = new List<CollectableTurnInItem>();
-        foreach (var group in ItemHelper.GetCurrentInventoryItems()
-                     .Where(item => item.IsCollectable && turnInItemMetadata.ContainsKey(item.BaseItemId))
-                     .GroupBy(item => item.BaseItemId)
-                     .OrderBy(group => group.Key))
+        var counts = new SortedDictionary<uint, int>();
+        foreach (var item in ItemHelper.GetCurrentInventoryItems())
         {
-            var metadata = turnInItemMetadata[group.Key];
-            items.Add(new CollectableTurnInItem(group.Key, metadata.ItemName, group.Count(), metadata.JobId));
+            if (item.IsCollectable && turnInItemMetadata.ContainsKey(item.BaseItemId))
+            {
+                counts[item.BaseItemId] = counts.TryGetValue(item.BaseItemId, out var existing) ? existing + 1 : 1;
+            }
+        }
+
+        foreach (var (baseItemId, count) in counts)
+        {
+            var metadata = turnInItemMetadata[baseItemId];
+            items.Add(new CollectableTurnInItem(baseItemId, metadata.ItemName, count, metadata.JobId));
         }
 
         return items;
@@ -125,8 +130,14 @@ public static class CollectableInventoryHelper
             return new CollectableTurnInThresholdState(0, usedSlots, totalSlots, false, config.UseInventoryFullThreshold);
         }
 
-        var collectableCount = ItemHelper.GetCurrentInventoryItems()
-            .Count(item => item.IsCollectable && turnInItemMetadata.ContainsKey(item.BaseItemId));
+        var collectableCount = 0;
+        foreach (var item in ItemHelper.GetCurrentInventoryItems())
+        {
+            if (item.IsCollectable && turnInItemMetadata.ContainsKey(item.BaseItemId))
+            {
+                collectableCount++;
+            }
+        }
 
         var thresholdReached = false;
         if (config.UseInventoryFullThreshold)
@@ -258,9 +269,18 @@ public static class CollectableInventoryHelper
         }
 
         var fishSheet = Dalamud.GameData.GetExcelSheet<FishParameter>();
-        _fishItemIds = fishSheet == null
-            ? []
-            : [.. fishSheet.Select(row => row.Item.RowId).Where(itemId => itemId != 0)];
+        _fishItemIds = [];
+        if (fishSheet != null)
+        {
+            foreach (var row in fishSheet)
+            {
+                if (row.Item.RowId != 0)
+                {
+                    _fishItemIds.Add(row.Item.RowId);
+                }
+            }
+        }
+
         return _fishItemIds;
     }
 

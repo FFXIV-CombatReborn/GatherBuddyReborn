@@ -2,7 +2,6 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 
 namespace GatherBuddy.Plugin;
@@ -203,9 +202,7 @@ internal static class EzIPC
                 {
                     var p1Type = method.GetParameters()[0].ParameterType;
                     var providerType = typeof(ICallGateProvider<,>).MakeGenericType(p1Type, typeof(object));
-                    var getProviderMethod = typeof(IDalamudPluginInterface)
-                        .GetMethods()
-                        .First(m => m.Name == "GetIpcProvider" && m.GetGenericArguments().Length == 2)
+                    var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", 2)
                         .MakeGenericMethod(p1Type, typeof(object));
                     var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
 
@@ -227,8 +224,8 @@ internal static class EzIPC
 
     private static void RegisterFuncProvider(string name, MethodInfo method, object? instance, ParameterInfo[] parameters, Type returnType)
     {
-        var paramTypes = parameters.Select(p => p.ParameterType).ToArray();
-        var allTypes = paramTypes.Concat(new[] { returnType }).ToArray();
+        var paramTypes = Array.ConvertAll(parameters, p => p.ParameterType);
+        Type[] allTypes = [.. paramTypes, returnType];
 
         Type providerType;
         Type delegateType;
@@ -248,9 +245,7 @@ internal static class EzIPC
             return;
         }
 
-        var getProviderMethod = typeof(IDalamudPluginInterface)
-            .GetMethods()
-            .First(m => m.Name == "GetIpcProvider" && m.GetGenericArguments().Length == allTypes.Length)
+        var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", allTypes.Length)
             .MakeGenericMethod(allTypes);
         var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
         var func = Delegate.CreateDelegate(delegateType, instance, method);
@@ -263,6 +258,19 @@ internal static class EzIPC
                 baseProvider.UnregisterFunc();
             }
         });
+    }
+
+    private static MethodInfo FindPluginInterfaceMethod(string name, int genericArity)
+    {
+        foreach (var m in typeof(IDalamudPluginInterface).GetMethods())
+        {
+            if (m.Name == name && m.GetGenericArguments().Length == genericArity)
+            {
+                return m;
+            }
+        }
+
+        throw new InvalidOperationException($"No {name} method with {genericArity} generic arguments found.");
     }
 
     private static object? CreateSubscriber(string name, Type delegateType)
@@ -285,9 +293,7 @@ internal static class EzIPC
         {
             var t1 = genericArgs[0];
             var providerType = typeof(ICallGateSubscriber<,>).MakeGenericType(t1, typeof(object));
-            var getSubMethod = typeof(IDalamudPluginInterface)
-                .GetMethods()
-                .First(m => m.Name == "GetIpcSubscriber" && m.GetGenericArguments().Length == 2)
+            var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 2)
                 .MakeGenericMethod(t1, typeof(object));
             var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
             var invokeMethod = providerType.GetMethod("InvokeAction");
@@ -296,11 +302,9 @@ internal static class EzIPC
 
         if (genericDef == typeof(Action<,>))
         {
-            var types = genericArgs.Concat(new[] { typeof(object) }).ToArray();
+            Type[] types = [.. genericArgs, typeof(object)];
             var providerType = typeof(ICallGateSubscriber<,,>).MakeGenericType(types);
-            var getSubMethod = typeof(IDalamudPluginInterface)
-                .GetMethods()
-                .First(m => m.Name == "GetIpcSubscriber" && m.GetGenericArguments().Length == types.Length)
+            var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", types.Length)
                 .MakeGenericMethod(types);
             var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
             var invokeMethod = providerType.GetMethod("InvokeAction");
@@ -311,9 +315,7 @@ internal static class EzIPC
         {
             var tRet = genericArgs[0];
             var providerType = typeof(ICallGateSubscriber<>).MakeGenericType(tRet);
-            var getSubMethod = typeof(IDalamudPluginInterface)
-                .GetMethods()
-                .First(m => m.Name == "GetIpcSubscriber" && m.GetGenericArguments().Length == 1)
+            var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 1)
                 .MakeGenericMethod(tRet);
             var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
             var invokeMethod = providerType.GetMethod("InvokeFunc");
@@ -325,9 +327,7 @@ internal static class EzIPC
             var t1 = genericArgs[0];
             var tRet = genericArgs[1];
             var providerType = typeof(ICallGateSubscriber<,>).MakeGenericType(t1, tRet);
-            var getSubMethod = typeof(IDalamudPluginInterface)
-                .GetMethods()
-                .First(m => m.Name == "GetIpcSubscriber" && m.GetGenericArguments().Length == 2)
+            var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 2)
                 .MakeGenericMethod(t1, tRet);
             var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
             var invokeMethod = providerType.GetMethod("InvokeFunc");
@@ -340,9 +340,7 @@ internal static class EzIPC
             var t2 = genericArgs[1];
             var tRet = genericArgs[2];
             var providerType = typeof(ICallGateSubscriber<,,>).MakeGenericType(t1, t2, tRet);
-            var getSubMethod = typeof(IDalamudPluginInterface)
-                .GetMethods()
-                .First(m => m.Name == "GetIpcSubscriber" && m.GetGenericArguments().Length == 3)
+            var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 3)
                 .MakeGenericMethod(t1, t2, tRet);
             var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
             var invokeMethod = providerType.GetMethod("InvokeFunc");
@@ -356,9 +354,7 @@ internal static class EzIPC
             var t3 = genericArgs[2];
             var tRet = genericArgs[3];
             var providerType = typeof(ICallGateSubscriber<,,,>).MakeGenericType(t1, t2, t3, tRet);
-            var getSubMethod = typeof(IDalamudPluginInterface)
-                .GetMethods()
-                .First(m => m.Name == "GetIpcSubscriber" && m.GetGenericArguments().Length == 4)
+            var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 4)
                 .MakeGenericMethod(t1, t2, t3, tRet);
             var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
             var invokeMethod = providerType.GetMethod("InvokeFunc");
@@ -373,9 +369,7 @@ internal static class EzIPC
             var t4 = genericArgs[3];
             var tRet = genericArgs[4];
             var providerType = typeof(ICallGateSubscriber<,,,,>).MakeGenericType(t1, t2, t3, t4, tRet);
-            var getSubMethod = typeof(IDalamudPluginInterface)
-                .GetMethods()
-                .First(m => m.Name == "GetIpcSubscriber" && m.GetGenericArguments().Length == 5)
+            var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 5)
                 .MakeGenericMethod(t1, t2, t3, t4, tRet);
             var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
             var invokeMethod = providerType.GetMethod("InvokeFunc");
@@ -405,9 +399,7 @@ internal static class EzIPC
         {
             var t1 = genericArgs[0];
             var providerType = typeof(ICallGateProvider<,>).MakeGenericType(t1, typeof(object));
-            var getProviderMethod = typeof(IDalamudPluginInterface)
-                .GetMethods()
-                .First(m => m.Name == "GetIpcProvider" && m.GetGenericArguments().Length == 2)
+            var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", 2)
                 .MakeGenericMethod(t1, typeof(object));
             var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
             var sendMessageMethod = providerType.GetMethod("SendMessage");

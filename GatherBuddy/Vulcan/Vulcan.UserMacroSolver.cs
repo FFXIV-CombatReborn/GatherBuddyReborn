@@ -1,7 +1,6 @@
 using GatherBuddy.Crafting;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 
 namespace GatherBuddy.Vulcan;
@@ -89,11 +88,19 @@ public class UserMacroSolver : Solver
         _macro = macro ?? throw new ArgumentNullException(nameof(macro));
         _craft = craft ?? throw new ArgumentNullException(nameof(craft));
 
-        var fallbackDesc = CraftingProcessor.GetAvailableSolversForCraft(craft)
-            .Where(d => d.Def is not UserMacroSolverDefinition)
-            .MaxBy(d => d.Priority);
-        _fallback = fallbackDesc == default ? null : fallbackDesc.CreateSolver(craft);
-        GatherBuddy.Log.Debug($"[UserMacroSolver] Fallback solver: {(fallbackDesc == default ? "none" : fallbackDesc.Name)}");
+        ISolverDefinition.Desc fallbackDesc = default;
+        var hasFallback = false;
+        foreach (var d in CraftingProcessor.GetAvailableSolversForCraft(craft))
+        {
+            if (d.Def is not UserMacroSolverDefinition && (!hasFallback || d.Priority > fallbackDesc.Priority))
+            {
+                fallbackDesc = d;
+                hasFallback = true;
+            }
+        }
+
+        _fallback = !hasFallback ? null : fallbackDesc.CreateSolver(craft);
+        GatherBuddy.Log.Debug($"[UserMacroSolver] Fallback solver: {(!hasFallback ? "none" : fallbackDesc.Name)}");
     }
 
     internal UserMacroSolver(UserMacro macro, CraftState craft, Solver? fallback)

@@ -5,7 +5,6 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Text;
 
 namespace GatherBuddy.Alarms;
@@ -27,7 +26,7 @@ public class AlarmGroup
         {
             Name = Name,
             Description = Description,
-            Alarms = [.. Alarms.Select(a => a.Clone())],
+            Alarms = Alarms.ConvertAll(a => a.Clone()),
             Enabled = false,
         };
 
@@ -36,9 +35,10 @@ public class AlarmGroup
         Name = group.Name;
         Description = group.Description;
         Alarms = [with(group.Nodes.Count)];
-        foreach (var node in group.Nodes.Where(n => n.Item.InternalLocationId > 0))
+        foreach (var node in group.Nodes)
         {
-            if (Alarms.Any(a => a.Item.ItemId == node.Item.ItemId && a.PreferLocation == node.PreferLocation))
+            if (node.Item.InternalLocationId <= 0
+             || Alarms.Exists(a => a.Item.ItemId == node.Item.ItemId && a.PreferLocation == node.PreferLocation))
             {
                 continue;
             }
@@ -57,12 +57,19 @@ public class AlarmGroup
     {
         Name = preset.Name;
         Description = preset.Description;
-        Alarms = [.. preset.Items.Where(i => i.InternalLocationId > 0).Select(i => new Alarm(i)
+        Alarms = [];
+        foreach (var i in preset.Items)
         {
-            Enabled = true,
-            Name = string.Empty,
-            PrintMessage = true,
-        })];
+            if (i.InternalLocationId > 0)
+            {
+                Alarms.Add(new Alarm(i)
+                {
+                    Enabled = true,
+                    Name = string.Empty,
+                    PrintMessage = true,
+                });
+            }
+        }
     }
 
     internal struct Config
@@ -78,13 +85,13 @@ public class AlarmGroup
             Name = group.Name;
             Description = group.Description;
             Enabled = group.Enabled;
-            Alarms = group.Alarms.Select(a => new Alarm.Config(a));
+            Alarms = group.Alarms.ConvertAll(a => new Alarm.Config(a));
         }
 
         internal string ToBase64()
         {
             var json = JsonConvert.SerializeObject(this);
-            var bytes = Encoding.UTF8.GetBytes(json).Prepend(CurrentVersion).ToArray();
+            byte[] bytes = [CurrentVersion, .. Encoding.UTF8.GetBytes(json)];
             return Functions.CompressedBase64(bytes);
         }
 

@@ -1,7 +1,6 @@
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 
 namespace GatherBuddy.AutoGather.Collectables;
@@ -123,9 +122,14 @@ public static class ItemJobResolver
             return;
         }
 
-        var itemIdsByGatheringItemId = gatheringItemSheet
-            .Where(item => item.RowId != 0 && item.Item.RowId != 0)
-            .ToDictionary(item => item.RowId, item => item.Item.RowId);
+        var itemIdsByGatheringItemId = new Dictionary<uint, uint>();
+        foreach (var item in gatheringItemSheet)
+        {
+            if (item.RowId != 0 && item.Item.RowId != 0)
+            {
+                itemIdsByGatheringItemId.Add(item.RowId, item.Item.RowId);
+            }
+        }
 
         foreach (var gatheringPointBase in gatheringPointBaseSheet)
         {
@@ -150,29 +154,32 @@ public static class ItemJobResolver
             return;
         }
 
-        foreach (var gatheringPoint in gatheringItemPointSheet.SelectMany(sheet => sheet))
+        foreach (var subrows in gatheringItemPointSheet)
         {
-            if (!itemIdsByGatheringItemId.TryGetValue(gatheringPoint.RowId, out var itemId))
+            foreach (var gatheringPoint in subrows)
             {
-                continue;
-            }
+                if (!itemIdsByGatheringItemId.TryGetValue(gatheringPoint.RowId, out var itemId))
+                {
+                    continue;
+                }
 
-            var gp = gatheringPoint.GatheringPoint.ValueNullable;
-            if (gp == null)
-            {
-                continue;
-            }
+                var gp = gatheringPoint.GatheringPoint.ValueNullable;
+                if (gp == null)
+                {
+                    continue;
+                }
 
-            var baseRow = gp.Value.GatheringPointBase.ValueNullable;
-            if (baseRow == null)
-            {
-                continue;
-            }
+                var baseRow = gp.Value.GatheringPointBase.ValueNullable;
+                if (baseRow == null)
+                {
+                    continue;
+                }
 
-            var jobId = MapTypeToJob(baseRow.Value);
-            if (jobId >= 0)
-            {
-                jobIdsByItemId[itemId] = jobId;
+                var jobId = MapTypeToJob(baseRow.Value);
+                if (jobId >= 0)
+                {
+                    jobIdsByItemId[itemId] = jobId;
+                }
             }
         }
     }

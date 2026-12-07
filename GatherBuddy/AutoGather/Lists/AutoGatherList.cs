@@ -8,7 +8,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Text;
 
 namespace GatherBuddy.AutoGather.Lists;
@@ -182,10 +181,10 @@ public class AutoGatherList
     {
         public const byte CurrentVersion = 6;
 
-        public uint[] ItemIds = [.. list.Items.Select(i => i.ItemId)];
-        public Dictionary<uint, uint> Quantities = list.Quantities.ToDictionary(v => v.Key.ItemId, v => v.Value);
-        public Dictionary<uint, uint> PrefferedLocations = list.PreferredLocations.ToDictionary(v => v.Key.ItemId, v => v.Value.Id);
-        public Dictionary<uint, bool> EnabledItems = list.EnabledItems.ToDictionary(v => v.Key.ItemId, v => v.Value);
+        public uint[] ItemIds = ToItemIds(list.Items);
+        public Dictionary<uint, uint> Quantities = ToItemIdDictionary(list.Quantities);
+        public Dictionary<uint, uint> PrefferedLocations = ToLocationIdDictionary(list.PreferredLocations);
+        public Dictionary<uint, bool> EnabledItems = ToItemIdDictionary(list.EnabledItems);
         public string Name = list.Name;
         public string Description = list.Description;
         public string FolderPath = list.FolderPath;
@@ -194,10 +193,43 @@ public class AutoGatherList
         public bool Fallback = list.Fallback;
         public bool RemoveCompletedItems = list.RemoveCompletedItems;
 
+        private static uint[] ToItemIds(ReadOnlyCollection<IGatherable> items)
+        {
+            var ids = new uint[items.Count];
+            for (var i = 0; i < ids.Length; i++)
+            {
+                ids[i] = items[i].ItemId;
+            }
+
+            return ids;
+        }
+
+        private static Dictionary<uint, T> ToItemIdDictionary<T>(ReadOnlyDictionary<IGatherable, T> source)
+        {
+            var result = new Dictionary<uint, T>(source.Count);
+            foreach (var (key, value) in source)
+            {
+                result.Add(key.ItemId, value);
+            }
+
+            return result;
+        }
+
+        private static Dictionary<uint, uint> ToLocationIdDictionary(ReadOnlyDictionary<IGatherable, ILocation> source)
+        {
+            var result = new Dictionary<uint, uint>(source.Count);
+            foreach (var (key, value) in source)
+            {
+                result.Add(key.ItemId, value.Id);
+            }
+
+            return result;
+        }
+
         internal readonly string ToBase64()
         {
             var json = JsonConvert.SerializeObject(this);
-            var bytes = Encoding.UTF8.GetBytes(json).Prepend(CurrentVersion).ToArray();
+            byte[] bytes = [CurrentVersion, .. Encoding.UTF8.GetBytes(json)];
             return Functions.CompressedBase64(bytes);
         }
 
@@ -284,7 +316,17 @@ public class AutoGatherList
                 changes |= list.quantities[item] != quantity;
                 if (cfg.PrefferedLocations.TryGetValue(itemId, out var locId))
                 {
-                    if (item.Locations.FirstOrDefault(n => n.Id == locId) is var loc and not null)
+                    ILocation? loc = null;
+                    foreach (var n in item.Locations)
+                    {
+                        if (n.Id == locId)
+                        {
+                            loc = n;
+                            break;
+                        }
+                    }
+
+                    if (loc != null)
                     {
                         list.SetPreferredLocation(item, loc);
                     }
@@ -312,9 +354,12 @@ public class AutoGatherList
     {
         Name = group.Name;
         Description = group.Description;
-        foreach (var item in group.Nodes.Select(n => n.Item).OfType<Gatherable>())
+        foreach (var n in group.Nodes)
         {
-            Add(item);
+            if (n.Item is Gatherable item)
+            {
+                Add(item);
+            }
         }
     }
 
@@ -322,9 +367,12 @@ public class AutoGatherList
     {
         Name = group.Name;
         Description = group.Description;
-        foreach (var item in group.Alarms.Select(n => n.Item).OfType<Gatherable>())
+        foreach (var n in group.Alarms)
         {
-            Add(item);
+            if (n.Item is Gatherable item)
+            {
+                Add(item);
+            }
         }
     }
 }

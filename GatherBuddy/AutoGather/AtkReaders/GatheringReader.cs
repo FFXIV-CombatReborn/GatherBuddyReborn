@@ -3,7 +3,6 @@ using GatherBuddy.Automation;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
 
 namespace GatherBuddy.AutoGather.AtkReaders;
 
@@ -11,7 +10,14 @@ public unsafe class GatheringReader : AtkReader
 {
     public GatheringReader(AtkUnitBase* addon) : base(addon)
     {
-        ItemSlots = [.. ItemSlotReaders.Select((slot, i) => new ItemSlot(i, slot, ItemSlotFlags, GatherChances, ItemLevel))];
+        var builder = ImmutableArray.CreateBuilder<ItemSlot>();
+        var i = 0;
+        foreach (var slot in ItemSlotReaders)
+        {
+            builder.Add(new ItemSlot(i++, slot, ItemSlotFlags, GatherChances, ItemLevel));
+        }
+
+        ItemSlots = builder.ToImmutable();
     }
 
     private uint GatherChancesRaw1
@@ -62,5 +68,18 @@ public unsafe class GatheringReader : AtkReader
         => IntegrityRemaining != IntegrityMax;
 
     public bool HasUnhidden
-        => ItemSlots.Any(i => !i.IsEmpty && i.IsHidden);
+    {
+        get
+        {
+            foreach (var i in ItemSlots)
+            {
+                if (!i.IsEmpty && i.IsHidden)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 }

@@ -2,7 +2,6 @@ using GatherBuddy.Classes;
 using GatherBuddy.Time;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Weather;
 
@@ -44,7 +43,7 @@ public class WeatherTimeline : IComparable<WeatherTimeline>
 
     public void Append(uint amount)
     {
-        var offset = List.Count > 0 ? MillisecondsPerWeather - List.Last().Offset(GatherBuddy.Time.ServerTime) : -MillisecondsPerWeather;
+        var offset = List.Count > 0 ? MillisecondsPerWeather - List[^1].Offset(GatherBuddy.Time.ServerTime) : -MillisecondsPerWeather;
         List.AddRange(RequestData(amount, offset));
     }
 
@@ -99,7 +98,7 @@ public class WeatherTimeline : IComparable<WeatherTimeline>
             }
 
             Append(increment);
-            if (List.Last().Timestamp >= maxDate)
+            if (List[^1].Timestamp >= maxDate)
             {
                 return new WeatherListing(Structs.Weather.Invalid, TimeStamp.Epoch);
             }

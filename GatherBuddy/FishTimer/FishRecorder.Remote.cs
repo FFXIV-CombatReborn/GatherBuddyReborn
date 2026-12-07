@@ -5,7 +5,6 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Numerics;
@@ -37,25 +36,25 @@ public partial class FishRecorder
 
     public void QueueHistoricalRecords()
     {
-        var records = Records.Where(r => r.PositionDataValid).ToList();
+        var records = Records.FindAll(r => r.PositionDataValid);
         foreach (var record in records)
         {
             RecordsToUpload.Enqueue(record);
         }
-        GatherBuddy.Log.Information($"Queued {records.Count()} records for upload");
+        GatherBuddy.Log.Information($"Queued {records.Count} records for upload");
     }
 
     private readonly Random _random = new(Guid.NewGuid().GetHashCode());
     public (Vector3 Position, Angle Rotation)? GetPositionForFishingSpot(FishingSpot spot)
     {
-        var allValidRecords = RemoteRecords.Union(Records).Where(r => r.FishingSpot == spot && r.PositionDataValid);
-        if (!allValidRecords.Any())
+        var allValidRecords = GetValidRecords(spot, null);
+        if (allValidRecords.Count == 0)
         {
             return null;
         }
 
-        var random = _random.Next(0, allValidRecords.Count());
-        var selectedRecord = allValidRecords.ElementAt(random);
+        var random = _random.Next(0, allValidRecords.Count);
+        var selectedRecord = allValidRecords[random];
         return (selectedRecord.Position, selectedRecord.RotationAngle);
     }
 
@@ -64,16 +63,23 @@ public partial class FishRecorder
         IReadOnlyCollection<Vector3> excludedPositions,
         Vector3 referencePosition)
     {
-        var allValidRecords = RemoteRecords.Union(Records)
-            .Where(r => r.FishingSpot == spot && r.PositionDataValid)
-            .Where(r => excludedPositions.All(p => !ArePositionsIdentical(p, r.Position)))
-            .ToList();
+        var allValidRecords = GetValidRecords(spot, excludedPositions);
         if (allValidRecords.Count == 0)
         {
             return null;
         }
 
-        var selectedRecord = allValidRecords.MinBy(r => Vector3.DistanceSquared(r.Position, referencePosition))!;
+        var selectedRecord = allValidRecords[0];
+        var bestDistance = Vector3.DistanceSquared(selectedRecord.Position, referencePosition);
+        for (var i = 1; i < allValidRecords.Count; i++)
+        {
+            var distance = Vector3.DistanceSquared(allValidRecords[i].Position, referencePosition);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                selectedRecord = allValidRecords[i];
+            }
+        }
         return (selectedRecord.Position, selectedRecord.RotationAngle);
     }
 
@@ -83,18 +89,13 @@ public partial class FishRecorder
         float minDistance,
         IReadOnlyCollection<Vector3> excludedPositions)
     {
-        var allValidRecords = RemoteRecords.Union(Records)
-            .Where(r => r.FishingSpot == spot && r.PositionDataValid)
-            .Where(r => excludedPositions.All(p => !ArePositionsIdentical(p, r.Position)))
-            .ToList();
+        var allValidRecords = GetValidRecords(spot, excludedPositions);
         if (allValidRecords.Count == 0)
         {
             return null;
         }
 
-        var farEnough = allValidRecords
-            .Where(r => Vector3.Distance(r.Position, avoidPosition) >= minDistance)
-            .ToList();
+        var farEnough = allValidRecords.FindAll(r => Vector3.Distance(r.Position, avoidPosition) >= minDistance);
 
         FishRecord selectedRecord;
         if (farEnough.Count > 0)
@@ -104,12 +105,68 @@ public partial class FishRecorder
         }
         else
         {
-            selectedRecord = allValidRecords
-                .OrderByDescending(r => Vector3.Distance(r.Position, avoidPosition))
-                .First();
+            selectedRecord = allValidRecords[0];
+            var bestDistance = Vector3.Distance(selectedRecord.Position, avoidPosition);
+            for (var i = 1; i < allValidRecords.Count; i++)
+            {
+                var distance = Vector3.Distance(allValidRecords[i].Position, avoidPosition);
+                if (distance > bestDistance)
+                {
+                    bestDistance = distance;
+                    selectedRecord = allValidRecords[i];
+                }
+            }
         }
 
         return (selectedRecord.Position, selectedRecord.RotationAngle);
+    }
+
+    private List<FishRecord> GetValidRecords(FishingSpot spot, IReadOnlyCollection<Vector3>? excludedPositions)
+    {
+        var result = new List<FishRecord>();
+        var seen = new HashSet<FishRecord>();
+        foreach (var r in RemoteRecords)
+        {
+            AddIfValid(r);
+        }
+
+        foreach (var r in Records)
+        {
+            AddIfValid(r);
+        }
+
+        return result;
+
+        void AddIfValid(FishRecord r)
+        {
+            if (!seen.Add(r) || r.FishingSpot != spot || !r.PositionDataValid)
+            {
+                return;
+            }
+
+            if (excludedPositions != null)
+            {
+                foreach (var p in excludedPositions)
+                {
+                    if (ArePositionsIdentical(p, r.Position))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            result.Add(r);
+        }
+    }
+
+    private static string? FirstValue(IEnumerable<string> values)
+    {
+        foreach (var value in values)
+        {
+            return value;
+        }
+
+        return null;
     }
 
     private async Task UploadLocalRecords(CancellationToken cancellationToken = default)
@@ -227,7 +284,7 @@ public partial class FishRecorder
                 else if (response.StatusCode == HttpStatusCode.TooManyRequests) // 429
                 {
                     if (response.Headers.TryGetValues("X-Rate-Limit-Reset", out var values)
-                     && int.TryParse(values.FirstOrDefault(), out var retrySeconds))
+                     && int.TryParse(FirstValue(values), out var retrySeconds))
                     {
                         await Task.Delay(TimeSpan.FromSeconds(retrySeconds), cancellationToken);
                     }

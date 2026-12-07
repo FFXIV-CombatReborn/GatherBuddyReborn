@@ -2,7 +2,6 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using GatherBuddy.Vulcan;
 using Lumina.Excel.Sheets;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -343,7 +342,7 @@ public static class CraftingContextResolver
         item = null!;
         if (isOriginalRecipe)
         {
-            var originalItem = list.Recipes.FirstOrDefault(candidate => candidate.RecipeId == recipeId);
+            var originalItem = list.Recipes.Find(candidate => candidate.RecipeId == recipeId);
             if (originalItem == null)
             {
                 return false;

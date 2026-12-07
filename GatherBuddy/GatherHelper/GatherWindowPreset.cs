@@ -6,7 +6,6 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Text;
 
 namespace GatherBuddy.GatherHelper;
@@ -53,8 +52,8 @@ public class GatherWindowPreset
 
         public Config(GatherWindowPreset preset)
         {
-            ItemIds = [.. preset.Items.Select(i => i.ItemId)];
-            ItemTypes = [.. preset.Items.Select(i => i.Type)];
+            ItemIds = [.. preset.Items.ConvertAll(i => i.ItemId)];
+            ItemTypes = [.. preset.Items.ConvertAll(i => i.Type)];
             Name = preset.Name;
             Description = preset.Description;
             Enabled = preset.Enabled;
@@ -63,7 +62,7 @@ public class GatherWindowPreset
         internal string ToBase64()
         {
             var json = JsonConvert.SerializeObject(this);
-            var bytes = Encoding.UTF8.GetBytes(json).Prepend(CurrentVersion).ToArray();
+            byte[] bytes = [CurrentVersion, .. Encoding.UTF8.GetBytes(json)];
             return Functions.CompressedBase64(bytes);
         }
 
@@ -135,9 +134,9 @@ public class GatherWindowPreset
         Name = group.Name;
         Description = group.Description;
         Items = [with(group.Nodes.Count)];
-        foreach (var item in group.Nodes.Select(n => n.Item))
+        foreach (var n in group.Nodes)
         {
-            Add(item);
+            Add(n.Item);
         }
     }
 
@@ -146,9 +145,9 @@ public class GatherWindowPreset
         Name = group.Name;
         Description = group.Description;
         Items = [with(group.Alarms.Count)];
-        foreach (var item in group.Alarms.Select(n => n.Item))
+        foreach (var n in group.Alarms)
         {
-            Add(item);
+            Add(n.Item);
         }
     }
 }

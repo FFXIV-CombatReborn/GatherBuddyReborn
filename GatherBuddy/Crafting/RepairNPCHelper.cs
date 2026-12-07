@@ -4,7 +4,6 @@ using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Numerics;
 
 namespace GatherBuddy.Crafting;
@@ -36,10 +35,21 @@ public static class RepairNPCHelper
                 return;
             }
 
-            var territories = territorySheet.ToList();
-            var cityAreaTerritories = territories.Where(x => x.TerritoryIntendedUse.RowId == 0).ToList();
             var excludedTerritories = new HashSet<uint> { 1237, 1291, 573, 574, 575, 654, 985 };
-            var territoriesToProcess = territories.Where(t => !excludedTerritories.Contains(t.RowId)).ToList();
+            var cityAreaTerritories = new List<TerritoryType>();
+            var territoriesToProcess = new List<TerritoryType>();
+            foreach (var t in territorySheet)
+            {
+                if (t.TerritoryIntendedUse.RowId == 0)
+                {
+                    cityAreaTerritories.Add(t);
+                }
+
+                if (!excludedTerritories.Contains(t.RowId))
+                {
+                    territoriesToProcess.Add(t);
+                }
+            }
 
             var allNpcInstances = new List<(uint DataId, uint TerritoryId, Vector3 Position)>();
             BuildNPCInstancesFromLgbFiles(territoriesToProcess, allNpcInstances);
@@ -131,7 +141,7 @@ public static class RepairNPCHelper
         var config = GatherBuddy.Config.VulcanRepairConfig;
         if (config.PreferredRepairNPCDataId != 0)
         {
-            config.PreferredRepairNPC = RepairNPCs.FirstOrDefault(npc => npc.DataId == config.PreferredRepairNPCDataId);
+            config.PreferredRepairNPC = RepairNPCs.Find(npc => npc.DataId == config.PreferredRepairNPCDataId);
             if (config.PreferredRepairNPC != null)
             {
                 GatherBuddy.Log.Information($"[RepairNPCHelper] Restored preferred repair NPC: {config.PreferredRepairNPC.Name}");

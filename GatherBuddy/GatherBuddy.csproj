@@ -52,7 +52,12 @@
     <PackageReference Include="Dalamud.NET.Sdk" Version="15.0.0" />
     <PackageReference Include="LuminaSupplemental.Excel" Version="7.0.1" />
     <PackageReference Include="MessagePack" Version="4.0.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="RebornMaterial" Version="7.5.8.8" />
+    <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
 	<ItemGroup>

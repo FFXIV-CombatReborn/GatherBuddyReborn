@@ -2,7 +2,6 @@ using Dalamud.Game.Inventory;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 
 namespace GatherBuddy.Crafting;
@@ -192,18 +191,33 @@ public static class RecipeManager
             return [];
         }
 
-        var exact = sheet
-            .Where(r => r.ItemResult.RowId > 0 &&
-                        r.ItemResult.Value.Name.ExtractText().Equals(name, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var exact = new List<Recipe>();
+        foreach (var r in sheet)
+        {
+            if (r.ItemResult.RowId > 0 && r.ItemResult.Value.Name.ExtractText().Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                exact.Add(r);
+            }
+        }
+
         if (exact.Count > 0)
         {
             return exact;
         }
 
-        return [.. sheet
-            .Where(r => r.ItemResult.RowId > 0 &&
-                        r.ItemResult.Value.Name.ExtractText().Contains(name, StringComparison.OrdinalIgnoreCase))
-            .Take(10)];
+        var partial = new List<Recipe>();
+        foreach (var r in sheet)
+        {
+            if (r.ItemResult.RowId > 0 && r.ItemResult.Value.Name.ExtractText().Contains(name, StringComparison.OrdinalIgnoreCase))
+            {
+                partial.Add(r);
+                if (partial.Count == 10)
+                {
+                    break;
+                }
+            }
+        }
+
+        return partial;
     }
 }

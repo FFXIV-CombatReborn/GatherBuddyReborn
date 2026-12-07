@@ -1,6 +1,5 @@
 using Newtonsoft.Json;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -111,13 +110,16 @@ public class CraftingListQueue
         ExpandedList.Clear();
         foreach (var recipe in Recipes)
         {
-            ExpandedList.AddRange(Enumerable.Repeat(recipe.RecipeId, recipe.Quantity));
+            for (var i = 0; i < recipe.Quantity; i++)
+            {
+                ExpandedList.Add(recipe.RecipeId);
+            }
         }
     }
 
     public void AddRecipe(uint recipeId, int quantity, bool isOriginalRecipe)
     {
-        var existing = Recipes.FirstOrDefault(r => r.RecipeId == recipeId && r.IsOriginalRecipe == isOriginalRecipe);
+        var existing = Recipes.Find(r => r.RecipeId == recipeId && r.IsOriginalRecipe == isOriginalRecipe);
         if (existing != null)
         {
             existing.Quantity += quantity;
@@ -135,27 +137,32 @@ public class CraftingListQueue
     {
         Clear();
 
+        var recipes = new List<CraftingListItem>();
+        foreach (var item in items)
+        {
+            recipes.Add(new CraftingListItem(item.RecipeId, item.Quantity)
+            {
+                Options = new ListItemOptions
+                {
+                    Skipping = item.Options.Skipping,
+                    NQOnly = item.Options.NQOnly,
+                },
+            });
+        }
+
         var list = new CraftingListDefinition
         {
             SkipIfEnough = skipIfEnough,
             SkipFinalIfEnough = skipFinalIfEnough,
-            Recipes = [.. items
-                .Select(item => new CraftingListItem(item.RecipeId, item.Quantity)
-                {
-                    Options = new ListItemOptions
-                    {
-                        Skipping = item.Options.Skipping,
-                        NQOnly = item.Options.NQOnly,
-                    },
-                })],
+            Recipes = recipes,
         };
 
         var plan = list.CreatePlan();
-        OriginalRecipes.AddRange(plan.OriginalRecipes.Select(item => new CraftingListItem(item.RecipeId, item.Quantity)
+        OriginalRecipes.AddRange(plan.OriginalRecipes.ConvertAll(item => new CraftingListItem(item.RecipeId, item.Quantity)
         {
             IsOriginalRecipe = true,
         }));
-        Recipes.AddRange(plan.Recipes.Select(item => new CraftingListItem(item.RecipeId, item.Quantity)
+        Recipes.AddRange(plan.Recipes.ConvertAll(item => new CraftingListItem(item.RecipeId, item.Quantity)
         {
             IsOriginalRecipe = item.IsOriginalRecipe,
         }));

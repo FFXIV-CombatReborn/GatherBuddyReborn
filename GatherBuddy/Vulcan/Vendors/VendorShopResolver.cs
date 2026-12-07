@@ -1,9 +1,10 @@
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using GatherBuddy.Utilities;
+using GatherBuddy.Utility;
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -252,11 +253,27 @@ public static class VendorShopResolver
         IEnumerable<VendorShopEntry> gilEntries,
         IEnumerable<VendorShopEntry> specialEntries,
         IEnumerable<VendorShopEntry> gcEntries)
-        => [with(
-            gilEntries.SelectMany(entry => entry.Npcs.Select(npc => npc.NpcId))
-            .Concat(specialEntries.SelectMany(entry => entry.Npcs.Select(npc => npc.NpcId)))
-            .Concat(gcEntries.SelectMany(entry => entry.Npcs.Select(npc => npc.NpcId)))
-            .Where(npcId => npcId != 0))];
+    {
+        var npcIds = new HashSet<uint>();
+        AddVendorNpcIds(npcIds, gilEntries);
+        AddVendorNpcIds(npcIds, specialEntries);
+        AddVendorNpcIds(npcIds, gcEntries);
+        return npcIds;
+    }
+
+    private static void AddVendorNpcIds(HashSet<uint> npcIds, IEnumerable<VendorShopEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            foreach (var npc in entry.Npcs)
+            {
+                if (npc.NpcId != 0)
+                {
+                    npcIds.Add(npc.NpcId);
+                }
+            }
+        }
+    }
 
     private static Dictionary<uint, HashSet<uint>>? TryGetShopNpcMap(string lookupName)
     {
@@ -307,14 +324,52 @@ public static class VendorShopResolver
     private static bool CoversNpcMap(
         Dictionary<uint, HashSet<uint>>? candidate,
         IReadOnlyDictionary<uint, HashSet<uint>> baseline)
-        => candidate is { Count: > 0 }
-        && baseline.All(entry => candidate.TryGetValue(entry.Key, out var candidateNpcIds) && candidateNpcIds.IsSupersetOf(entry.Value));
+    {
+        if (candidate is not { Count: > 0 })
+        {
+            return false;
+        }
+
+        foreach (var entry in baseline)
+        {
+            if (!candidate.TryGetValue(entry.Key, out var candidateNpcIds) || !candidateNpcIds.IsSupersetOf(entry.Value))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static bool HasShopNpcMapData(Dictionary<uint, HashSet<uint>>? map)
         => map is { Count: > 0 };
 
+    private static HashSet<uint> GetSheetRowIds<T>(ExcelSheet<T>? sheet) where T : struct, IExcelRow<T>
+    {
+        var rowIds = new HashSet<uint>();
+        if (sheet == null)
+        {
+            return rowIds;
+        }
+
+        foreach (var row in sheet)
+        {
+            rowIds.Add(row.RowId);
+        }
+
+        return rowIds;
+    }
+
     private static Dictionary<uint, HashSet<uint>> CloneNpcMap(Dictionary<uint, HashSet<uint>> source)
-        => source.ToDictionary(entry => entry.Key, entry => new HashSet<uint>(entry.Value));
+    {
+        var clone = new Dictionary<uint, HashSet<uint>>(source.Count);
+        foreach (var entry in source)
+        {
+            clone.Add(entry.Key, new HashSet<uint>(entry.Value));
+        }
+
+        return clone;
+    }
 
     private static Dictionary<uint, HashSet<uint>> MergeNpcMaps(
         Dictionary<uint, HashSet<uint>> fallbackMap,
@@ -500,10 +555,10 @@ public static class VendorShopResolver
             return (gilMap, specialMap, gcMap, inclusionMap);
         }
 
-        var gilShopIds = new HashSet<uint>(Dalamud.GameData.GetExcelSheet<GilShop>()?.Select(r => r.RowId) ?? []);
-        var specialShopIds = new HashSet<uint>(Dalamud.GameData.GetExcelSheet<SpecialShop>()?.Select(r => r.RowId) ?? []);
-        var gcShopIds = new HashSet<uint>(Dalamud.GameData.GetExcelSheet<GCShop>()?.Select(r => r.RowId) ?? []);
-        var inclusionShopIds = new HashSet<uint>(Dalamud.GameData.GetExcelSheet<InclusionShop>()?.Select(r => r.RowId) ?? []);
+        var gilShopIds = GetSheetRowIds(Dalamud.GameData.GetExcelSheet<GilShop>());
+        var specialShopIds = GetSheetRowIds(Dalamud.GameData.GetExcelSheet<SpecialShop>());
+        var gcShopIds = GetSheetRowIds(Dalamud.GameData.GetExcelSheet<GCShop>());
+        var inclusionShopIds = GetSheetRowIds(Dalamud.GameData.GetExcelSheet<InclusionShop>());
         var fateShopSheet = Dalamud.GameData.GetExcelSheet<FateShop>();
 
         foreach (var (npcId, shopId) in ExtraSpecialShops)
@@ -775,7 +830,19 @@ public static class VendorShopResolver
 
         if (inclusionRoutes.TryGetValue(shopId, out var routes))
         {
-            foreach (var route in routes.OrderBy(route => route.PageIndex).ThenBy(route => route.SubPageIndex).ThenBy(route => route.InclusionShopId))
+            var orderedRoutes = new List<InclusionShopRoute>(routes);
+            orderedRoutes.StableSort(static (a, b) =>
+            {
+                var cmp = a.PageIndex.CompareTo(b.PageIndex);
+                if (cmp == 0)
+                {
+                    cmp = a.SubPageIndex.CompareTo(b.SubPageIndex);
+                }
+
+                return cmp != 0 ? cmp : a.InclusionShopId.CompareTo(b.InclusionShopId);
+            });
+
+            foreach (var route in orderedRoutes)
             {
                 if (!inclusionMap.TryGetValue(route.InclusionShopId, out var inclusionNpcIds))
                 {
@@ -813,9 +880,13 @@ public static class VendorShopResolver
             }
         }
 
-        return [.. resultByNpcId.Values
-            .OrderBy(npc => npc.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(npc => npc.NpcId)];
+        var vendors = new List<VendorNpc>(resultByNpcId.Values);
+        vendors.StableSort(static (a, b) =>
+        {
+            var cmp = StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
+            return cmp != 0 ? cmp : a.NpcId.CompareTo(b.NpcId);
+        });
+        return vendors;
     }
 
     private static void AddSpecialShopVendor(Dictionary<uint, VendorNpc> vendors, VendorNpc candidate)
@@ -853,8 +924,7 @@ public static class VendorShopResolver
                 idx = result.Count;
                 indexByKey[key] = idx;
                 result.Add(entry);
-                npcIdSets.Add([with(
-                    entry.Npcs.Select(n => (n.NpcId, n.MenuShopType, n.ShopId, n.InclusionPageIndex, n.InclusionSubPageIndex, n.SourceShopId, n.ShopItemIndex, n.GcRankIndex, n.GcCategoryIndex)))]);
+                npcIdSets.Add(BuildNpcKeySet(entry.Npcs));
             }
             else
             {
@@ -870,6 +940,17 @@ public static class VendorShopResolver
         return result;
     }
 
+    private static HashSet<(uint NpcId, VendorMenuShopType MenuShopType, uint ShopId, int InclusionPageIndex, int InclusionSubPageIndex, uint SourceShopId, int ShopItemIndex, int GcRankIndex, int GcCategoryIndex)> BuildNpcKeySet(List<VendorNpc> npcs)
+    {
+        var set = new HashSet<(uint NpcId, VendorMenuShopType MenuShopType, uint ShopId, int InclusionPageIndex, int InclusionSubPageIndex, uint SourceShopId, int ShopItemIndex, int GcRankIndex, int GcCategoryIndex)>(npcs.Count);
+        foreach (var n in npcs)
+        {
+            set.Add((n.NpcId, n.MenuShopType, n.ShopId, n.InclusionPageIndex, n.InclusionSubPageIndex, n.SourceShopId, n.ShopItemIndex, n.GcRankIndex, n.GcCategoryIndex));
+        }
+
+        return set;
+    }
+
     private static List<VendorShopEntry> MergeEquivalentOtherEntriesIntoTomestones(List<VendorShopEntry> entries)
     {
         if (entries.Count == 0)
@@ -881,13 +962,17 @@ public static class VendorShopResolver
         var mergedRowCount = 0;
         var mergedNpcCount = 0;
 
-        foreach (var group in entries.GroupBy(entry => entry.ItemId))
+        foreach (var group in entries.GroupInOrder(entry => entry.ItemId))
         {
-            var itemEntries = group.ToList();
-            var tomestoneEntriesByCost = itemEntries
-                .Where(entry => entry.Group == VendorCurrencyGroup.Tomestones)
-                .GroupBy(entry => entry.Cost)
-                .ToDictionary(costGroup => costGroup.Key, costGroup => costGroup.First());
+            var itemEntries = group.Items;
+            var tomestoneEntriesByCost = new Dictionary<uint, VendorShopEntry>();
+            foreach (var entry in itemEntries)
+            {
+                if (entry.Group == VendorCurrencyGroup.Tomestones)
+                {
+                    tomestoneEntriesByCost.TryAdd(entry.Cost, entry);
+                }
+            }
 
             if (tomestoneEntriesByCost.Count == 0)
             {
@@ -895,15 +980,14 @@ public static class VendorShopResolver
                 continue;
             }
 
-            foreach (var otherEntry in itemEntries.Where(entry => entry.Group == VendorCurrencyGroup.Other).ToList())
+            foreach (var otherEntry in itemEntries.FindAll(entry => entry.Group == VendorCurrencyGroup.Other))
             {
                 if (!tomestoneEntriesByCost.TryGetValue(otherEntry.Cost, out var tomestoneEntry))
                 {
                     continue;
                 }
 
-                var npcSet = new HashSet<(uint NpcId, VendorMenuShopType MenuShopType, uint ShopId, int InclusionPageIndex, int InclusionSubPageIndex, uint SourceShopId, int ShopItemIndex, int GcRankIndex, int GcCategoryIndex)>(
-                    tomestoneEntry.Npcs.Select(npc => (npc.NpcId, npc.MenuShopType, npc.ShopId, npc.InclusionPageIndex, npc.InclusionSubPageIndex, npc.SourceShopId, npc.ShopItemIndex, npc.GcRankIndex, npc.GcCategoryIndex)));
+                var npcSet = BuildNpcKeySet(tomestoneEntry.Npcs);
                 foreach (var npc in otherEntry.Npcs)
                 {
                     if (!npcSet.Add((npc.NpcId, npc.MenuShopType, npc.ShopId, npc.InclusionPageIndex, npc.InclusionSubPageIndex, npc.SourceShopId, npc.ShopItemIndex, npc.GcRankIndex, npc.GcCategoryIndex)))
@@ -1040,13 +1124,36 @@ public static class VendorShopResolver
             return false;
         }
 
-        selectedCost = resolvedCosts
-            .OrderBy(cost => GetSpecialShopCostSelectionPriority(cost.Group))
-            .ThenByDescending(cost => cost.Amount)
-            .ThenBy(cost => cost.OriginalIndex)
-            .First();
+        selectedCost = resolvedCosts[0];
+        for (var i = 1; i < resolvedCosts.Count; i++)
+        {
+            var cost = resolvedCosts[i];
+            var cmp = GetSpecialShopCostSelectionPriority(cost.Group).CompareTo(GetSpecialShopCostSelectionPriority(selectedCost.Group));
+            if (cmp == 0)
+            {
+                cmp = selectedCost.Amount.CompareTo(cost.Amount);
+            }
+
+            if (cmp == 0)
+            {
+                cmp = cost.OriginalIndex.CompareTo(selectedCost.OriginalIndex);
+            }
+
+            if (cmp < 0)
+            {
+                selectedCost = cost;
+            }
+        }
+
         var selectedCurrencyItemId = selectedCost.CurrencyItemId;
-        hasAdditionalDistinctCosts = resolvedCosts.Any(cost => cost.CurrencyItemId != selectedCurrencyItemId);
+        foreach (var cost in resolvedCosts)
+        {
+            if (cost.CurrencyItemId != selectedCurrencyItemId)
+            {
+                hasAdditionalDistinctCosts = true;
+                break;
+            }
+        }
         return true;
     }
 
@@ -1157,13 +1264,15 @@ public static class VendorShopResolver
                         continue;
                     }
 
-                    var routedNpcs = npcs
-                        .Select(npc => npc with
+                    var routedNpcs = new List<VendorNpc>(npcs.Count);
+                    foreach (var npc in npcs)
+                    {
+                        routedNpcs.Add(npc with
                         {
                             ShopItemIndex = shopItemIndex,
                             SourceShopId = shop.RowId,
-                        })
-                        .ToList();
+                        });
+                    }
 
                     entries.Add(new VendorShopEntry(
                         itemId, item.Name.ExtractText(), (ushort)item.Icon,
@@ -1335,14 +1444,16 @@ public static class VendorShopResolver
                 }
 
                 var gcRankIndex = GetGrandCompanyRankTabIndex(row.RequiredGrandCompanyRank.RowId);
-                var npcs = baseNpcs
-                    .Select(npc => npc with
+                var npcs = new List<VendorNpc>(baseNpcs.Count);
+                foreach (var npc in baseNpcs)
+                {
+                    npcs.Add(npc with
                     {
                         MenuShopType = VendorMenuShopType.GrandCompanyShop,
                         GcRankIndex = gcRankIndex,
                         GcCategoryIndex = gcCategoryIndex,
-                    })
-                    .ToList();
+                    });
+                }
 
                 entries.Add(new VendorShopEntry(
                     itemId, item.Name.ExtractText(), (ushort)item.Icon,

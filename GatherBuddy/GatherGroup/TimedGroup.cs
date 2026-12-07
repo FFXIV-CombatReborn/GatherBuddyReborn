@@ -3,7 +3,6 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Text;
 
 namespace GatherBuddy.GatherGroup;
@@ -19,13 +18,13 @@ public class TimedGroup
     public List<TimedGroupNode> Nodes { get; init; } = [];
 
     public TimedGroupNode? CurrentNode(uint eorzeaMinuteOfDay)
-        => Nodes.FirstOrDefault(node => node.IsUp(eorzeaMinuteOfDay));
+        => Nodes.Find(node => node.IsUp(eorzeaMinuteOfDay));
 
     public TimedGroup Clone(string newName)
         => new(newName)
         {
             Description = Description,
-            Nodes = [.. Nodes.Select(n => n.Clone())],
+            Nodes = Nodes.ConvertAll(n => n.Clone()),
         };
 
     // Returns true if no problems arose, false if some nodes were invalid.
@@ -60,7 +59,7 @@ public class TimedGroup
         internal string ToBase64()
         {
             var json = JsonConvert.SerializeObject(this);
-            var bytes = Encoding.UTF8.GetBytes(json).Prepend(CurrentVersion).ToArray();
+            byte[] bytes = [CurrentVersion, .. Encoding.UTF8.GetBytes(json)];
             return Functions.CompressedBase64(bytes);
         }
 
@@ -97,6 +96,6 @@ public class TimedGroup
         {
             Name = Name,
             Description = Description,
-            Nodes = [.. Nodes.Select(n => n.ToConfig())],
+            Nodes = [.. Nodes.ConvertAll(n => n.ToConfig())],
         };
 };

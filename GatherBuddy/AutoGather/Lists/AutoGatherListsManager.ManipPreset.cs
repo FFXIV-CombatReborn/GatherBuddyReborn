@@ -168,7 +168,7 @@ public partial class AutoGatherListsManager
 
     private unsafe bool ValidateFishingBait(AutoGatherList list)
     {
-        if (GatherBuddy.Config.AutoGatherConfig.UseAutoHookGlobalPreset)
+        if (GatherBuddy.Config.AutoGatherConfig.AutoHookPresetMode == AutoHookPresetMode.Global)
         {
             return true;
         }
@@ -197,7 +197,7 @@ public partial class AutoGatherListsManager
             var missingBaits = new System.Collections.Generic.HashSet<uint>();
             const uint VersatileLureId = 29717;
             var versatileLureCount = GetInventoryItemCount(VersatileLureId);
-            var customPresetBaitIds = GatherBuddy.Config.AutoGatherConfig.UseExistingAutoHookPresets
+            var customPresetBaitIds = GatherBuddy.Config.AutoGatherConfig.AutoHookPresetMode == AutoHookPresetMode.Existing
                 ? GetCustomPresetBaitIds()
                 : null;
             var inventoryCounts = new Dictionary<uint, uint>();
@@ -260,7 +260,7 @@ public partial class AutoGatherListsManager
             return true;
         }
 
-        if (GatherBuddy.Config.AutoGatherConfig.UseAutoHookGlobalPreset)
+        if (GatherBuddy.Config.AutoGatherConfig.AutoHookPresetMode == AutoHookPresetMode.Global)
         {
             return true;
         }
@@ -280,7 +280,7 @@ public partial class AutoGatherListsManager
                 return true;
             }
 
-            if (GatherBuddy.Config.AutoGatherConfig.UseExistingAutoHookPresets)
+            if (GatherBuddy.Config.AutoGatherConfig.AutoHookPresetMode == AutoHookPresetMode.Existing)
             {
                 var customBaitId = GetCustomPresetBaitId(fish.ItemId);
                 if (customBaitId.HasValue)

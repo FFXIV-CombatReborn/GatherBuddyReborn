@@ -3,7 +3,6 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.AutoGather.Collectables;
 
@@ -45,19 +44,26 @@ public static class ItemHelper
             LogInventoryManagerFallback($"[ItemHelper] Failed to count item {itemId} with InventoryManager: {ex.Message}");
         }
 
-        return GetCurrentInventoryItems()
-            .Where(item => item.BaseItemId == itemId)
-            .Sum(item => (int)item.Quantity);
+        var total = 0;
+        foreach (var item in GetCurrentInventoryItems())
+        {
+            if (item.BaseItemId == itemId)
+            {
+                total = checked(total + (int)item.Quantity);
+            }
+        }
+
+        return total;
     }
     public static List<Item> GetLuminaItemsFromInventory()
     {
         var luminaItems = new List<Item>();
         var inventoryItems = GetCurrentInventoryItems();
+        var itemSheet = Dalamud.GameData.GetExcelSheet<Item>();
 
         foreach (var invItem in inventoryItems)
         {
-            var luminaItem = Dalamud.GameData.GetExcelSheet<Item>().FirstOrDefault(i => i.RowId == invItem.BaseItemId);
-            if (luminaItem.RowId != 0)
+            if (itemSheet.TryGetRow(invItem.BaseItemId, out var luminaItem) && luminaItem.RowId != 0)
             {
                 luminaItems.Add(luminaItem);
             }

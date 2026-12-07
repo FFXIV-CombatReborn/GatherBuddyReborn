@@ -2,7 +2,6 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -43,9 +42,11 @@ public static class CraftingListPlanner
             _consumeIntermediateAvailability = options.ConsumeIntermediateAvailability;
             _consumeFinalAvailability = options.ConsumeFinalAvailability;
             _availability = new AvailabilityLedger(_useRetainers);
-            _originalRecipeLookup = list.Recipes
-                .GroupBy(item => item.RecipeId)
-                .ToDictionary(group => group.Key, group => group.First());
+            _originalRecipeLookup = [];
+            foreach (var item in list.Recipes)
+            {
+                _originalRecipeLookup.TryAdd(item.RecipeId, item);
+            }
         }
 
         public CraftingListPlan Build()
@@ -110,7 +111,7 @@ public static class CraftingListPlanner
                         continue;
                     }
 
-                    var dependencyItem = _list.Recipes.FirstOrDefault(candidate => candidate.RecipeId == dependencyRecipe.Value.RowId);
+                    var dependencyItem = _list.Recipes.Find(candidate => candidate.RecipeId == dependencyRecipe.Value.RowId);
                     if (dependencyItem != null)
                     {
                         VisitOriginalRecipe(dependencyItem, processedRecipeIds, visitingRecipeIds, orderedRecipes);
@@ -247,7 +248,7 @@ public static class CraftingListPlanner
                 return;
             }
 
-            var existing = target.FirstOrDefault(item => item.RecipeId == recipeId && item.IsOriginalRecipe == isOriginalRecipe);
+            var existing = target.Find(item => item.RecipeId == recipeId && item.IsOriginalRecipe == isOriginalRecipe);
             if (existing != null)
             {
                 existing.Quantity += craftCount;

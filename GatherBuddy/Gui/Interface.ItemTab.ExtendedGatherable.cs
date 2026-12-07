@@ -5,7 +5,7 @@ using GatherBuddy.Enums;
 using GatherBuddy.Interfaces;
 using GatherBuddy.Time;
 using System;
-using System.Linq;
+using System.Collections.Generic;
 
 namespace GatherBuddy.Gui;
 
@@ -38,28 +38,67 @@ public partial class Interface
         public (ILocation, TimeInterval) Uptime
             => GatherBuddy.UptimeManager.BestLocation(Data);
 
+        private static void AddDistinct(List<string> values, string value)
+        {
+            if (!values.Contains(value))
+            {
+                values.Add(value);
+            }
+        }
+
+        private static BitfieldUptime CombineUptimes(List<GatheringNode> nodes)
+        {
+            var times = nodes[0].Times;
+            for (var i = 1; i < nodes.Count; i++)
+            {
+                times = BitfieldUptime.Combine(times, nodes[i].Times);
+            }
+
+            return times;
+        }
+
         public ExtendedGatherable(Gatherable data)
         {
             Data = data;
             Icon = Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(data.ItemData.Icon));
 
-            Territories = string.Join("\n", data.NodeList.Select(n => n.Territory.Name).Distinct());
+            var territories = new List<string>();
+            var nodeNames = new List<string>();
+            var aetherytes = new List<string>();
+            var hasEmptyFolklore = false;
+            var hasLeveling = false;
+            var hasNonLeveling = false;
+            foreach (var n in data.NodeList)
+            {
+                AddDistinct(territories, n.Territory.Name);
+                AddDistinct(nodeNames, n.Name);
+                if (n.ClosestAetheryte != null)
+                {
+                    AddDistinct(aetherytes, n.ClosestAetheryte.Name);
+                }
+
+                hasEmptyFolklore |= n.Folklore.Length == 0;
+                hasLeveling |= n.IsLeveling;
+                hasNonLeveling |= !n.IsLeveling;
+            }
+
+            Territories = string.Join("\n", territories);
             if (!Territories.Contains('\n'))
             {
                 Territories = '\0' + Territories;
             }
 
-            Folklore = data.NodeList.Count == 0 || data.NodeList.Any(n => n.Folklore.Length == 0)
+            Folklore = data.NodeList.Count == 0 || hasEmptyFolklore
                 ? string.Empty
-                : data.NodeList.First().Folklore;
+                : data.NodeList[0].Folklore;
             Uptimes = data.NodeType switch
             {
                 NodeType.Regular => "Always",
                 NodeType.Unknown => "Unknown",
-                _ => data.NodeList.Select(n => n.Times).Aggregate(BitfieldUptime.Combine).PrintHours(true),
+                _ => CombineUptimes(data.NodeList).PrintHours(true),
             };
             Level = Data.LevelString();
-            NodeNames = string.Join("\n", data.NodeList.Select(n => n.Name).Distinct());
+            NodeNames = string.Join("\n", nodeNames);
             if (!NodeNames.Contains('\n'))
             {
                 NodeNames = '\0' + NodeNames;
@@ -75,16 +114,14 @@ public partial class Interface
                 5 => "DT",
                 _ => "Unk",
             };
-            Aetherytes = string.Join("\n",
-                data.NodeList.Where(n => n.ClosestAetheryte != null).Select(n => n.ClosestAetheryte!.Name).Distinct());
+            Aetherytes = string.Join("\n", aetherytes);
             if (!Aetherytes.Contains('\n'))
             {
                 Aetherytes = '\0' + Aetherytes;
             }
 
-            var levelingStates = data.NodeList.Select(n => n.IsLeveling).Distinct().ToList();
-            Leveling = levelingStates.Contains(true);
-            if (levelingStates.Count > 1)
+            Leveling = hasLeveling;
+            if (hasLeveling && hasNonLeveling)
             {
                 GatherBuddy.Log.Debug($"[GatherablesTab] Gatherable {Data.ItemId} has mixed leveling classification across nodes.");
             }

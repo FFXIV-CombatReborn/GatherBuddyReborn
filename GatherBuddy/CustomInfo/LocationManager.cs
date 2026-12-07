@@ -6,7 +6,6 @@ using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 
 namespace GatherBuddy.CustomInfo;
 
@@ -14,9 +13,7 @@ public class LocationManager
 {
     public readonly List<ILocation> AllLocations =
     [
-        .. GatherBuddy.GameData.GatheringNodes.Values
-                .Cast<ILocation>()
-,
+        .. GatherBuddy.GameData.GatheringNodes.Values,
         .. GatherBuddy.GameData.FishingSpots.Values,
     ];
 
@@ -30,7 +27,21 @@ public class LocationManager
          || loc.Radius != loc.DefaultRadius;
 
     public IEnumerable<LocationData> CustomLocations
-        => AllLocations.Where(HasCustomization).Select(l => new LocationData(l));
+    {
+        get
+        {
+            var result = new List<LocationData>();
+            foreach (var l in AllLocations)
+            {
+                if (HasCustomization(l))
+                {
+                    result.Add(new LocationData(l));
+                }
+            }
+
+            return result;
+        }
+    }
 
     private string CustomLocationData()
         => JsonConvert.SerializeObject(CustomLocations);

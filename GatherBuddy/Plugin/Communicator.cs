@@ -12,7 +12,6 @@ using GatherBuddy.Time;
 using System;
 using System.Diagnostics;
 using System.Globalization;
-using System.Linq;
 
 namespace GatherBuddy.Plugin;
 
@@ -297,7 +296,7 @@ public static class Communicator
         SeStringBuilder NodeReplace(SeStringBuilder builder, string s)
             => s.ToLowerInvariant() switch
             {
-                "{alarm}" => builder.AddColoredText(alarm.Name.Any() ? $"[{alarm.Name}]" : "[Alarm]", GatherBuddy.Config.SeColorNames),
+                "{alarm}" => builder.AddColoredText(alarm.Name.Length > 0 ? $"[{alarm.Name}]" : "[Alarm]", GatherBuddy.Config.SeColorNames),
                 "{item}" => builder.AddFullItemLink(alarm.Item.ItemId, alarm.Item.Name[GatherBuddy.Language]),
                 "{offset}" => builder.AddText(alarm.SecondOffset.ToString()),
                 "{delaystring}" => builder.DelayString(uptime),

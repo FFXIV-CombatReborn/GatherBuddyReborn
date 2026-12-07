@@ -7,7 +7,6 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using GatherBuddy.Automation;
 using Lumina.Excel.Sheets;
 using System;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -122,9 +121,7 @@ public static class CraftingTasks
             var enpcsheet = Dalamud.GameData.Excel.GetSheet<ENpcBase>();
             if (enpcsheet != null && enpcsheet.TryGetRow(npc.BaseId, out var enpc))
             {
-                var repairDataList = enpc.ENpcData.ToList();
-                var repairData = repairDataList.FirstOrDefault(x => x.RowId == 720915);
-                var index = repairDataList.IndexOf(repairData);
+                var index = FindRepairDataIndex(enpc);
 
                 GatherBuddy.Log.Debug($"[CraftingTasks] Selecting repair option (index {index}) from menu");
                 Callback.Fire(&addonSelectIconString->AtkUnitBase, true, index);
@@ -397,5 +394,18 @@ public static class CraftingTasks
         Callback.Fire(atkUnit, true, 2, 0);
         _materiaNextRetry = DateTime.Now.AddMilliseconds(500);
         return TaskResult.Retry;
+    }
+
+    private static int FindRepairDataIndex(ENpcBase enpc)
+    {
+        for (var i = 0; i < enpc.ENpcData.Count; i++)
+        {
+            if (enpc.ENpcData[i].RowId == 720915)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 }

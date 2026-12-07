@@ -287,6 +287,67 @@ namespace GatherBuddy.Plugin
         }
     }
 
+    internal static class PandorasBox
+    {
+        private const string AutoInteractGatheringFeature = "AutoInteractGathering";
+        private static bool _autoInteractGatheringDisabled;
+
+        internal static bool Enabled
+            => IPCSubscriber.IsReady("PandorasBox");
+
+        internal static void DisableAutoInteractGathering()
+        {
+            if (_autoInteractGatheringDisabled || !Enabled)
+            {
+                return;
+            }
+
+            try
+            {
+                var state = Dalamud.PluginInterface.GetIpcSubscriber<string, bool?>("PandorasBox.GetFeatureEnabledInternal")
+                    .InvokeFunc(AutoInteractGatheringFeature);
+                if (state != true)
+                {
+                    return;
+                }
+
+                Dalamud.PluginInterface.GetIpcSubscriber<string, bool, object>("PandorasBox.SetFeatureEnabledInternal")
+                    .InvokeAction(AutoInteractGatheringFeature, false);
+                _autoInteractGatheringDisabled = true;
+                GatherBuddy.Log.Information("[PandorasBox] Disabled Auto-interact with Gathering Nodes while auto-gather is running");
+            }
+            catch (Exception e)
+            {
+                GatherBuddy.Log.Warning($"[PandorasBox] Failed to disable Auto-interact with Gathering Nodes: {e.Message}");
+            }
+        }
+
+        internal static void RestoreAutoInteractGathering()
+        {
+            if (!_autoInteractGatheringDisabled)
+            {
+                return;
+            }
+
+            _autoInteractGatheringDisabled = false;
+            if (!Enabled)
+            {
+                return;
+            }
+
+            try
+            {
+                Dalamud.PluginInterface.GetIpcSubscriber<string, bool, object>("PandorasBox.SetFeatureEnabledInternal")
+                    .InvokeAction(AutoInteractGatheringFeature, true);
+                GatherBuddy.Log.Information("[PandorasBox] Restored Auto-interact with Gathering Nodes");
+            }
+            catch (Exception e)
+            {
+                GatherBuddy.Log.Warning($"[PandorasBox] Failed to restore Auto-interact with Gathering Nodes: {e.Message}");
+            }
+        }
+    }
+
     internal static class AllaganTools
     {
         static AllaganTools()

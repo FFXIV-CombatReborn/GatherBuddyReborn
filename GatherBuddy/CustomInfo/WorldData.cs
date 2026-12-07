@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 
@@ -29,7 +28,13 @@ namespace GatherBuddy.CustomInfo
         {
             var settings = new JsonSerializerSettings();
             var resourceName = "GatherBuddy.CustomInfo.node_offsets.json";
-            NodeOffsets = LoadFromFile<List<OffsetPair>>(NodeOffsetsPath, resourceName, settings).GroupBy(x => x.Original).ToDictionary(x => x.Key, x => x.First().Offset);
+            var nodeOffsets = new Dictionary<Vector3, Vector3>();
+            foreach (var pair in LoadFromFile<List<OffsetPair>>(NodeOffsetsPath, resourceName, settings))
+            {
+                nodeOffsets.TryAdd(pair.Original, pair.Offset);
+            }
+
+            NodeOffsets = nodeOffsets;
         }
 
         private static void LoadLocationsFromFile()
@@ -112,7 +117,25 @@ namespace GatherBuddy.CustomInfo
 
         private static List<OffsetPair> MergeData(List<OffsetPair> defaultData, List<OffsetPair> existingData)
         {
-            return [.. existingData.Concat(defaultData).GroupBy(v => v.Original).Select(v => v.First())];
+            var seen = new HashSet<Vector3>();
+            var merged = new List<OffsetPair>(existingData.Count + defaultData.Count);
+            foreach (var v in existingData)
+            {
+                if (seen.Add(v.Original))
+                {
+                    merged.Add(v);
+                }
+            }
+
+            foreach (var v in defaultData)
+            {
+                if (seen.Add(v.Original))
+                {
+                    merged.Add(v);
+                }
+            }
+
+            return merged;
         }
 
         public static void AddOffset(Vector3 original, Vector3 offset)
@@ -130,7 +153,13 @@ namespace GatherBuddy.CustomInfo
         public static void SaveOffsetsToFile()
         {
             var settings = new JsonSerializerSettings();
-            var offsetJson = JsonConvert.SerializeObject(NodeOffsets.Select(x => new OffsetPair(x.Key, x.Value)).ToList(), Formatting.Indented, settings);
+            var pairs = new List<OffsetPair>(NodeOffsets.Count);
+            foreach (var (original, offset) in NodeOffsets)
+            {
+                pairs.Add(new OffsetPair(original, offset));
+            }
+
+            var offsetJson = JsonConvert.SerializeObject(pairs, Formatting.Indented, settings);
 
             File.WriteAllText(NodeOffsetsPath, offsetJson);
         }
@@ -144,9 +173,12 @@ namespace GatherBuddy.CustomInfo
                     WorldLocationsByNodeId[nodeId] = list = [];
                 }
 
-                foreach (var node in GatherBuddy.GameData.GatheringNodes.Values.Where(v => v.WorldPositions.ContainsKey(nodeId)))
+                foreach (var node in GatherBuddy.GameData.GatheringNodes.Values)
                 {
-                    node.WorldPositions[nodeId] = list;
+                    if (node.WorldPositions.ContainsKey(nodeId))
+                    {
+                        node.WorldPositions[nodeId] = list;
+                    }
                 }
             }
 
@@ -184,7 +216,7 @@ namespace GatherBuddy.CustomInfo
             var list = new List<(ushort, ushort)>(1000);
             while (stream.ReadLine() is string line and { Length: > 5 })
             {
-                Span<ushort> values = [.. line.Split(',').Select(ushort.Parse)];
+                Span<ushort> values = Array.ConvertAll(line.Split(','), ushort.Parse);
                 while (list.Count < values[0] + 1)
                 {
                     list.Add((0, 0));

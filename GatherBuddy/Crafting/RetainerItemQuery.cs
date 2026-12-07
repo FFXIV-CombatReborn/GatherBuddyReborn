@@ -2,7 +2,6 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using GatherBuddy.Plugin;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -53,7 +52,9 @@ internal static class RetainerItemQuery
 
         try
         {
-            return [.. AllaganTools.GetCharactersOwnedByActive(false).Where(id => id != 0)];
+            var ids = new HashSet<ulong>(AllaganTools.GetCharactersOwnedByActive(false));
+            ids.Remove(0);
+            return ids;
         }
         catch (Exception ex)
         {
@@ -80,8 +81,14 @@ internal sealed class RetainerItemSnapshot
 
         var isComplete = true;
 
-        foreach (var itemId in itemIds.Where(id => id > 0).Distinct())
+        var seenItemIds = new HashSet<uint>();
+        foreach (var itemId in itemIds)
         {
+            if (itemId == 0 || !seenItemIds.Add(itemId))
+            {
+                continue;
+            }
+
             var (counts, itemComplete) = QuerySplitCounts(itemId);
             _counts[itemId] = counts;
             isComplete &= itemComplete;

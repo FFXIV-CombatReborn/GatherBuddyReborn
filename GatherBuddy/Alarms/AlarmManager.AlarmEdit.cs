@@ -1,6 +1,6 @@
 using GatherBuddy.Interfaces;
 using GatherBuddy.Plugin;
-using System.Linq;
+using System.Collections.Generic;
 
 namespace GatherBuddy.Alarms;
 
@@ -83,7 +83,7 @@ public partial class AlarmManager
 
         RemoveActiveAlarm(alarm);
         alarm.Item = item;
-        if (alarm.PreferLocation != null && !alarm.PreferLocation.Gatherables.Contains(item))
+        if (alarm.PreferLocation != null && !ContainsGatherable(alarm.PreferLocation.Gatherables, item))
         {
             alarm.PreferLocation = null;
         }
@@ -154,5 +154,18 @@ public partial class AlarmManager
         }
 
         Save();
+    }
+
+    private static bool ContainsGatherable(IEnumerable<IGatherable> gatherables, IGatherable item)
+    {
+        foreach (var gatherable in gatherables)
+        {
+            if (Equals(gatherable, item))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
