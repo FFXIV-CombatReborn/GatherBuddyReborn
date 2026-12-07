@@ -87,7 +87,7 @@ namespace GatherBuddy.Gui
                 var preset = ConfigPreset.FromBase64String(data);
                 if (preset == null)
                 {
-                    Communicator.PrintError("Failed to load config preset from clipboard. Are you sure it's valid?");
+                    Communicator.PrintError("Failed to load config preset from clipboard. Check that you copied a complete preset export.");
                     return false;
                 }
 

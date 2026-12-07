@@ -211,7 +211,7 @@ public partial class VulcanWindow
 
             if (macro == null || macro.Actions.Count == 0)
             {
-                _inGameMacroError = "Failed to parse macro. Ensure it contains recognizable crafting action names or a supported Artisan JSON export.";
+                _inGameMacroError = "Failed to parse macro. Check that it contains crafting action names or a supported Artisan JSON export.";
             }
             else
             {

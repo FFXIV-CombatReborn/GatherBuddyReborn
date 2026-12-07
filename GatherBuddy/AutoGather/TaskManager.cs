@@ -221,7 +221,7 @@ public class TaskManager : IDisposable
     public void DelayNext(string uniqueName, int delayMS)
     {
         Enqueue(() => Throttle(uniqueName, delayMS), $"Throttle({uniqueName}, {delayMS})");
-        Enqueue(() => CheckThrottle(uniqueName), $"CheckThrottle({uniqueName})");
+        Enqueue(() => CheckThrottle(uniqueName), Math.Max(TimeLimitMS, delayMS), $"CheckThrottle({uniqueName})");
         MaxTasks += 2;
     }
 
@@ -230,7 +230,7 @@ public class TaskManager : IDisposable
     public void DelayNextImmediate(string uniqueName, int delayMS)
     {
         EnqueueImmediate(() => Throttle(uniqueName, delayMS), $"Throttle({uniqueName}, {delayMS})");
-        EnqueueImmediate(() => CheckThrottle(uniqueName), $"CheckThrottle({uniqueName})");
+        EnqueueImmediate(() => CheckThrottle(uniqueName), Math.Max(TimeLimitMS, delayMS), $"CheckThrottle({uniqueName})");
         MaxTasks += 2;
     }
 
@@ -238,7 +238,7 @@ public class TaskManager : IDisposable
 
     public void InsertDelayNext(string uniqueName, int delayMS)
     {
-        Insert(() => CheckThrottle(uniqueName), $"CheckThrottle({uniqueName})");
+        Insert(() => CheckThrottle(uniqueName), Math.Max(TimeLimitMS, delayMS), $"CheckThrottle({uniqueName})");
         Insert(() => Throttle(uniqueName, delayMS), $"Throttle({uniqueName}, {delayMS})");
         MaxTasks += 2;
     }

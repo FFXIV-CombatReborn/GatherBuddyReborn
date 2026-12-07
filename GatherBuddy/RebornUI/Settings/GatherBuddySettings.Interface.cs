@@ -240,7 +240,7 @@ internal sealed partial class GatherBuddySettings
         var canReset = current != defaultIndex && colors.ContainsKey(defaultIndex);
         var controlSize = new Vector2(swatch + (canReset ? M3.Space1 + resetSize : 0f), MathF.Max(swatch, resetSize));
 
-        var row = M3SettingRow.Begin(label, "Click the swatch to pick a colour, right-click it to clear.", controlSize);
+        var row = M3SettingRow.Begin(label, "Click the swatch to pick a color, right-click it to clear.", controlSize);
         var origin = row.ControlPosition;
         var popupId = $"##palette_{label}";
 

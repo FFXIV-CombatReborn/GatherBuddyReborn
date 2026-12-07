@@ -1,7 +1,7 @@
+using GatherBuddy.AutoGather.Collectables;
 using GatherBuddy.Automation;
 using Lumina.Excel.Sheets;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace GatherBuddy.AutoGather
@@ -34,7 +34,7 @@ namespace GatherBuddy.AutoGather
             var master = new AddonMaster.SelectYesno(addon);
             var text = master.TextLegacy;
 
-            if (!CollectablePatterns.Any(text.Contains))
+            if (!CollectablePatterns.Exists(text.Contains))
             {
                 GatherBuddy.Log.Debug($"[AutoCollectable] SelectYesno prompt did not match collectable patterns: {text}");
                 return false;
@@ -76,43 +76,27 @@ namespace GatherBuddy.AutoGather
 
             GatherBuddy.Log.Debug($"[AutoCollectable] Detected item [{itemValue.RowId}] {itemValue.Name}");
 
-            if (!int.TryParse(Regex.Match(text, @"\d+").Value, out var value))
+            var score = Regex.Match(text, @"\d+(?:[,. '’\u00a0\u202f]\d{3})*").Value;
+            if (!int.TryParse(Regex.Replace(score, @"\D", string.Empty), out var value))
             {
                 GatherBuddy.Log.Debug($"[AutoCollectable] Failed to parse collectability value from text");
                 return false;
             }
 
-            GatherBuddy.Log.Debug($"[AutoCollectable] Detected collectability value: {value}");
-            GatherBuddy.Log.Debug($"[AutoCollectable] Item data - AetherialReduce: {itemValue.AetherialReduce}, AdditionalData.RowId: {itemValue.AdditionalData.RowId}");
+            if (CollectableInventoryHelper.GetMinimumShopCollectability(itemId) is not { } minimum)
             {
-                if (itemValue.AetherialReduce > 0)
-                {
-                    GatherBuddy.Log.Debug($"[AutoCollectable] Accepting [{itemValue.RowId}] {itemValue.Name} - aethersand fish");
-                    Callback.Fire(&addon->AtkUnitBase, true, 0);
-                    return true;
-                }
-                else if (itemValue.AdditionalData.RowId != 0)
-                {
-                    var wksItem = Dalamud.GameData.GetExcelSheet<WKSItemInfo>().GetRow(itemValue.AdditionalData.RowId);
-                    if (wksItem.RowId != 0)
-                    {
-                        GatherBuddy.Log.Debug($"[AutoCollectable] Accepting [{itemValue.RowId}] {itemValue.Name} - stellar fish for {wksItem.WKSItemSubCategory.ValueNullable?.Name ?? "null"}");
-                        Callback.Fire(&addon->AtkUnitBase, true, 0);
-                        return true;
-                    }
-                    else
-                    {
-                        GatherBuddy.Log.Debug($"[AutoCollectable] No CollectablesShopItem found for [{itemValue.RowId}] {itemValue.Name}");
-                    }
-                }
-                else
-                {
-                    GatherBuddy.Log.Debug($"[AutoCollectable] No CollectablesShopItem found for [{itemValue.RowId}] {itemValue.Name}");
-                }
+                return false;
             }
 
-            GatherBuddy.Log.Debug($"[AutoCollectable] Accepting [{itemValue.RowId}] {itemValue.Name} - generic collectable fish with value {value}");
-            Callback.Fire(&addon->AtkUnitBase, true, 0);
+            var accept = value >= minimum;
+            var button = accept ? addon->YesButton : addon->NoButton;
+            if (button == null || !button->IsEnabled)
+            {
+                return false;
+            }
+
+            GatherBuddy.Log.Debug($"[AutoCollectable] {itemValue.Name}: collectability {value}, minimum {minimum}, accept={accept}");
+            Callback.Fire(&addon->AtkUnitBase, true, accept ? 0 : 1);
             return true;
         }
     }

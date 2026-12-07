@@ -1,3 +1,4 @@
+using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.AutoHookIntegration;
 using GatherBuddy.Classes;
@@ -18,6 +19,21 @@ public partial class AutoGather
     private bool _isCurrentPresetUserOwned;
     private bool _isUsingAutoHookGlobalPreset;
     private bool? _autoHookPluginStateBeforeAutoGig;
+
+    private static readonly TimeSpan AutoHookIdleStartDelay = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan AutoHookPoleReadyStartDelay = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan AutoHookFallbackCastDelay = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan AutoHookStartRetryDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan AutoHookIdleObservationGap = TimeSpan.FromSeconds(8);
+    private const int MaxAutoHookStartRequests = 2;
+    private uint _autoHookIdleFishId;
+    private DateTime _autoHookIdleSince = DateTime.MinValue;
+    private DateTime _autoHookIdleLastSeen = DateTime.MinValue;
+    private DateTime _autoHookLastStartRequest = DateTime.MinValue;
+    private int _autoHookStartRequests;
+    private bool _autoHookCastByGbr;
+    private bool _autoHookFallbackActive;
+    private uint _autoHookFallbackWarnedFishId;
 
     private void CleanupAutoHookIfNeeded(GatherTarget newTarget)
     {
@@ -288,6 +304,113 @@ public partial class AutoGather
         return true;
     }
 
+    private void EnsureAutoHookCasting(GatherTarget target, FishingState state)
+    {
+        if (target.Fish == null || target.Fish.IsSpearFish)
+        {
+            return;
+        }
+
+        var now = DateTime.Now;
+        if (_autoHookIdleFishId != target.Fish.ItemId)
+        {
+            ResetAutoHookStartWatchdog();
+            _autoHookFallbackActive = false;
+            _autoHookIdleFishId = target.Fish.ItemId;
+        }
+
+        if (_autoHookIdleSince == DateTime.MinValue || now - _autoHookIdleLastSeen > AutoHookIdleObservationGap)
+        {
+            _autoHookIdleSince = now;
+            _autoHookIdleLastSeen = now;
+            _autoHookLastStartRequest = DateTime.MinValue;
+            _autoHookStartRequests = 0;
+            return;
+        }
+
+        _autoHookIdleLastSeen = now;
+
+        var startDelay = _autoHookFallbackActive
+            ? AutoHookFallbackCastDelay
+            : state == FishingState.None
+                ? AutoHookIdleStartDelay
+                : AutoHookPoleReadyStartDelay;
+        if (now - _autoHookIdleSince < startDelay)
+        {
+            return;
+        }
+
+        if (_autoHookLastStartRequest != DateTime.MinValue && now - _autoHookLastStartRequest < AutoHookStartRetryDelay)
+        {
+            return;
+        }
+
+        _autoHookLastStartRequest = now;
+        if (!_autoHookFallbackActive && _autoHookStartRequests < MaxAutoHookStartRequests && TryRequestAutoHookStart())
+        {
+            _autoHookStartRequests++;
+            GatherBuddy.Log.Debug(
+                $"[AutoGather] AutoHook has not cast for {(now - _autoHookIdleSince).TotalSeconds:F1}s in state {state}, requested StartFishing ({_autoHookStartRequests}/{MaxAutoHookStartRequests})");
+            return;
+        }
+
+        _autoHookFallbackActive = true;
+        if (_autoHookFallbackWarnedFishId != target.Fish.ItemId)
+        {
+            _autoHookFallbackWarnedFishId = target.Fish.ItemId;
+            GatherBuddy.Log.Warning(
+                $"[AutoGather] AutoHook did not cast for {target.Fish.Name[GatherBuddy.Language]} after {_autoHookStartRequests} StartFishing request(s). GatherBuddy will cast instead.");
+            Communicator.PrintError(
+                "AutoHook is not casting, so GatherBuddy will cast instead. Check that Auto Casts and Cast Line are enabled in your active AutoHook preset and that you have the preset's bait.");
+        }
+
+        _autoHookCastByGbr = true;
+        EnqueueActionWithDelay(() => UseAction(Actions.Cast));
+    }
+
+    private static bool TryRequestAutoHookStart()
+    {
+        if (AutoHook.StartFishing == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            AutoHook.StartFishing.Invoke();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            GatherBuddy.Log.Debug($"[AutoGather] AutoHook StartFishing IPC unavailable: {ex.Message}");
+            return false;
+        }
+    }
+
+    private void OnAutoHookFishingActive()
+    {
+        if (_autoHookIdleSince == DateTime.MinValue)
+        {
+            return;
+        }
+
+        if (!_autoHookCastByGbr)
+        {
+            _autoHookFallbackActive = false;
+        }
+
+        ResetAutoHookStartWatchdog();
+    }
+
+    private void ResetAutoHookStartWatchdog()
+    {
+        _autoHookIdleSince = DateTime.MinValue;
+        _autoHookIdleLastSeen = DateTime.MinValue;
+        _autoHookLastStartRequest = DateTime.MinValue;
+        _autoHookStartRequests = 0;
+        _autoHookCastByGbr = false;
+    }
+
     private void CleanupAutoHook()
     {
         if (!AutoHook.Enabled)
@@ -342,6 +465,10 @@ public partial class AutoGather
             _isUsingAutoHookGlobalPreset = false;
             _autoHookPluginStateBeforeAutoGig = null;
             _autoHookSetupComplete = false;
+            ResetAutoHookStartWatchdog();
+            _autoHookIdleFishId = 0;
+            _autoHookFallbackActive = false;
+            _autoHookFallbackWarnedFishId = 0;
         }
         catch (Exception ex)
         {
@@ -367,7 +494,12 @@ public partial class AutoGather
                 return null;
             }
 
-            var json = File.ReadAllText(configPath);
+            var json = ReadSharedFile(configPath);
+            if (json == null)
+            {
+                return null;
+            }
+
             var config = JObject.Parse(json);
 
             if (config["HookPresets"]?["CustomPresets"] is not JArray customPresets)
@@ -393,5 +525,39 @@ public partial class AutoGather
             GatherBuddy.Log.Error($"[AutoGather] Error reading AutoHook config: {ex.Message}");
             return null;
         }
+    }
+
+    private static string? ReadSharedFile(string path)
+    {
+        const int maxAttempts = 3;
+        for (var attempt = 1; attempt <= maxAttempts; ++attempt)
+        {
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+                return reader.ReadToEnd();
+            }
+            catch (FileNotFoundException)
+            {
+                if (attempt == maxAttempts)
+                {
+                    GatherBuddy.Log.Debug($"[AutoGather] AutoHook config disappeared while reading {path}");
+                    return null;
+                }
+            }
+            catch (IOException ex)
+            {
+                if (attempt == maxAttempts)
+                {
+                    GatherBuddy.Log.Warning($"[AutoGather] Could not read the AutoHook config after {maxAttempts} attempts: {ex.Message}");
+                    return null;
+                }
+            }
+
+            System.Threading.Thread.Sleep(50);
+        }
+
+        return null;
     }
 }

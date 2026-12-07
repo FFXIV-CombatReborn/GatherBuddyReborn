@@ -143,7 +143,7 @@ public partial class VulcanWindow
             raphaelConfig.SolutionCacheMaxAgeDays, 1, 365, v => raphaelConfig.SolutionCacheMaxAgeDays = v, 1, "days");
 
         if (SettingRows.Switch("Backload progress",
-                "Only use progress actions at the end of the rotation. May lower the quality you can reach; turn it off for the most quality. "
+                "Only use progress actions at the end of the rotation. May lower the quality you can reach; turn it off for the highest quality. "
               + "Changing this clears the solution cache.",
                 raphaelConfig.RaphaelBackloadProgress, v => raphaelConfig.RaphaelBackloadProgress = v))
         {

@@ -331,6 +331,7 @@ namespace GatherBuddy.Plugin
             Debug.Assert(ImportAndSelectPreset != null);
             Debug.Assert(SetPreset != null);
             Debug.Assert(DeleteSelectedPreset != null);
+            Debug.Assert(StartFishing != null);
         }
 
         internal static bool Enabled => IPCSubscriber.IsReady("AutoHook");
@@ -361,6 +362,9 @@ namespace GatherBuddy.Plugin
 
         [EzIPC("AutoHook.DeleteSelectedPreset", applyPrefix: false)]
         internal static readonly Action DeleteSelectedPreset;
+
+        [EzIPC("AutoHook.StartFishing", applyPrefix: false)]
+        internal static readonly Action StartFishing;
     }
 
     internal static class AutoRetainer

@@ -129,11 +129,18 @@ public partial class AutoGatherListsManager : IDisposable
 
     public void SetActiveItems(bool removeCompletedItems = false)
     {
-        if (removeCompletedItems && RemoveCompletedItemsFromEnabledLists())
+        RefreshActiveItems();
+        if (removeCompletedItems && RemoveCompletedItemsFromEnabledLists(null))
         {
             Save();
+            RefreshActiveItems();
         }
 
+        ActiveItemsChanged?.Invoke();
+    }
+
+    private void RefreshActiveItems()
+    {
         _activeItems.Clear();
         _fallbackItems.Clear();
         _localInventoryActiveItems.Clear();
@@ -178,8 +185,6 @@ public partial class AutoGatherListsManager : IDisposable
                 _activeItems.Add((item, quantity));
             }
         }
-
-        ActiveItemsChanged?.Invoke();
     }
 
     public void Save()

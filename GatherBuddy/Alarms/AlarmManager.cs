@@ -384,7 +384,7 @@ public partial class AlarmManager : IDisposable
                 {
                     Title = "GatherBuddy Error",
                     Content =
-                        "Failed to load some Alarm groups. See the plugin log for more details. This is not saved, if it keeps happening you need to manually change an Alarm Group to cause a save.",
+                        "Failed to load some Alarm groups. See the plugin log for more details. The file is not rewritten automatically. If this keeps happening, change any alarm group by hand to force a save.",
                     MinimizedText = "Failed to load Alarm groups.",
                     Type = NotificationType.Error,
                 });
