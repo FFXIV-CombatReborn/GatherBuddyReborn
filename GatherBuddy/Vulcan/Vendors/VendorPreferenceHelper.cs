@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Vulcan.Vendors;
 
@@ -65,14 +65,14 @@ public static class VendorPreferenceHelper
         GatherBuddy.Config.VendorRoutePreferences ??= [];
         if (GatherBuddy.Config.VendorRoutePreferences.TryGetValue(GetKey(shopType, itemId, currencyId, cost), out var preferredRouteKey))
         {
-            var preferredRoute = selectableNpcs.FirstOrDefault(npc => GetRouteKey(npc) == preferredRouteKey);
+            var preferredRoute = FindNpc(selectableNpcs, npc => GetRouteKey(npc) == preferredRouteKey);
             if (preferredRoute != null)
             {
                 return preferredRoute;
             }
         }
         var preferredNpcId = GetPreferredNpcId(itemId, currencyId, cost);
-        var preferredNpc = selectableNpcs.FirstOrDefault(npc => npc.NpcId == preferredNpcId);
+        var preferredNpc = FindNpc(selectableNpcs, npc => npc.NpcId == preferredNpcId);
         if (preferredNpc != null)
         {
             return preferredNpc;
@@ -87,5 +87,18 @@ public static class VendorPreferenceHelper
         }
 
         return selectableNpcs[0];
+    }
+
+    private static VendorNpc? FindNpc(IReadOnlyList<VendorNpc> npcs, Predicate<VendorNpc> match)
+    {
+        foreach (var npc in npcs)
+        {
+            if (match(npc))
+            {
+                return npc;
+            }
+        }
+
+        return null;
     }
 }

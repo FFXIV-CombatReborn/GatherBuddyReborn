@@ -2,7 +2,6 @@ using GatherBuddy.Vulcan.Vendors;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -115,11 +114,14 @@ public static class MaterialSourceClassifier
                 return;
             }
 
-            foreach (var subrow in sheet.SelectMany(s => s))
+            foreach (var subrows in sheet)
             {
-                if (subrow.Item.RowId > 0)
+                foreach (var subrow in subrows)
                 {
-                    _gilVendorItems.Add(subrow.Item.RowId);
+                    if (subrow.Item.RowId > 0)
+                    {
+                        _gilVendorItems.Add(subrow.Item.RowId);
+                    }
                 }
             }
 
@@ -137,9 +139,9 @@ public static class MaterialSourceClassifier
         try
         {
             VendorShopResolver.InitializeAsync();
-            foreach (var entry in VendorShopResolver.SpecialShopEntries.Where(entry => entry.Group == VendorCurrencyGroup.Scrips))
+            foreach (var entry in VendorShopResolver.SpecialShopEntries)
             {
-                if (entry.ItemId > 0)
+                if (entry.Group == VendorCurrencyGroup.Scrips && entry.ItemId > 0)
                 {
                     _scripItems.Add(entry.ItemId);
                 }

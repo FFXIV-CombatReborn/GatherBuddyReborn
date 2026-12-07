@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Vulcan;
 
@@ -44,8 +43,16 @@ public static class CraftingProcessor
 
     public static ISolverDefinition.Desc? FindBestSolver(CraftState craft)
     {
-        var available = GetAvailableSolversForCraft(craft, false).ToList();
-        return available.Count > 0 ? available.MaxBy(x => x.Priority) : null;
+        ISolverDefinition.Desc? best = null;
+        foreach (var desc in GetAvailableSolversForCraft(craft, false))
+        {
+            if (best == null || desc.Priority > best.Value.Priority)
+            {
+                best = desc;
+            }
+        }
+
+        return best;
     }
 
     public static void OnCraftStarted(CraftState craft, StepState initialStep, uint recipeId, bool isTrial)
@@ -95,7 +102,7 @@ public static class CraftingProcessor
 
     public static void RegisterSolver(ISolverDefinition definition)
     {
-        if (!_solverDefinitions.Any(s => s.GetType() == definition.GetType()))
+        if (!_solverDefinitions.Exists(s => s.GetType() == definition.GetType()))
         {
             _solverDefinitions.Add(definition);
         }

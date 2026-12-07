@@ -11,7 +11,6 @@ using GatherBuddy.Time;
 using GatherBuddy.Utility;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Aetheryte = GatherBuddy.Classes.Aetheryte;
 using GatheringType = GatherBuddy.Enums.GatheringType;
 using MapType = FFXIVClientStructs.FFXIV.Client.UI.Agent.MapType;
@@ -80,7 +79,7 @@ public class Executor
             _visitedLocations.Add(_location);
         }
 
-        if ((LastItem?.Locations.Count() ?? 0) == _visitedLocations.Count)
+        if ((LastItem?.Locations.Count ?? 0) == _visitedLocations.Count)
         {
             _visitedLocations.Clear();
         }
@@ -163,7 +162,7 @@ public class Executor
             return null;
         }
 
-        if (!item.Locations.Any())
+        if (item.Locations.Count == 0)
         {
             Communicator.LocationNotFound(item, _gatheringType);
             return null;
@@ -504,7 +503,16 @@ public class Executor
             return;
         }
 
-        var aetheryte = territory.Aetherytes.FirstOrDefault(a => Teleporter.IsAttuned(a.Id));
+        Aetheryte? aetheryte = null;
+        foreach (var a in territory.Aetherytes)
+        {
+            if (Teleporter.IsAttuned(a.Id))
+            {
+                aetheryte = a;
+                break;
+            }
+        }
+
         if (aetheryte == null)
         {
             Communicator.PrintError("Not attuned to any aetheryte in ", territory.Name, GatherBuddy.Config.SeColorArguments, ".");

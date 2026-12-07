@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -275,8 +274,22 @@ namespace GatherBuddy.CustomInfo
                 }
             }
 
-            offset = offsets.Values.ElementAt(offsetIndex);
+            offset = ValueAt(offsets, offsetIndex);
             return true;
+        }
+
+        private static Vector3 ValueAt(Dictionary<Vector2, Vector3> offsets, int index)
+        {
+            var i = 0;
+            foreach (var value in offsets.Values)
+            {
+                if (i++ == index)
+                {
+                    return value;
+                }
+            }
+
+            throw new ArgumentOutOfRangeException(nameof(index));
         }
 
         public static int GetOffsetCount(uint nodeId, in Vector3 nodePosition)
@@ -317,7 +330,8 @@ namespace GatherBuddy.CustomInfo
 
         private static void ThinCollection(Node node, Dictionary<Vector2, Vector3> offsets)
         {
-            var points = offsets.Values.ToArray();
+            var points = new Vector3[offsets.Count];
+            offsets.Values.CopyTo(points, 0);
             var count = points.Length;
 
             var sw = Stopwatch.StartNew();

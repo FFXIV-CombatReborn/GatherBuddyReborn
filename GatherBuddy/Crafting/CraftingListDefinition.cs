@@ -1,7 +1,6 @@
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -73,7 +72,10 @@ public class CraftingListDefinition
         ExpandedList.Clear();
         foreach (var recipe in plan.OriginalRecipes)
         {
-            ExpandedList.AddRange(Enumerable.Repeat(recipe.RecipeId, recipe.Quantity));
+            for (var i = 0; i < recipe.Quantity; i++)
+            {
+                ExpandedList.Add(recipe.RecipeId);
+            }
         }
     }
 
@@ -150,7 +152,7 @@ public class CraftingListDefinition
 
     public void AddRecipe(uint recipeId, int quantity)
     {
-        var existing = Recipes.FirstOrDefault(r => r.RecipeId == recipeId);
+        var existing = Recipes.Find(r => r.RecipeId == recipeId);
         if (existing != null)
         {
             existing.Quantity += quantity;
@@ -168,7 +170,7 @@ public class CraftingListDefinition
 
     public void UpdateRecipeQuantity(uint recipeId, int quantity)
     {
-        var existing = Recipes.FirstOrDefault(r => r.RecipeId == recipeId);
+        var existing = Recipes.Find(r => r.RecipeId == recipeId);
         if (existing != null)
         {
             existing.Quantity = quantity;
@@ -179,7 +181,7 @@ public class CraftingListDefinition
     {
         if (isOriginalRecipe)
         {
-            var mainItem = Recipes.FirstOrDefault(r => r.RecipeId == recipeId);
+            var mainItem = Recipes.Find(r => r.RecipeId == recipeId);
             if (mainItem != null)
             {
                 return mainItem.Options;

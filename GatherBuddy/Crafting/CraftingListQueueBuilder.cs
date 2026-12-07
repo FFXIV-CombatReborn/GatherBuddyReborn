@@ -1,6 +1,6 @@
+using GatherBuddy.Utilities;
 using Lumina.Excel.Sheets;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -9,11 +9,11 @@ public static class CraftingListQueueBuilder
     public static List<CraftingListItem> CreateExpandedQueue(CraftingListDefinition list, bool useRetainerCraftableAvailability = false)
         => CreateExpandedQueue(list, list.CreatePlan(useRetainerCraftableAvailability));
     public static List<CraftingListItem> CreateGroupedQueue(CraftingListPlan plan)
-        => [.. GetRecipesInDependencyOrder(plan.Recipes, plan.OriginalRecipes)
-            .Select(item => new CraftingListItem(item.RecipeId, item.Quantity)
+        => GetRecipesInDependencyOrder(plan.Recipes, plan.OriginalRecipes)
+            .ConvertAll(item => new CraftingListItem(item.RecipeId, item.Quantity)
             {
                 IsOriginalRecipe = item.IsOriginalRecipe,
-            })];
+            });
 
     public static List<CraftingListItem> CreateExpandedQueue(CraftingListDefinition list, CraftingListPlan plan)
     {
@@ -23,7 +23,7 @@ public static class CraftingListQueueBuilder
         foreach (var recipeItem in sortedRecipes)
         {
             var isOriginal = recipeItem.IsOriginalRecipe;
-            var originalItem = isOriginal ? list.Recipes.FirstOrDefault(r => r.RecipeId == recipeItem.RecipeId) : null;
+            var originalItem = isOriginal ? list.Recipes.Find(r => r.RecipeId == recipeItem.RecipeId) : null;
             var recipeOptions = list.GetRecipeOptions(recipeItem.RecipeId, isOriginal);
             var recipeData = RecipeManager.GetRecipe(recipeItem.RecipeId);
             if (!recipeData.HasValue)
@@ -114,18 +114,16 @@ public static class CraftingListQueueBuilder
 
     private static List<CraftingListItem> GetRecipesInDependencyOrder(List<CraftingListItem> recipes, List<CraftingListItem> originalRecipesList)
     {
-        var precrafts = recipes.Where(recipe => !recipe.IsOriginalRecipe).ToList();
+        var precrafts = recipes.FindAll(recipe => !recipe.IsOriginalRecipe);
         var finalProducts = new List<CraftingListItem>(originalRecipesList);
         var sortedPrecrafts = new List<CraftingListItem>();
         var processed = new HashSet<uint>();
 
-        var precraftsByJob = precrafts
-            .GroupBy(r => RecipeManager.GetRecipe(r.RecipeId)?.CraftType.RowId ?? uint.MaxValue)
-            .OrderBy(g => g.Key);
+        var precraftsByJob = GroupByCraftType(precrafts);
 
         foreach (var jobGroup in precraftsByJob)
         {
-            foreach (var recipeItem in jobGroup.ToList())
+            foreach (var recipeItem in jobGroup.Items)
             {
                 ProcessRecipeWithDependencies(recipeItem, precrafts, processed, sortedPrecrafts);
             }
@@ -133,7 +131,11 @@ public static class CraftingListQueueBuilder
 
         var result = new List<CraftingListItem>();
         var attachedFinalRecipeIds = new HashSet<uint>();
-        var finalProductsByRecipeId = finalProducts.ToDictionary(recipe => recipe.RecipeId);
+        var finalProductsByRecipeId = new Dictionary<uint, CraftingListItem>(finalProducts.Count);
+        foreach (var recipe in finalProducts)
+        {
+            finalProductsByRecipeId.Add(recipe.RecipeId, recipe);
+        }
 
         foreach (var precraft in sortedPrecrafts)
         {
@@ -147,19 +149,19 @@ public static class CraftingListQueueBuilder
             attachedFinalRecipeIds.Add(precraft.RecipeId);
         }
 
-        var sortedFinalProducts = finalProducts
-            .Where(recipe => !attachedFinalRecipeIds.Contains(recipe.RecipeId))
-            .GroupBy(r => RecipeManager.GetRecipe(r.RecipeId)?.CraftType.RowId ?? uint.MaxValue)
-            .OrderBy(g => g.Key)
-            .SelectMany(g => g)
-            .ToList();
-
-        foreach (var recipeItem in sortedFinalProducts)
+        foreach (var group in GroupByCraftType(finalProducts.FindAll(recipe => !attachedFinalRecipeIds.Contains(recipe.RecipeId))))
         {
-            result.Add(recipeItem);
+            result.AddRange(group.Items);
         }
 
         return result;
+    }
+
+    private static List<(uint Key, List<CraftingListItem> Items)> GroupByCraftType(List<CraftingListItem> recipes)
+    {
+        var groups = recipes.GroupInOrder(r => RecipeManager.GetRecipe(r.RecipeId)?.CraftType.RowId ?? uint.MaxValue);
+        groups.Sort(static (a, b) => a.Key.CompareTo(b.Key));
+        return groups;
     }
 
     private static void ProcessRecipeWithDependencies(
@@ -187,7 +189,7 @@ public static class CraftingListQueueBuilder
                 continue;
             }
 
-            var depItem = allRecipes.FirstOrDefault(r => r.RecipeId == depRecipe.Value.RowId && !r.IsOriginalRecipe);
+            var depItem = allRecipes.Find(r => r.RecipeId == depRecipe.Value.RowId && !r.IsOriginalRecipe);
             if (depItem != null)
             {
                 ProcessRecipeWithDependencies(depItem, allRecipes, processed, result);

@@ -73,7 +73,7 @@ public partial class AutoGather
 
         CleanupAutoHookIfNeeded(target);
 
-        var shouldUseGlobalAutoHookPreset = GatherBuddy.Config.AutoGatherConfig.UseAutoHookGlobalPreset && !target.Fish.IsSpearFish;
+        var shouldUseGlobalAutoHookPreset = GatherBuddy.Config.AutoGatherConfig.AutoHookPresetMode == AutoHookPresetMode.Global && !target.Fish.IsSpearFish;
         if (_currentAutoHookTarget?.Fish?.ItemId == target.Fish.ItemId
             && _currentAutoHookPresetName != null
             && _isUsingAutoHookGlobalPreset != shouldUseGlobalAutoHookPreset)
@@ -159,7 +159,7 @@ public partial class AutoGather
             string? presetName = null;
             var isUserPreset = false;
 
-            if (GatherBuddy.Config.AutoGatherConfig.UseExistingAutoHookPresets)
+            if (GatherBuddy.Config.AutoGatherConfig.AutoHookPresetMode == AutoHookPresetMode.Existing)
             {
                 string? userPresetName = null;
                 if (isIntuitionFish)

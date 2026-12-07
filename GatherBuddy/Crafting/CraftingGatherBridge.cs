@@ -10,7 +10,6 @@ using GatherBuddy.Vulcan.Vendors;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -257,7 +256,15 @@ public static class CraftingGatherBridge
         {
             if (_plugin != null)
             {
-                var enabledLists = _plugin.AutoGatherListsManager.Lists.Where(l => l.Enabled && !l.Fallback).ToList();
+                var enabledLists = new List<AutoGatherList>();
+                foreach (var l in _plugin.AutoGatherListsManager.Lists)
+                {
+                    if (l.Enabled && !l.Fallback)
+                    {
+                        enabledLists.Add(l);
+                    }
+                }
+
                 if (enabledLists.Count > 0)
                 {
                     _disabledGatherLists.Clear();

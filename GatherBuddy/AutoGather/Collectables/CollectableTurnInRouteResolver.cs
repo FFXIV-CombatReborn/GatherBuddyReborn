@@ -1,12 +1,12 @@
 using GatherBuddy.AutoGather.Collectables.Data;
 using GatherBuddy.Automation;
 using GatherBuddy.Plugin;
+using GatherBuddy.Utility;
 using GatherBuddy.Vulcan.Vendors;
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -73,15 +73,14 @@ public static class CollectableTurnInRouteResolver
             return [];
         }
 
-        var collectableNpcIds = GetCollectableNpcIds(lookup)
-            .OrderBy(npcId => npcId)
-            .ToArray();
+        uint[] collectableNpcIds = [.. GetCollectableNpcIds(lookup)];
+        Array.Sort(collectableNpcIds);
         if (collectableNpcIds.Length == 0)
         {
             return [];
         }
 
-        var collectableNpcIdSet = collectableNpcIds.ToHashSet();
+        var collectableNpcIdSet = new HashSet<uint>(collectableNpcIds);
         VendorNpcLocationCache.InitializeAsync(collectableNpcIdSet);
 
         var routeCacheKey = BuildRouteCacheKey(lookup, collectableNpcIds);
@@ -124,13 +123,13 @@ public static class CollectableTurnInRouteResolver
             return routes[0];
         }
 
-        var exactMatch = routes.FirstOrDefault(route => MatchesPreference(route, preference));
+        var exactMatch = FindRoute(routes, route => MatchesPreference(route, preference));
         if (exactMatch != null)
         {
             return exactMatch;
         }
 
-        var territoryMatch = routes.FirstOrDefault(route =>
+        var territoryMatch = FindRoute(routes, route =>
             route.Vendor.NpcId == preference.NpcId
          && route.Location.TerritoryId == preference.TerritoryId);
         if (territoryMatch != null)
@@ -138,7 +137,7 @@ public static class CollectableTurnInRouteResolver
             return territoryMatch;
         }
 
-        var npcMatch = routes.FirstOrDefault(route => route.Vendor.NpcId == preference.NpcId);
+        var npcMatch = FindRoute(routes, route => route.Vendor.NpcId == preference.NpcId);
         if (npcMatch != null)
         {
             return npcMatch;
@@ -146,7 +145,7 @@ public static class CollectableTurnInRouteResolver
 
         if (preference.ShopId != 0)
         {
-            var shopMatch = routes.FirstOrDefault(route => route.ShopId == preference.ShopId);
+            var shopMatch = FindRoute(routes, route => route.ShopId == preference.ShopId);
             if (shopMatch != null)
             {
                 return shopMatch;
@@ -154,6 +153,19 @@ public static class CollectableTurnInRouteResolver
         }
 
         return routes[0];
+    }
+
+    private static CollectableTurnInRouteOption? FindRoute(IReadOnlyList<CollectableTurnInRouteOption> routes, Predicate<CollectableTurnInRouteOption> match)
+    {
+        foreach (var route in routes)
+        {
+            if (match(route))
+            {
+                return route;
+            }
+        }
+
+        return null;
     }
 
     public static CollectableTurnInRoute ToPreference(CollectableTurnInRouteOption route)
@@ -237,10 +249,14 @@ public static class CollectableTurnInRouteResolver
         hash.Add(VendorNpcLocationCache.RequestedNpcCount);
         hash.Add(VendorNpcLocationCache.ResolvedNpcCount);
 
-        foreach (var (shopId, npcIds) in lookup.OrderBy(entry => entry.Key))
+        var sortedShopIds = new List<uint>(lookup.Keys);
+        sortedShopIds.Sort();
+        foreach (var shopId in sortedShopIds)
         {
             hash.Add(shopId);
-            foreach (var npcId in npcIds.OrderBy(id => id))
+            var sortedNpcIds = new List<uint>(lookup[shopId]);
+            sortedNpcIds.Sort();
+            foreach (var npcId in sortedNpcIds)
             {
                 hash.Add(npcId);
             }
@@ -322,8 +338,11 @@ public static class CollectableTurnInRouteResolver
 
         var routes = new List<CollectableTurnInRouteOption>();
         var shopIdsByNpcId = GetShopIdsByNpcId(lookup);
-        foreach (var (npcId, shopIds) in shopIdsByNpcId.OrderBy(entry => entry.Key))
+        var sortedRouteNpcIds = new List<uint>(shopIdsByNpcId.Keys);
+        sortedRouteNpcIds.Sort();
+        foreach (var npcId in sortedRouteNpcIds)
         {
+            var shopIds = shopIdsByNpcId[npcId];
             if (!residentSheet.TryGetRow(npcId, out var resident))
             {
                 continue;
@@ -361,13 +380,37 @@ public static class CollectableTurnInRouteResolver
     }
 
     private static IReadOnlyList<CollectableTurnInRouteOption> SortRoutes(IEnumerable<CollectableTurnInRouteOption> routes, bool prioritizeCurrentTerritory)
-        => [.. routes
-            .OrderBy(route => prioritizeCurrentTerritory && route.Location.TerritoryId == Dalamud.ClientState.TerritoryType ? 0 : 1)
-            .ThenBy(route => route.ZoneName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(route => route.Vendor.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(route => route.Location.MapRowId)
-            .ThenBy(route => route.Location.Position.X)
-            .ThenBy(route => route.Location.Position.Z)];
+    {
+        var currentTerritory = Dalamud.ClientState.TerritoryType;
+        var sorted = new List<CollectableTurnInRouteOption>(routes);
+        sorted.StableSort((a, b) =>
+        {
+            var cmp = (prioritizeCurrentTerritory && a.Location.TerritoryId == currentTerritory ? 0 : 1)
+                .CompareTo(prioritizeCurrentTerritory && b.Location.TerritoryId == currentTerritory ? 0 : 1);
+            if (cmp == 0)
+            {
+                cmp = StringComparer.OrdinalIgnoreCase.Compare(a.ZoneName, b.ZoneName);
+            }
+
+            if (cmp == 0)
+            {
+                cmp = StringComparer.OrdinalIgnoreCase.Compare(a.Vendor.Name, b.Vendor.Name);
+            }
+
+            if (cmp == 0)
+            {
+                cmp = a.Location.MapRowId.CompareTo(b.Location.MapRowId);
+            }
+
+            if (cmp == 0)
+            {
+                cmp = a.Location.Position.X.CompareTo(b.Location.Position.X);
+            }
+
+            return cmp != 0 ? cmp : a.Location.Position.Z.CompareTo(b.Location.Position.Z);
+        });
+        return sorted;
+    }
 
     private static void BuildLuminaShopLookup()
     {
@@ -546,17 +589,43 @@ public static class CollectableTurnInRouteResolver
     }
 
     private static HashSet<uint> GetCollectableNpcIds(IReadOnlyDictionary<uint, HashSet<uint>> lookup)
-        => [.. lookup.Values
-            .SelectMany(npcIds => npcIds)
-            .Where(npcId => npcId != 0)];
+    {
+        var result = new HashSet<uint>();
+        foreach (var npcIds in lookup.Values)
+        {
+            foreach (var npcId in npcIds)
+            {
+                if (npcId != 0)
+                {
+                    result.Add(npcId);
+                }
+            }
+        }
+
+        return result;
+    }
 
     private static Dictionary<uint, List<uint>> GetShopIdsByNpcId(IReadOnlyDictionary<uint, HashSet<uint>> lookup)
-        => lookup
-            .SelectMany(entry => entry.Value.Select(npcId => (NpcId: npcId, ShopId: entry.Key)))
-            .GroupBy(entry => entry.NpcId)
-            .ToDictionary(
-                group => group.Key,
-                group => group.Select(entry => entry.ShopId).Distinct().ToList());
+    {
+        var result = new Dictionary<uint, List<uint>>();
+        foreach (var (shopId, npcIds) in lookup)
+        {
+            foreach (var npcId in npcIds)
+            {
+                if (!result.TryGetValue(npcId, out var shopIds))
+                {
+                    result[npcId] = shopIds = [];
+                }
+
+                if (!shopIds.Contains(shopId))
+                {
+                    shopIds.Add(shopId);
+                }
+            }
+        }
+
+        return result;
+    }
 
     private static uint SelectPreferredShopId(uint npcId, List<uint> shopIds)
     {
@@ -578,7 +647,16 @@ public static class CollectableTurnInRouteResolver
             }
         }
 
-        return shopIds.Min();
+        var minShopId = shopIds[0];
+        foreach (var shopId in shopIds)
+        {
+            if (shopId < minShopId)
+            {
+                minShopId = shopId;
+            }
+        }
+
+        return minShopId;
     }
 
     private static IReadOnlyList<uint> GetOrderedShopIdsForNpc(uint npcId)
@@ -618,25 +696,43 @@ public static class CollectableTurnInRouteResolver
         ExcelSheet<ENpcResident> residentSheet,
         List<CollectableTurnInRouteOption> routes)
     {
-        var routeNpcIds = routes
-            .Select(route => route.Vendor.NpcId)
-            .ToHashSet();
-        var missingNpcIds = collectableNpcIds
-            .Where(npcId => !routeNpcIds.Contains(npcId))
-            .OrderBy(npcId => npcId)
-            .ToList();
-        var duplicateNpcMappings = lookup
-            .SelectMany(entry => entry.Value.Select(npcId => (ShopId: entry.Key, NpcId: npcId)))
-            .GroupBy(entry => entry.NpcId)
-            .Where(group => group.Select(entry => entry.ShopId).Distinct().Skip(1).Any())
-            .OrderBy(group => group.Key)
-            .ToList();
+        var routeNpcIds = new HashSet<uint>();
+        foreach (var route in routes)
+        {
+            routeNpcIds.Add(route.Vendor.NpcId);
+        }
+
+        var missingNpcIds = new List<uint>();
+        foreach (var npcId in collectableNpcIds)
+        {
+            if (!routeNpcIds.Contains(npcId))
+            {
+                missingNpcIds.Add(npcId);
+            }
+        }
+
+        missingNpcIds.Sort();
+        var duplicateNpcMappings = new List<(uint Key, List<uint> ShopIds)>();
+        foreach (var (npcId, shopIds) in GetShopIdsByNpcId(lookup))
+        {
+            if (shopIds.Count > 1)
+            {
+                duplicateNpcMappings.Add((npcId, shopIds));
+            }
+        }
+
+        duplicateNpcMappings.Sort(static (a, b) => a.Key.CompareTo(b.Key));
+        var duplicateNpcIds = new List<uint>(duplicateNpcMappings.Count);
+        foreach (var group in duplicateNpcMappings)
+        {
+            duplicateNpcIds.Add(group.Key);
+        }
         var diagnosticsKey = string.Join("|",
             lookup.Count,
             collectableNpcIds.Count,
             routes.Count,
             string.Join(",", missingNpcIds),
-            string.Join(",", duplicateNpcMappings.Select(group => group.Key)));
+            string.Join(",", duplicateNpcIds));
         if (_lastRouteDiagnosticsKey == diagnosticsKey)
         {
             return;
@@ -670,20 +766,27 @@ public static class CollectableTurnInRouteResolver
 
         if (missingNpcIds.Count > 0)
         {
-            var missingSample = missingNpcIds
-                .Take(5)
-                .Select(npcId => DescribeNpc(npcId, residentSheet))
-                .ToList();
+            var missingSample = new List<string>();
+            for (var i = 0; i < missingNpcIds.Count && i < 5; i++)
+            {
+                missingSample.Add(DescribeNpc(missingNpcIds[i], residentSheet));
+            }
+
             var missingSuffix = missingNpcIds.Count > missingSample.Count ? ", ..." : string.Empty;
             GatherBuddy.Log.Debug($"[CollectableTurnInRouteResolver] Missing route NPC sample: {string.Join(", ", missingSample)}{missingSuffix}");
         }
 
         if (duplicateNpcMappings.Count > 0)
         {
-            var duplicateSample = duplicateNpcMappings
-                .Take(5)
-                .Select(group => $"{DescribeNpc(group.Key, residentSheet)} -> {string.Join("/", group.Select(entry => entry.ShopId).Distinct().OrderBy(shopId => shopId))}")
-                .ToList();
+            var duplicateSample = new List<string>();
+            for (var i = 0; i < duplicateNpcMappings.Count && i < 5; i++)
+            {
+                var (key, shopIds) = duplicateNpcMappings[i];
+                var sortedShopIds = new List<uint>(shopIds);
+                sortedShopIds.Sort();
+                duplicateSample.Add($"{DescribeNpc(key, residentSheet)} -> {string.Join("/", sortedShopIds)}");
+            }
+
             var duplicateSuffix = duplicateNpcMappings.Count > duplicateSample.Count ? ", ..." : string.Empty;
             GatherBuddy.Log.Debug($"[CollectableTurnInRouteResolver] Multi-shop NPC sample: {string.Join(", ", duplicateSample)}{duplicateSuffix}");
         }
@@ -695,16 +798,57 @@ public static class CollectableTurnInRouteResolver
             : npcId.ToString();
 
     private static VendorNpcLocation? SelectBestRouteLocation(IReadOnlyList<VendorNpcLocation> locations)
-        => locations
-            .Where(location => location.TerritoryId != 0)
-            .OrderBy(location => VendorNavigator.GetPrimaryRouteAetheryteId(location.TerritoryId, location.Position) != 0 ? 0 : 1)
-            .ThenBy(location => GetLocationSourcePriority(location.Source))
-            .ThenBy(location => location.MapRowId == 0 ? 1 : 0)
-            .ThenBy(location => location.TerritoryId)
-            .ThenBy(location => location.MapRowId)
-            .ThenBy(location => location.Position.X)
-            .ThenBy(location => location.Position.Z)
-            .FirstOrDefault();
+    {
+        VendorNpcLocation? best = null;
+        var bestAetheryte = 0;
+        foreach (var location in locations)
+        {
+            if (location.TerritoryId == 0)
+            {
+                continue;
+            }
+
+            var aetheryte = VendorNavigator.GetPrimaryRouteAetheryteId(location.TerritoryId, location.Position) != 0 ? 0 : 1;
+            if (best == null || CompareRouteLocations(location, aetheryte, best, bestAetheryte) < 0)
+            {
+                best = location;
+                bestAetheryte = aetheryte;
+            }
+        }
+
+        return best;
+    }
+
+    private static int CompareRouteLocations(VendorNpcLocation a, int aAetheryte, VendorNpcLocation b, int bAetheryte)
+    {
+        var cmp = aAetheryte.CompareTo(bAetheryte);
+        if (cmp == 0)
+        {
+            cmp = GetLocationSourcePriority(a.Source).CompareTo(GetLocationSourcePriority(b.Source));
+        }
+
+        if (cmp == 0)
+        {
+            cmp = (a.MapRowId == 0 ? 1 : 0).CompareTo(b.MapRowId == 0 ? 1 : 0);
+        }
+
+        if (cmp == 0)
+        {
+            cmp = a.TerritoryId.CompareTo(b.TerritoryId);
+        }
+
+        if (cmp == 0)
+        {
+            cmp = a.MapRowId.CompareTo(b.MapRowId);
+        }
+
+        if (cmp == 0)
+        {
+            cmp = a.Position.X.CompareTo(b.Position.X);
+        }
+
+        return cmp != 0 ? cmp : a.Position.Z.CompareTo(b.Position.Z);
+    }
 
     private static int GetLocationSourcePriority(VendorNpcLocationSource source)
         => source switch

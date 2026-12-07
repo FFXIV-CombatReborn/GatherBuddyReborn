@@ -1,3 +1,4 @@
+using GatherBuddy.Utility;
 using Lumina.Data.Files;
 using Lumina.Data.Parsing.Layer;
 using Lumina.Excel;
@@ -6,7 +7,6 @@ using LuminaSupplemental.Excel.Model;
 using LuminaSupplemental.Excel.Services;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -128,7 +128,25 @@ public static class VendorNpcLocationCache
             return [];
         }
 
-        return [.. vendorNpcIds.Where(npcId => dataShare.TryGetValue(npcId, out var locations) && locations.Any(location => location.Item3 > 0))];
+        var covered = new HashSet<uint>();
+        foreach (var npcId in vendorNpcIds)
+        {
+            if (!dataShare.TryGetValue(npcId, out var locations))
+            {
+                continue;
+            }
+
+            foreach (var location in locations)
+            {
+                if (location.Item3 > 0)
+                {
+                    covered.Add(npcId);
+                    break;
+                }
+            }
+        }
+
+        return covered;
     }
 
     public static void ReloadAsync()
@@ -155,7 +173,7 @@ public static class VendorNpcLocationCache
     {
         _initializing = true;
         _lastBuildAttemptUtc = DateTime.UtcNow;
-        var npcIds = vendorNpcIds.ToHashSet();
+        var npcIds = new HashSet<uint>(vendorNpcIds);
         Task.Run(() => Build(npcIds));
     }
 
@@ -286,13 +304,37 @@ public static class VendorNpcLocationCache
                 continue;
             }
 
-            foreach (var location in locations
-                         .Where(location => location.Item3 > 0)
-                         .OrderByDescending(location => location.Item6)
-                         .ThenBy(location => location.Item3)
-                         .ThenBy(location => location.Item1)
-                         .ThenBy(location => location.Item4)
-                         .ThenBy(location => location.Item5))
+            var orderedLocations = new List<Tuple<uint, uint, uint, double, double, bool>>();
+            foreach (var location in locations)
+            {
+                if (location.Item3 > 0)
+                {
+                    orderedLocations.Add(location);
+                }
+            }
+
+            orderedLocations.StableSort(static (a, b) =>
+            {
+                var cmp = b.Item6.CompareTo(a.Item6);
+                if (cmp == 0)
+                {
+                    cmp = a.Item3.CompareTo(b.Item3);
+                }
+
+                if (cmp == 0)
+                {
+                    cmp = a.Item1.CompareTo(b.Item1);
+                }
+
+                if (cmp == 0)
+                {
+                    cmp = a.Item4.CompareTo(b.Item4);
+                }
+
+                return cmp != 0 ? cmp : a.Item5.CompareTo(b.Item5);
+            });
+
+            foreach (var location in orderedLocations)
             {
                 var vendorLocation = TryCreateDataShareLocation(npcId, name, location, mapSheet);
                 if (vendorLocation == null)
@@ -380,7 +422,17 @@ public static class VendorNpcLocationCache
     }
 
     private static bool HasUsableLocation(IReadOnlyCollection<VendorNpcLocation> locations, ExcelSheet<Map> mapSheet)
-        => locations.Any(location => IsUsableLocation(location, mapSheet));
+    {
+        foreach (var location in locations)
+        {
+            if (IsUsableLocation(location, mapSheet))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static void SortLocations(List<VendorNpcLocation> locations, ExcelSheet<Map> mapSheet)
     {
@@ -389,17 +441,49 @@ public static class VendorNpcLocationCache
             return;
         }
 
-        var sorted = locations
-            .OrderBy(location => IsUsableLocation(location, mapSheet) ? 0 : 1)
-            .ThenBy(GetLocationRoutePriority)
-            .ThenBy(location => GetLocationSourcePriority(location, mapSheet))
-            .ThenBy(location => GetLocationOverflow(location, mapSheet))
-            .ThenBy(location => location.TerritoryId)
-            .ThenBy(location => location.MapRowId)
-            .ToList();
+        var keyed = new (VendorNpcLocation Location, int Usable, int Route, int Source, float Overflow, int Index)[locations.Count];
+        for (var i = 0; i < keyed.Length; i++)
+        {
+            var location = locations[i];
+            keyed[i] = (location, IsUsableLocation(location, mapSheet) ? 0 : 1, GetLocationRoutePriority(location),
+                GetLocationSourcePriority(location, mapSheet), GetLocationOverflow(location, mapSheet), i);
+        }
 
-        locations.Clear();
-        locations.AddRange(sorted);
+        Array.Sort(keyed, static (a, b) =>
+        {
+            var cmp = a.Usable.CompareTo(b.Usable);
+            if (cmp == 0)
+            {
+                cmp = a.Route.CompareTo(b.Route);
+            }
+
+            if (cmp == 0)
+            {
+                cmp = a.Source.CompareTo(b.Source);
+            }
+
+            if (cmp == 0)
+            {
+                cmp = a.Overflow.CompareTo(b.Overflow);
+            }
+
+            if (cmp == 0)
+            {
+                cmp = a.Location.TerritoryId.CompareTo(b.Location.TerritoryId);
+            }
+
+            if (cmp == 0)
+            {
+                cmp = a.Location.MapRowId.CompareTo(b.Location.MapRowId);
+            }
+
+            return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
+        });
+
+        for (var i = 0; i < keyed.Length; i++)
+        {
+            locations[i] = keyed[i].Location;
+        }
     }
 
     private static void ResolveFromLevelSheet(
@@ -408,9 +492,15 @@ public static class VendorNpcLocationCache
         IReadOnlyDictionary<uint, string> npcNames,
         ExcelSheet<Map> mapSheet)
     {
-        var candidateNpcIds = vendorNpcIds
-            .Where(npcNames.ContainsKey)
-            .ToHashSet();
+        var candidateNpcIds = new HashSet<uint>();
+        foreach (var id in vendorNpcIds)
+        {
+            if (npcNames.ContainsKey(id))
+            {
+                candidateNpcIds.Add(id);
+            }
+        }
+
         if (candidateNpcIds.Count == 0)
         {
             return;
@@ -424,9 +514,14 @@ public static class VendorNpcLocationCache
         }
 
         var before = CountResolvedNpcIds(result, vendorNpcIds, mapSheet);
-        foreach (var level in levelSheet.Where(level => level.Object.RowId is > 1000000 and < 11000000))
+        foreach (var level in levelSheet)
         {
             var npcId = level.Object.RowId;
+            if (npcId is <= 1000000 or >= 11000000)
+            {
+                continue;
+            }
+
             if (!candidateNpcIds.Contains(npcId))
             {
                 continue;
@@ -519,9 +614,15 @@ public static class VendorNpcLocationCache
         IReadOnlyDictionary<uint, string> npcNames,
         ExcelSheet<Map> mapSheet)
     {
-        var candidateNpcIds = vendorNpcIds
-            .Where(npcNames.ContainsKey)
-            .ToHashSet();
+        var candidateNpcIds = new HashSet<uint>();
+        foreach (var id in vendorNpcIds)
+        {
+            if (npcNames.ContainsKey(id))
+            {
+                candidateNpcIds.Add(id);
+            }
+        }
+
         if (candidateNpcIds.Count == 0)
         {
             return;
@@ -628,15 +729,36 @@ public static class VendorNpcLocationCache
         IReadOnlySet<uint> vendorNpcIds,
         IReadOnlyDictionary<uint, string> npcNames,
         ExcelSheet<Map> mapSheet)
-        => [.. vendorNpcIds
-            .Where(id => npcNames.ContainsKey(id)
-                && (!result.TryGetValue(id, out var existingLocations) || !HasUsableLocation(existingLocations, mapSheet)))];
+    {
+        var pending = new HashSet<uint>();
+        foreach (var id in vendorNpcIds)
+        {
+            if (npcNames.ContainsKey(id)
+                && (!result.TryGetValue(id, out var existingLocations) || !HasUsableLocation(existingLocations, mapSheet)))
+            {
+                pending.Add(id);
+            }
+        }
+
+        return pending;
+    }
 
     private static int CountResolvedNpcIds(
         IReadOnlyDictionary<uint, List<VendorNpcLocation>> result,
         IEnumerable<uint> vendorNpcIds,
         ExcelSheet<Map> mapSheet)
-        => vendorNpcIds.Count(id => result.TryGetValue(id, out var locations) && HasUsableLocation(locations, mapSheet));
+    {
+        var count = 0;
+        foreach (var id in vendorNpcIds)
+        {
+            if (result.TryGetValue(id, out var locations) && HasUsableLocation(locations, mapSheet))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
 
     private static void LogUnresolvedNpcSample(
         IReadOnlyDictionary<uint, List<VendorNpcLocation>> result,
@@ -644,18 +766,27 @@ public static class VendorNpcLocationCache
         IReadOnlyDictionary<uint, string> npcNames,
         ExcelSheet<Map> mapSheet)
     {
-        var unresolvedNpcIds = vendorNpcIds
-            .Where(id => !result.TryGetValue(id, out var locations) || !HasUsableLocation(locations, mapSheet))
-            .ToList();
+        var unresolvedNpcIds = new List<uint>();
+        foreach (var id in vendorNpcIds)
+        {
+            if (!result.TryGetValue(id, out var locations) || !HasUsableLocation(locations, mapSheet))
+            {
+                unresolvedNpcIds.Add(id);
+            }
+        }
+
         if (unresolvedNpcIds.Count == 0)
         {
             return;
         }
 
-        var sample = unresolvedNpcIds
-            .Take(10)
-            .Select(id => npcNames.TryGetValue(id, out var name) ? $"{name} [{id}]" : id.ToString())
-            .ToList();
+        var sample = new List<string>(System.Math.Min(10, unresolvedNpcIds.Count));
+        for (var i = 0; i < unresolvedNpcIds.Count && i < 10; i++)
+        {
+            var id = unresolvedNpcIds[i];
+            sample.Add(npcNames.TryGetValue(id, out var name) ? $"{name} [{id}]" : id.ToString());
+        }
+
         var suffix = unresolvedNpcIds.Count > sample.Count ? ", ..." : string.Empty;
         GatherBuddy.Log.Debug($"[VendorNpcLocationCache] Unresolved after all passes: {unresolvedNpcIds.Count}/{vendorNpcIds.Count} ({string.Join(", ", sample)}{suffix})");
     }
@@ -775,7 +906,15 @@ public static class VendorNpcLocationCache
         mapRowId = GetMapRowIdByTerritoryTypeAndMapIndex(territoryTypeId, (sbyte)layerIndex, mapSheet);
         if (mapRowId == 0 && cache.Count > 0)
         {
-            var maxLayer = cache.Keys.Max();
+            var maxLayer = 0u;
+            foreach (var key in cache.Keys)
+            {
+                if (key > maxLayer)
+                {
+                    maxLayer = key;
+                }
+            }
+
             var actualLayer = (layerIndex - 1) % maxLayer + 1;
             if (cache.TryGetValue(actualLayer, out var existingMapRowId) && existingMapRowId != 0)
             {
@@ -900,12 +1039,24 @@ public static class VendorNpcLocationCache
             return mapRowId;
         }
 
-        mapRowId = mapSheet
-            .Where(map => map.TerritoryType.RowId == territoryTypeId)
-            .OrderByDescending(map => map.MapIndex)
-            .ThenByDescending(map => map.RowId)
-            .Select(map => map.RowId)
-            .FirstOrDefault();
+        mapRowId = 0;
+        var bestMapIndex = sbyte.MinValue;
+        var found = false;
+        foreach (var map in mapSheet)
+        {
+            if (map.TerritoryType.RowId != territoryTypeId)
+            {
+                continue;
+            }
+
+            if (!found || map.MapIndex > bestMapIndex || (map.MapIndex == bestMapIndex && map.RowId > mapRowId))
+            {
+                found = true;
+                bestMapIndex = map.MapIndex;
+                mapRowId = map.RowId;
+            }
+        }
+
         HighestMapIndexMapRowIdsByTerritoryTypeId[territoryTypeId] = mapRowId;
         return mapRowId;
     }
@@ -969,9 +1120,14 @@ public static class VendorNpcLocationCache
     {
         if (_mapRowCountsByTerritoryTypeId == null)
         {
-            _mapRowCountsByTerritoryTypeId = mapSheet
-                .GroupBy(map => map.TerritoryType.RowId)
-                .ToDictionary(group => group.Key, group => group.Count());
+            var counts = new Dictionary<uint, int>();
+            foreach (var map in mapSheet)
+            {
+                var territoryId = map.TerritoryType.RowId;
+                counts[territoryId] = counts.TryGetValue(territoryId, out var existing) ? existing + 1 : 1;
+            }
+
+            _mapRowCountsByTerritoryTypeId = counts;
         }
 
         return _mapRowCountsByTerritoryTypeId.TryGetValue(territoryTypeId, out var count) && count > 1;

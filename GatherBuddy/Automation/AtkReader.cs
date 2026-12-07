@@ -2,7 +2,6 @@ using Dalamud.Game.Text.SeStringHandling;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using ValueType = FFXIVClientStructs.FFXIV.Component.GUI.AtkValueType;
 
 namespace GatherBuddy.Automation;
@@ -81,14 +80,16 @@ public unsafe class AtkReader
 
     protected IEnumerable<T> Loop<T>(int startOffset, int stride, int count) where T : class
     {
-        return Enumerable.Range(0, count)
-            .Select(i =>
-            {
-                var offset = startOffset + i * stride;
-                // Null should never occur in current usage (GatheringReader with 8 ItemSlotReaders).
-                // Fail-fast with NotImplementedException rather than silently skip if behavior changes,
-                // as handling null is not implemented.
-                return Activator.CreateInstance(typeof(T), (IntPtr)addon, offset) as T ?? throw new NotImplementedException();
-            });
+        var result = new List<T>(count > 0 ? count : 0);
+        for (var i = 0; i < count; i++)
+        {
+            var offset = startOffset + i * stride;
+            // Null should never occur in current usage (GatheringReader with 8 ItemSlotReaders).
+            // Fail-fast with NotImplementedException rather than silently skip if behavior changes,
+            // as handling null is not implemented.
+            result.Add(Activator.CreateInstance(typeof(T), (IntPtr)addon, offset) as T ?? throw new NotImplementedException());
+        }
+
+        return result;
     }
 }

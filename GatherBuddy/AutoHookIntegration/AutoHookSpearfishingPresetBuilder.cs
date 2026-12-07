@@ -1,7 +1,6 @@
 using GatherBuddy.AutoHookIntegration.Models;
 using GatherBuddy.Classes;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.AutoHookIntegration;
 
@@ -12,9 +11,9 @@ public class AutoHookSpearfishingPresetBuilder
         var preset = new AHAutoGigConfig(presetName);
         var addedFish = new HashSet<uint>();
 
-        foreach (var fish in fishList.Where(f => f.IsSpearFish))
+        foreach (var fish in fishList)
         {
-            if (addedFish.Add(fish.ItemId))
+            if (fish.IsSpearFish && addedFish.Add(fish.ItemId))
             {
                 var gig = new AHBaseGig((int)fish.ItemId)
                 {

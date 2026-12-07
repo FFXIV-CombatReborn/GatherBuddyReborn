@@ -8,7 +8,6 @@ using GatherBuddy.Vulcan;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -1552,7 +1551,7 @@ public static class CraftingGameInterop
                 _vulcanCraftState = _vulcanCraftState with { InitialQuality = iq };
             }
         }
-        if (CraftingProcessor.SolverDefinitions.Any(definition => definition is RaphaelSolverDefinition))
+        if (HasRaphaelSolver())
         {
             var liveRaphaelRequest = RaphaelSolveRequest.FromCraftState(_vulcanCraftState, GatherBuddy.Config.RaphaelSolverConfig.RaphaelAllowSpecialistActions);
             GatherBuddy.Log.Debug($@"[Crafting] Live Raphael request at craft start: {liveRaphaelRequest.GetKey()}");
@@ -1760,6 +1759,19 @@ public static class CraftingGameInterop
         {
             recipe = row;
             return true;
+        }
+
+        return false;
+    }
+
+    private static bool HasRaphaelSolver()
+    {
+        foreach (var definition in CraftingProcessor.SolverDefinitions)
+        {
+            if (definition is RaphaelSolverDefinition)
+            {
+                return true;
+            }
         }
 
         return false;

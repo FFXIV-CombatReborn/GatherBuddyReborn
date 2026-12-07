@@ -4,7 +4,6 @@ using GatherBuddy.Automation;
 using GatherBuddy.Plugin;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Vulcan.Vendors;
 
@@ -583,7 +582,7 @@ public sealed class VendorPurchaseManager : IDisposable
         }
 
         var reader = new VendorGilShopReader(shop);
-        var targetItem = reader.Items.FirstOrDefault(item => item.ItemId == _request.ItemId);
+        var targetItem = reader.Items.Find(item => item.ItemId == _request.ItemId);
         if (targetItem == null)
         {
             Fail($"Could not find {_request.ItemName} in {_request.Vendor.Name}'s gil shop.");

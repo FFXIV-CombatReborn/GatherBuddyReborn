@@ -6,9 +6,9 @@ using GatherBuddy.Classes;
 using GatherBuddy.Enums;
 using GatherBuddy.FishTimer;
 using GatherBuddy.Models;
+using GatherBuddy.Utilities;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.AutoHookIntegration;
 
@@ -76,7 +76,7 @@ public class AutoHookPresetBuilder
             return new(MultiHookAction.None, 0, true);
         }
 
-        if (fishArray.Any(IsMultiHookIneligible))
+        if (Array.Exists(fishArray, IsMultiHookIneligible))
         {
             return new(MultiHookAction.None, 0, true);
         }
@@ -97,8 +97,21 @@ public class AutoHookPresetBuilder
     private static bool IsMultiHookIneligible(Fish fish)
         => fish.Mooches.Length > 0
             || fish.ItemData.IsCollectable
-            || fish.Predators.Any(predator => !predator.Item1.IsSpearFish
+            || Array.Exists(fish.Predators, predator => !predator.Item1.IsSpearFish
                 && (predator.Item1.Mooches.Length > 0 || predator.Item1.ItemData.IsCollectable));
+
+    private static bool IsMoochOfAny(HashSet<Fish> allFish, Fish fish)
+    {
+        foreach (var f in allFish)
+        {
+            if (Array.IndexOf(f.Mooches, fish) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static (int Threshold, bool ThresholdAbove) GetFishingActionThreshold(ConfigPreset? gbrPreset,
         Func<ConfigPreset.FishingActionsRec, ConfigPreset.FishingActionConfig> selector, int fallbackThreshold,
@@ -211,11 +224,15 @@ public class AutoHookPresetBuilder
     {
         var additionalFish = new HashSet<Fish>();
 
-        var targetBiteTypes = targetFish
-            .Select(f => f.Mooches.Length > 0 ? f.Mooches[0].BiteType : f.BiteType)
-            .Where(bt => bt != BiteType.Unknown && bt != BiteType.None)
-            .Distinct()
-            .ToList();
+        var targetBiteTypes = new List<BiteType>();
+        foreach (var f in targetFish)
+        {
+            var bt = f.Mooches.Length > 0 ? f.Mooches[0].BiteType : f.BiteType;
+            if (bt != BiteType.Unknown && bt != BiteType.None && !targetBiteTypes.Contains(bt))
+            {
+                targetBiteTypes.Add(bt);
+            }
+        }
 
         if (targetBiteTypes.Count == 0)
         {
@@ -223,15 +240,31 @@ public class AutoHookPresetBuilder
             return additionalFish;
         }
 
-        var fishingSpots = targetFish.SelectMany(f => f.FishingSpots).Distinct().ToList();
+        var fishingSpots = new List<FishingSpot>();
+        var seenSpots = new HashSet<FishingSpot>();
+        foreach (var f in targetFish)
+        {
+            foreach (var spot in f.FishingSpots)
+            {
+                if (seenSpots.Add(spot))
+                {
+                    fishingSpots.Add(spot);
+                }
+            }
+        }
 
         GatherBuddy.Log.Debug($"[AutoHook] Collecting fish from {fishingSpots.Count} fishing spots for Surface Slap (target bite types: {string.Join(", ", targetBiteTypes)})");
 
         foreach (var spot in fishingSpots)
         {
-            var fishAtSpot = GatherBuddy.GameData.Fishes.Values
-                .Where(f => f.FishingSpots.Contains(spot) && !f.IsSpearFish)
-                .ToList();
+            var fishAtSpot = new List<Fish>();
+            foreach (var f in GatherBuddy.GameData.Fishes.Values)
+            {
+                if (f.FishingSpots.Contains(spot) && !f.IsSpearFish)
+                {
+                    fishAtSpot.Add(f);
+                }
+            }
 
             GatherBuddy.Log.Debug($"[AutoHook] Found {fishAtSpot.Count} fish at {spot.Name}");
 
@@ -254,11 +287,11 @@ public class AutoHookPresetBuilder
 
     public static List<AHCustomPresetConfig> BuildPresetsFromFish(string presetName, IEnumerable<Fish> fishList, ConfigPreset? gbrPreset = null)
     {
-        var fishArray = fishList.ToArray();
+        Fish[] fishArray = [.. fishList];
         var presets = new List<AHCustomPresetConfig>();
         MultiHookConfig? multiHookConfig = gbrPreset == null ? null : GetMultiHookConfig(gbrPreset, fishArray);
 
-        var hasIntuitionFish = fishArray.Any(f => f.Predators.Length > 0 && f.Predators.All(p => !p.Item1.IsSpearFish));
+        var hasIntuitionFish = Array.Exists(fishArray, f => f.Predators.Length > 0 && Array.TrueForAll(f.Predators, p => !p.Item1.IsSpearFish));
 
         if (hasIntuitionFish)
         {
@@ -324,12 +357,16 @@ public class AutoHookPresetBuilder
 
         GatherBuddy.Log.Debug($"[AutoHook] Predator preset '{presetName}': {predators.Count} fish total");
 
-        var fishWithBait = predators.Where(f => f.Mooches.Length == 0).ToList();
-        var fishWithMooch = predators.Where(f => f.Mooches.Length > 0).ToList();
+        var fishWithBait = new List<Fish>();
+        var fishWithMooch = new List<Fish>();
+        foreach (var f in predators)
+        {
+            (f.Mooches.Length > 0 ? fishWithMooch : fishWithBait).Add(f);
+        }
 
         uint? actualBaitId = null;
 
-        var baitGroups = fishWithBait.GroupBy(f => f.InitialBait.Id);
+        var baitGroups = fishWithBait.GroupInOrder(f => f.InitialBait.Id);
         foreach (var group in baitGroups)
         {
             var baitId = group.Key;
@@ -347,7 +384,7 @@ public class AutoHookPresetBuilder
 
             var hookConfig = new AHHookConfig((int)effectiveBaitId);
 
-            foreach (var fish in group)
+            foreach (var fish in group.Items)
             {
                 ConfigureHookForFish(hookConfig, fish, gbrPreset, multiHookConfig);
             }
@@ -355,13 +392,13 @@ public class AutoHookPresetBuilder
             preset.ListOfBaits.Add(hookConfig);
         }
 
-        var moochGroups = fishWithMooch.GroupBy(f => f.Mooches[^1].ItemId);
+        var moochGroups = fishWithMooch.GroupInOrder(f => f.Mooches[^1].ItemId);
         foreach (var group in moochGroups)
         {
             var moochFishId = group.Key;
             var hookConfig = new AHHookConfig((int)moochFishId);
 
-            foreach (var fish in group)
+            foreach (var fish in group.Items)
             {
                 ConfigureHookForFish(hookConfig, fish, gbrPreset, multiHookConfig, configureLures: false);
             }
@@ -419,12 +456,16 @@ public class AutoHookPresetBuilder
         }
 
         var moochChainFish = CollectFishInMoochChainsOnly(targetFish);
-        var fishWithBait = moochChainFish.Where(f => f.Mooches.Length == 0).ToList();
-        var fishWithMooch = moochChainFish.Where(f => f.Mooches.Length > 0).ToList();
+        var fishWithBait = new List<Fish>();
+        var fishWithMooch = new List<Fish>();
+        foreach (var f in moochChainFish)
+        {
+            (f.Mooches.Length > 0 ? fishWithMooch : fishWithBait).Add(f);
+        }
 
         uint? actualBaitId = null;
 
-        var baitGroups = fishWithBait.GroupBy(f => f.InitialBait.Id);
+        var baitGroups = fishWithBait.GroupInOrder(f => f.InitialBait.Id);
         foreach (var group in baitGroups)
         {
             var baitId = group.Key;
@@ -442,20 +483,20 @@ public class AutoHookPresetBuilder
 
             var hookConfig = new AHHookConfig((int)effectiveBaitId);
 
-            foreach (var fish in group)
+            foreach (var fish in group.Items)
             {
                 ConfigureHookForFish(hookConfig, fish, gbrPreset, multiHookConfig);
             }
             preset.ListOfBaits.Add(hookConfig);
         }
 
-        var moochGroups = fishWithMooch.GroupBy(f => f.Mooches[^1].ItemId);
+        var moochGroups = fishWithMooch.GroupInOrder(f => f.Mooches[^1].ItemId);
         foreach (var group in moochGroups)
         {
             var moochFishId = group.Key;
             var hookConfig = new AHHookConfig((int)moochFishId);
 
-            foreach (var fish in group)
+            foreach (var fish in group.Items)
             {
                 ConfigureHookForFish(hookConfig, fish, gbrPreset, multiHookConfig, configureLures: false);
             }
@@ -495,12 +536,16 @@ public class AutoHookPresetBuilder
         }
 
         var moochChainFish = CollectAllFishInMoochChains(fishArray);
-        var fishWithBait = moochChainFish.Where(f => f.Mooches.Length == 0).ToList();
-        var fishWithMooch = moochChainFish.Where(f => f.Mooches.Length > 0).ToList();
+        var fishWithBait = new List<Fish>();
+        var fishWithMooch = new List<Fish>();
+        foreach (var f in moochChainFish)
+        {
+            (f.Mooches.Length > 0 ? fishWithMooch : fishWithBait).Add(f);
+        }
 
         uint? actualBaitId = null;
 
-        var baitGroups = fishWithBait.GroupBy(f => f.InitialBait.Id);
+        var baitGroups = fishWithBait.GroupInOrder(f => f.InitialBait.Id);
         foreach (var group in baitGroups)
         {
             var baitId = group.Key;
@@ -518,7 +563,7 @@ public class AutoHookPresetBuilder
 
             var hookConfig = new AHHookConfig((int)effectiveBaitId);
 
-            foreach (var fish in group)
+            foreach (var fish in group.Items)
             {
                 ConfigureHookForFish(hookConfig, fish, gbrPreset, multiHookConfig);
             }
@@ -526,13 +571,13 @@ public class AutoHookPresetBuilder
             preset.ListOfBaits.Add(hookConfig);
         }
 
-        var moochGroups = fishWithMooch.GroupBy(f => f.Mooches[^1].ItemId);
+        var moochGroups = fishWithMooch.GroupInOrder(f => f.Mooches[^1].ItemId);
         foreach (var group in moochGroups)
         {
             var moochFishId = group.Key;
             var hookConfig = new AHHookConfig((int)moochFishId);
 
-            foreach (var fish in group)
+            foreach (var fish in group.Items)
             {
                 ConfigureHookForFish(hookConfig, fish, gbrPreset, multiHookConfig, configureLures: false);
             }
@@ -556,16 +601,23 @@ public class AutoHookPresetBuilder
     {
         var preset = new AHCustomPresetConfig(presetName);
 
-        var baitGroups = records
-            .Where(r => r.HasBait && r.HasCatch)
-            .GroupBy(r => r.BaitId);
+        var validRecords = new List<FishRecord>();
+        foreach (var r in records)
+        {
+            if (r.HasBait && r.HasCatch)
+            {
+                validRecords.Add(r);
+            }
+        }
+
+        var baitGroups = validRecords.GroupInOrder(r => r.BaitId);
 
         foreach (var group in baitGroups)
         {
             var baitId = (int)group.Key;
             var hookConfig = new AHHookConfig(baitId);
 
-            foreach (var record in group)
+            foreach (var record in group.Items)
             {
                 ConfigureHookFromRecord(hookConfig, record);
             }
@@ -817,17 +869,19 @@ public class AutoHookPresetBuilder
 
     private static void AddFishConfig(AHCustomPresetConfig preset, Fish fish, Fish[] targetFishList, HashSet<Fish> allFish, ConfigPreset? gbrPreset)
     {
-        var isTargetFish = targetFishList.Any(f => f.ItemId == fish.ItemId);
-        var targetFish = targetFishList.FirstOrDefault();
-        if (targetFish == null)
+        var isTargetFish = Array.Exists(targetFishList, f => f.ItemId == fish.ItemId);
+        if (targetFishList.Length == 0)
         {
             return;
         }
+
+        var targetFish = targetFishList[0];
 
         var surfaceSlap = DetermineSurfaceSlap(fish, targetFishList, allFish, gbrPreset);
         var identicalCast = DetermineIdenticalCast(fish, targetFishList, gbrPreset);
 
         var targetMoochChain = new HashSet<Fish>();
+        Fish? lastMoochFish = null;
         var currentFish = targetFish;
         while (currentFish.Mooches.Length > 0)
         {
@@ -837,15 +891,16 @@ public class AutoHookPresetBuilder
                 break;
             }
             targetMoochChain.Add(moochFish);
+            lastMoochFish = moochFish;
             currentFish = moochFish;
         }
 
         var isPartOfTargetMoochChain = targetMoochChain.Contains(fish);
 
         var isSourceFish = false;
-        if (targetMoochChain.Count > 0)
+        if (lastMoochFish != null)
         {
-            var sourcefish = targetMoochChain.Last();
+            var sourcefish = lastMoochFish;
             isSourceFish = fish.BiteType == sourcefish.BiteType &&
                           fish.BiteType != BiteType.Unknown &&
                           fish.BiteType != BiteType.None &&
@@ -858,7 +913,7 @@ public class AutoHookPresetBuilder
             return;
         }
 
-        if (preset.ListOfFish.Any(config => config.Fish.Id == (int)fish.ItemId))
+        if (preset.ListOfFish.Exists(config => config.Fish.Id == (int)fish.ItemId))
         {
             return;
         }
@@ -883,7 +938,7 @@ public class AutoHookPresetBuilder
 
     private static AHAutoSurfaceSlap DetermineSurfaceSlap(Fish fish, Fish[] targetFishList, HashSet<Fish> allFish, ConfigPreset? gbrPreset)
     {
-        var isTargetFish = targetFishList.Any(f => f.ItemId == fish.ItemId);
+        var isTargetFish = Array.Exists(targetFishList, f => f.ItemId == fish.ItemId);
         if (isTargetFish)
         {
             return new AHAutoSurfaceSlap(false);
@@ -904,7 +959,7 @@ public class AutoHookPresetBuilder
             return new AHAutoSurfaceSlap(false);
         }
 
-        var isMoochFish = allFish.Any(f => f.Mooches.Contains(fish));
+        var isMoochFish = IsMoochOfAny(allFish, fish);
         if (isMoochFish)
         {
             return new AHAutoSurfaceSlap(false);
@@ -916,7 +971,7 @@ public class AutoHookPresetBuilder
             return new AHAutoSurfaceSlap(false);
         }
 
-        var sharesBiteType = targetFishList.Any(targetFish =>
+        var sharesBiteType = Array.Exists(targetFishList, targetFish =>
         {
             var relevantBiteType = targetFish.Mooches.Length > 0 ? targetFish.Mooches[0].BiteType : targetFish.BiteType;
             return fishBiteType == relevantBiteType
@@ -949,7 +1004,7 @@ public class AutoHookPresetBuilder
             return new AHAutoIdenticalCast(false);
         }
 
-        var isTargetFish = targetFishList.Any(f => f.ItemId == fish.ItemId);
+        var isTargetFish = Array.Exists(targetFishList, f => f.ItemId == fish.ItemId);
         if (!isTargetFish)
         {
             return new AHAutoIdenticalCast(false);
@@ -983,9 +1038,9 @@ public class AutoHookPresetBuilder
 
     private static void ConfigureAutoCasts(AHCustomPresetConfig preset, Fish[] fishList, ConfigPreset? gbrPreset)
     {
-        var hasMooches = fishList.Any(f => f.Mooches.Length > 0);
-        var needsCollect = fishList.Any(f => f.ItemData.IsCollectable);
-        var canBeReduced = fishList.Any(f => f.ItemData.AetherialReduce != 0);
+        var hasMooches = Array.Exists(fishList, f => f.Mooches.Length > 0);
+        var needsCollect = Array.Exists(fishList, f => f.ItemData.IsCollectable);
+        var canBeReduced = Array.Exists(fishList, f => f.ItemData.AetherialReduce != 0);
 
         GatherBuddy.Log.Debug($"[AutoHook] ConfigureAutoCasts: Fish count={fishList.Length}, needsCollect={needsCollect}");
         foreach (var fish in fishList)
@@ -996,7 +1051,7 @@ public class AutoHookPresetBuilder
         var needsPatience = shouldUsePatience
             && GetFishingToggleConfig(gbrPreset, x => x.Patience, GatherBuddy.Config.AutoGatherConfig.UsePatience);
         var cordialConfig = GetFishingCordialConfig(gbrPreset);
-        var hasSurfaceSlap = fishList.Any(f => f.SurfaceSlap != null);
+        var hasSurfaceSlap = Array.Exists(fishList, f => f.SurfaceSlap != null);
         var shouldUsePrizeCatch = hasSurfaceSlap || hasMooches;
         var prizeCatchConfig = GetFishingActionConfig(gbrPreset, x => x.PrizeCatch, GatherBuddy.Config.AutoGatherConfig.UsePrizeCatch,
             GatherBuddy.Config.AutoGatherConfig.PrizeCatchGPThreshold, GatherBuddy.Config.AutoGatherConfig.PrizeCatchGPAbove);

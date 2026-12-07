@@ -3,7 +3,6 @@ using GatherBuddy.Classes;
 using GatherBuddy.Enums;
 using GatherBuddy.Time;
 using System;
-using System.Linq;
 
 namespace GatherBuddy.Plugin;
 
@@ -41,7 +40,7 @@ public static class OceanUptime
 
             if (!Array.Exists(fish.CurrentWeather, weather => weather.Id == currentWeather))
             {
-                GatherBuddy.Log.Error($"{fish.Name.English} cw:{currentWeather} w:{string.Join(", ", fish.CurrentWeather.Select(x => x.Id))}");
+                GatherBuddy.Log.Error($"{fish.Name.English} cw:{currentWeather} w:{string.Join(", ", Array.ConvertAll(fish.CurrentWeather, x => x.Id))}");
                 return TimeInterval.Invalid;
             }
         }
@@ -64,7 +63,7 @@ public static class OceanUptime
             foreach (var time in fish.OceanTime.Enumerate())
             {
                 var (normal, spectral) = route.GetSpots(time);
-                if (fish.FishingSpots.All(s => s != normal && s != spectral))
+                if (!fish.FishingSpots.Exists(s => s == normal || s == spectral))
                 {
                     continue;
                 }

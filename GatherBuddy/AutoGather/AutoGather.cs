@@ -423,6 +423,7 @@ namespace GatherBuddy.AutoGather
                     AutoStatus = "Idle...";
                     TaskManager.Abort();
                     YesAlready.Unlock();
+                    PandorasBox.RestoreAutoInteractGathering();
 
                     _activeItemList.Reset();
                     _currentRequestedTarget = null;
@@ -495,6 +496,7 @@ namespace GatherBuddy.AutoGather
                         AutoHook.SetAutoStartFishing?.Invoke(false);
                     }
                     YesAlready.Lock();
+                    PandorasBox.DisableAutoInteractGathering();
                     DisableQuickGathering();
 
                     M3Gamepad.EnableInputBlocking(movement: false, camera: false);

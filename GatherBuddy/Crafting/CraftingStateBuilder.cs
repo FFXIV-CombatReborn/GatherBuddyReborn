@@ -3,7 +3,6 @@ using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using GatherBuddy.Vulcan;
 using Lumina.Excel.Sheets;
 using System;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -254,18 +253,26 @@ public static class CraftingStateBuilder
                 var satisfactionSheet = Dalamud.GameData.GetSubrowExcelSheet<SatisfactionSupply>();
                 if (satisfactionSheet != null)
                 {
-                    foreach (var row in satisfactionSheet.SelectMany(sheet => sheet))
+                    foreach (var subrows in satisfactionSheet)
                     {
-                        if (row.Item.RowId != itemId)
+                        foreach (var row in subrows)
                         {
-                            continue;
+                            if (row.Item.RowId != itemId)
+                            {
+                                continue;
+                            }
+
+                            qualityMin1 = row.CollectabilityLow * 10;
+                            qualityMin2 = row.CollectabilityMid * 10;
+                            qualityMin3 = row.CollectabilityHigh * 10;
+                            found = true;
+                            break;
                         }
 
-                        qualityMin1 = row.CollectabilityLow * 10;
-                        qualityMin2 = row.CollectabilityMid * 10;
-                        qualityMin3 = row.CollectabilityHigh * 10;
-                        found = true;
-                        break;
+                        if (found)
+                        {
+                            break;
+                        }
                     }
                 }
             }
@@ -333,19 +340,27 @@ public static class CraftingStateBuilder
                 var collectableSheet = Dalamud.GameData.GetSubrowExcelSheet<CollectablesShopItem>();
                 if (collectableSheet != null)
                 {
-                    foreach (var row in collectableSheet.SelectMany(sheet => sheet))
+                    foreach (var subrows in collectableSheet)
                     {
-                        if (row.Item.RowId != itemId || row.CollectablesShopRefine.RowId == 0)
+                        foreach (var row in subrows)
                         {
-                            continue;
+                            if (row.Item.RowId != itemId || row.CollectablesShopRefine.RowId == 0)
+                            {
+                                continue;
+                            }
+
+                            var breakpoints = row.CollectablesShopRefine.Value;
+                            qualityMin1 = breakpoints.LowCollectability * 10;
+                            qualityMin2 = breakpoints.MidCollectability * 10;
+                            qualityMin3 = breakpoints.HighCollectability * 10;
+                            found = true;
+                            break;
                         }
 
-                        var breakpoints = row.CollectablesShopRefine.Value;
-                        qualityMin1 = breakpoints.LowCollectability * 10;
-                        qualityMin2 = breakpoints.MidCollectability * 10;
-                        qualityMin3 = breakpoints.HighCollectability * 10;
-                        found = true;
-                        break;
+                        if (found)
+                        {
+                            break;
+                        }
                     }
                 }
             }

@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 
 namespace GatherBuddy.FishTimer;
 
@@ -145,12 +144,16 @@ public partial class FishRecorder : IDisposable
         }
 
         data.Data.Remove(record.Bait.Id);
-        foreach (var rec in Records.Where(r
-                     => r.Flags.HasFlag(Effects.Valid)
-                  && (!record.Flags.HasLure() || record.Flags.HasValidLure())
-                  && r.Catch?.ItemId == record.Catch.ItemId
-                  && r.Bait.Id == record.Bait.Id))
+        foreach (var rec in Records)
         {
+            if (!rec.Flags.HasFlag(Effects.Valid)
+             || (record.Flags.HasLure() && !record.Flags.HasValidLure())
+             || rec.Catch?.ItemId != record.Catch.ItemId
+             || rec.Bait.Id != record.Bait.Id)
+            {
+                continue;
+            }
+
             data.Apply(rec.Bait.Id, rec.Bite, rec.Flags.HasFlag(Effects.Chum));
         }
 
@@ -158,22 +161,22 @@ public partial class FishRecorder : IDisposable
         {
             if (data.All.Max == record.Bite)
             {
-                data.All.Max = data.Data.Values.Max(r => r.Max);
+                data.All.Max = MaxOf(data.Data.Values, static r => r.Max);
             }
 
             if (data.All.MaxChum == record.Bite)
             {
-                data.All.MaxChum = data.Data.Values.Max(r => r.MaxChum);
+                data.All.MaxChum = MaxOf(data.Data.Values, static r => r.MaxChum);
             }
 
             if (data.All.Min == record.Bite)
             {
-                data.All.Min = data.Data.Values.Min(r => r.Min);
+                data.All.Min = MinOf(data.Data.Values, static r => r.Min);
             }
 
             if (data.All.MinChum == record.Bite)
             {
-                data.All.MinChum = data.Data.Values.Min(r => r.MinChum);
+                data.All.MinChum = MinOf(data.Data.Values, static r => r.MinChum);
             }
         }
         else
@@ -232,7 +235,41 @@ public partial class FishRecorder : IDisposable
             : Math.Abs(lhs.TimeStamp - rhs.TimeStamp) < 1000;
 
     private bool CheckSimilarity(FishRecord record)
-        => !Records.Any(r => Similar(r, record));
+        => !Records.Exists(r => Similar(r, record));
+
+    private static ushort MaxOf(IEnumerable<FishRecordTimes.Times> values, Func<FishRecordTimes.Times, ushort> selector)
+    {
+        var first = true;
+        ushort result = 0;
+        foreach (var value in values)
+        {
+            var v = selector(value);
+            if (first || v > result)
+            {
+                result = v;
+                first = false;
+            }
+        }
+
+        return result;
+    }
+
+    private static ushort MinOf(IEnumerable<FishRecordTimes.Times> values, Func<FishRecordTimes.Times, ushort> selector)
+    {
+        var first = true;
+        ushort result = 0;
+        foreach (var value in values)
+        {
+            var v = selector(value);
+            if (first || v < result)
+            {
+                result = v;
+                first = false;
+            }
+        }
+
+        return result;
+    }
 
     private bool ShouldUploadRecord(FishRecord record)
     {
@@ -248,12 +285,26 @@ public partial class FishRecorder : IDisposable
             return false;
         }
 
-        var allKnownPositions = RemoteRecords
-            .Union(RecordsToUpload)
-            .Where(r => r.FishingSpot == record.FishingSpot && r.PositionDataValid)
-            .Select(r => r.Position)
-            .Distinct(new Vector3Comparer())
-            .ToList();
+        var allKnownPositions = new List<System.Numerics.Vector3>();
+        var seenRecords = new HashSet<FishRecord>();
+        var seenPositions = new HashSet<System.Numerics.Vector3>(new Vector3Comparer());
+        foreach (var r in RemoteRecords)
+        {
+            AddKnownPosition(r);
+        }
+
+        foreach (var r in RecordsToUpload)
+        {
+            AddKnownPosition(r);
+        }
+
+        void AddKnownPosition(FishRecord r)
+        {
+            if (seenRecords.Add(r) && r.FishingSpot == record.FishingSpot && r.PositionDataValid && seenPositions.Add(r.Position))
+            {
+                allKnownPositions.Add(r.Position);
+            }
+        }
 
         GatherBuddy.Log.Debug($"[Upload Filter] Fishing spot '{record.FishingSpot.Name}' has {allKnownPositions.Count} unique positions");
 
@@ -264,7 +315,7 @@ public partial class FishRecorder : IDisposable
         }
 
         var recordPosition = record.Position;
-        var positionExists = allKnownPositions.Any(pos => ArePositionsIdentical(pos, recordPosition));
+        var positionExists = allKnownPositions.Exists(pos => ArePositionsIdentical(pos, recordPosition));
 
         if (positionExists)
         {

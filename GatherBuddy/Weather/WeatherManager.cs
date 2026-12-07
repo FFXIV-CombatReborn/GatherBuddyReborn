@@ -3,7 +3,6 @@ using GatherBuddy.Time;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Weather;
 
@@ -15,10 +14,18 @@ public partial class WeatherManager
 
     public WeatherManager(GameData data)
     {
-        Forecast = data.WeatherTerritories.ToDictionary(t => t.Id, t => new WeatherTimeline(t));
-        foreach (var t in Forecast.Values.Where(t => UniqueZones.All(l => l.Territory.Name != t.Territory.Name)))
+        Forecast = [];
+        foreach (var t in data.WeatherTerritories)
         {
-            UniqueZones.Add(t);
+            Forecast.Add(t.Id, new WeatherTimeline(t));
+        }
+
+        foreach (var t in Forecast.Values)
+        {
+            if (!UniqueZones.Exists(l => l.Territory.Name == t.Territory.Name))
+            {
+                UniqueZones.Add(t);
+            }
         }
     }
 
@@ -72,18 +79,31 @@ public partial class WeatherManager
         return values.Find(weather, previousWeather, eorzeanHours, now, increment);
     }
 
+    private static bool ContainsWeather(IList<Structs.Weather> weathers, uint id)
+    {
+        foreach (var w in weathers)
+        {
+            if (w.Id == id)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public TimeStamp ExtendedDuration(Territory territory, IList<Structs.Weather> weather, IList<Structs.Weather> previousWeather,
         WeatherListing listing, uint increment = 32)
     {
-        var checkWeathers = weather.Any();
-        var checkPrevious = previousWeather.Any();
+        var checkWeathers = weather.Count > 0;
+        var checkPrevious = previousWeather.Count > 0;
         if (!checkWeathers && !checkPrevious)
         {
             return TimeStamp.MaxValue;
         }
 
         var duration = listing.End;
-        if (checkPrevious && previousWeather.All(w => w.Id != listing.Weather.Id))
+        if (checkPrevious && !ContainsWeather(previousWeather, listing.Weather.Id))
         {
             return duration;
         }
@@ -98,7 +118,7 @@ public partial class WeatherManager
 
         for (var sanityStop = 0; sanityStop < 50; ++sanityStop)
         {
-            if (checkPrevious && previousWeather.All(w => w.Id != listing.Weather.Id))
+            if (checkPrevious && !ContainsWeather(previousWeather, listing.Weather.Id))
             {
                 return duration;
             }
@@ -109,7 +129,7 @@ public partial class WeatherManager
             }
 
             listing = values.List[++idx];
-            if (checkWeathers && weather.All(w => w.Id != listing.Weather.Id))
+            if (checkWeathers && !ContainsWeather(weather, listing.Weather.Id))
             {
                 return duration;
             }

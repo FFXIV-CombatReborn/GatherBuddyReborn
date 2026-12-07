@@ -1,7 +1,6 @@
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -162,7 +161,15 @@ public class RecipeBrowserSettings
 
             _settings = JsonConvert.DeserializeObject<Dictionary<uint, RecipeCraftSettings>>(GatherBuddy.Config.RecipeBrowserSettings) ?? [];
 
-            var toRemove = _settings.Where(kvp => !kvp.Value.HasAnySettings()).Select(kvp => kvp.Key).ToList();
+            var toRemove = new List<uint>();
+            foreach (var (key, value) in _settings)
+            {
+                if (!value.HasAnySettings())
+                {
+                    toRemove.Add(key);
+                }
+            }
+
             foreach (var key in toRemove)
             {
                 _settings.Remove(key);

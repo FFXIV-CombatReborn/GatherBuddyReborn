@@ -8,7 +8,6 @@ using GatherBuddy.Automation;
 using GatherBuddy.Utilities;
 using Lumina.Excel.Sheets;
 using System;
-using System.Linq;
 using System.Numerics;
 
 namespace GatherBuddy.Crafting;
@@ -105,12 +104,17 @@ public static unsafe class RepairManager
         npc = null;
         if (Dalamud.Objects.LocalPlayer != null)
         {
-            foreach (var obj in Dalamud.Objects.Where(x => x.ObjectKind == ObjectKind.EventNpc))
+            foreach (var obj in Dalamud.Objects)
             {
+                if (obj.ObjectKind != ObjectKind.EventNpc)
+                {
+                    continue;
+                }
+
                 var enpcsheet = Dalamud.GameData.Excel.GetSheet<ENpcBase>();
                 if (enpcsheet != null && enpcsheet.TryGetRow(obj.BaseId, out var enpc))
                 {
-                    if (enpc.ENpcData.Any(x => x.RowId == 720915))
+                    if (FindRepairDataIndex(enpc) >= 0)
                     {
                         var npcDistance = Vector3.Distance(obj.Position, Dalamud.Objects.LocalPlayer.Position);
                         if (npcDistance > 7)
@@ -195,9 +199,7 @@ public static unsafe class RepairManager
                 var enpcsheet = Dalamud.GameData.Excel.GetSheet<ENpcBase>();
                 if (enpcsheet != null && enpcsheet.TryGetRow(npc.BaseId, out var enpc))
                 {
-                    var repairDataList = enpc.ENpcData.ToList();
-                    var repairData = repairDataList.FirstOrDefault(x => x.RowId == 720915);
-                    var index = repairDataList.IndexOf(repairData);
+                    var index = FindRepairDataIndex(enpc);
                     Callback.Fire(&addonSelectIconString->AtkUnitBase, true, index);
                 }
             }
@@ -213,5 +215,18 @@ public static unsafe class RepairManager
     public static bool NeedsRepair(int repairThreshold = 10)
     {
         return GetMinEquippedPercent() < repairThreshold;
+    }
+
+    private static int FindRepairDataIndex(ENpcBase enpc)
+    {
+        for (var i = 0; i < enpc.ENpcData.Count; i++)
+        {
+            if (enpc.ENpcData[i].RowId == 720915)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 }

@@ -12,7 +12,6 @@ using GatherBuddy.Plugin;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 
 namespace GatherBuddy.Crafting;
@@ -201,7 +200,7 @@ internal unsafe class RetainerTaskExecutor
                 continue;
             }
 
-            if (!items.Values.Any(v => v.NeedHQ > 0 || v.NeedNQ > 0))
+            if (!HasPendingWithdrawals(items))
             {
                 continue;
             }
@@ -917,6 +916,19 @@ internal unsafe class RetainerTaskExecutor
         return CraftingTasks.TaskResult.Retry;
     }
 
+    private static bool HasPendingWithdrawals(Dictionary<uint, (int NeedHQ, int NeedNQ)> items)
+    {
+        foreach (var v in items.Values)
+        {
+            if (v.NeedHQ > 0 || v.NeedNQ > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private List<WithdrawTarget> BuildItemListForRetainer(ulong retainerId)
     {
         var list = new List<WithdrawTarget>();
@@ -925,7 +937,24 @@ internal unsafe class RetainerTaskExecutor
             return list;
         }
 
-        foreach (var (itemId, amounts) in items.OrderByDescending(kv => kv.Value.NeedHQ > 0 ? 1 : 0))
+        var orderedItems = new List<KeyValuePair<uint, (int NeedHQ, int NeedNQ)>>(items.Count);
+        foreach (var kv in items)
+        {
+            if (kv.Value.NeedHQ > 0)
+            {
+                orderedItems.Add(kv);
+            }
+        }
+
+        foreach (var kv in items)
+        {
+            if (kv.Value.NeedHQ <= 0)
+            {
+                orderedItems.Add(kv);
+            }
+        }
+
+        foreach (var (itemId, amounts) in orderedItems)
         {
             if (amounts.NeedHQ > 0 || amounts.NeedNQ > 0)
             {
@@ -1086,7 +1115,11 @@ internal unsafe class RetainerTaskExecutor
         Dictionary<uint, int> materials,
         List<CraftingListItem> expandedQueue)
     {
-        var targets = materials.Keys.ToDictionary(itemId => itemId, _ => default(IngredientQualityDemand));
+        var targets = new Dictionary<uint, IngredientQualityDemand>(materials.Count);
+        foreach (var itemId in materials.Keys)
+        {
+            targets.Add(itemId, default);
+        }
 
         foreach (var queueItem in expandedQueue)
         {

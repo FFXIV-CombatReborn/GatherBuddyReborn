@@ -653,6 +653,13 @@ namespace GatherBuddy.AutoGather
 
             if (integrity > 0)
             {
+                if (GatherBuddy.Config.AutoGatherConfig.AbandonNodes && CurrentCollectableRotation.IsQuantityReached)
+                {
+                    CurrentCollectableRotation = null;
+                    CloseGatheringAddons(false);
+                    return;
+                }
+
                 LastCollectability = collectibility;
                 LastIntegrity = integrity;
 

@@ -5,7 +5,6 @@ using GatherBuddy.SeFunctions;
 using Lumina.Excel.Sheets;
 using System.Collections.Frozen;
 using System.Collections.Generic;
-using System.Linq;
 using FishingSpot = GatherBuddy.Classes.FishingSpot;
 using SpearfishSize = GatherBuddy.Enums.SpearfishSize;
 
@@ -24,9 +23,16 @@ public partial class SpearfishingHelper
         var points = Dalamud.GameData.GetExcelSheet<GatheringPoint>();
 
         // We go through all fishing spots and correspond them to their gathering point base.
-        var baseNodes = gameData.FishingSpots.Values
-            .Where(fs => fs.Spearfishing)
-            .ToFrozenDictionary(fs => fs.SpearfishingSpotData!.Value.GatheringPointBase.RowId, fs => fs);
+        var spearfishingBases = new Dictionary<uint, FishingSpot>();
+        foreach (var fs in gameData.FishingSpots.Values)
+        {
+            if (fs.Spearfishing)
+            {
+                spearfishingBases.Add(fs.SpearfishingSpotData!.Value.GatheringPointBase.RowId, fs);
+            }
+        }
+
+        var baseNodes = spearfishingBases.ToFrozenDictionary();
 
         // Now we correspond all gathering nodes to their associated fishing spot.
         SpearfishingSpots = [with(baseNodes.Count)];
@@ -75,9 +81,16 @@ public partial class SpearfishingHelper
             return unknown;
         }
 
-        var fishes = spot.Items.Where(f =>
-                (f.Speed == info.SpearfishSpeed || f.Speed == SpearfishSpeed.Unknown)
-             && (f.Size == info.SpearfishSize || f.Size == SpearfishSize.None));
-        return fishes.Any() ? string.Join("\n", fishes.Select(f => f.Name[GatherBuddy.Language])) : unknown;
+        var names = new List<string>();
+        foreach (var f in spot.Items)
+        {
+            if ((f.Speed == info.SpearfishSpeed || f.Speed == SpearfishSpeed.Unknown)
+             && (f.Size == info.SpearfishSize || f.Size == SpearfishSize.None))
+            {
+                names.Add(f.Name[GatherBuddy.Language]);
+            }
+        }
+
+        return names.Count > 0 ? string.Join("\n", names) : unknown;
     }
 }

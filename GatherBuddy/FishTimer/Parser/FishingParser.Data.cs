@@ -2,7 +2,6 @@
 using Dalamud.Game.Text.SeStringHandling;
 using Lumina.Excel.Sheets;
 using System.Collections.Generic;
-using System.Linq;
 using FishingSpot = GatherBuddy.Classes.FishingSpot;
 
 namespace GatherBuddy.FishTimer.Parser;
@@ -15,10 +14,21 @@ public partial class FishingParser
     private static Dictionary<string, FishingSpot> SetupFishingSpotNames()
         => GatherBuddy.Language == ClientLanguage.German
             ? SetupFishingSpotNamesGerman()
-            : GatherBuddy.GameData.FishingSpots.Values
-                .Where(fs => !fs.Spearfishing)
-                .GroupBy(fs => fs.Name.ToLowerInvariant())
-                .ToDictionary(g => g.Key, g => g.First());
+            : SetupFishingSpotNamesDefault();
+
+    private static Dictionary<string, FishingSpot> SetupFishingSpotNamesDefault()
+    {
+        var ret = new Dictionary<string, FishingSpot>();
+        foreach (var fs in GatherBuddy.GameData.FishingSpots.Values)
+        {
+            if (!fs.Spearfishing)
+            {
+                ret.TryAdd(fs.Name.ToLowerInvariant(), fs);
+            }
+        }
+
+        return ret;
+    }
 
     // German has some weird rules for fishing spot names, thus special consideration.
     private static Dictionary<string, FishingSpot> SetupFishingSpotNamesGerman()
@@ -26,8 +36,13 @@ public partial class FishingParser
         var ret = new Dictionary<string, FishingSpot>();
         var placeNameSheet = Dalamud.GameData.GetExcelSheet<PlaceName>(ClientLanguage.German);
 
-        foreach (var fs in GatherBuddy.GameData.FishingSpots.Values.Where(fs => !fs.Spearfishing))
+        foreach (var fs in GatherBuddy.GameData.FishingSpots.Values)
         {
+            if (fs.Spearfishing)
+            {
+                continue;
+            }
+
             var seBytes = placeNameSheet.GetRow(fs.FishingSpotData!.Value.PlaceName.RowId).Unknown0.Data.Span;
             if (seBytes.Length <= 0)
             {

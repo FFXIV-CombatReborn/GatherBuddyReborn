@@ -1,7 +1,6 @@
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -303,7 +302,16 @@ public static class CraftingQualityPolicyResolver
         CraftingQualityOverrideMode overrideMode = CraftingQualityOverrideMode.None)
     {
         var explicitPreferences = settings?.IngredientPreferences ?? [];
-        var hasExplicitHQRequirements = explicitPreferences.Values.Any(preferredHQ => preferredHQ > 0);
+        var hasExplicitHQRequirements = false;
+        foreach (var preferredHQ in explicitPreferences.Values)
+        {
+            if (preferredHQ > 0)
+            {
+                hasExplicitHQRequirements = true;
+                break;
+            }
+        }
+
         var itemSheet = Dalamud.GameData.GetExcelSheet<Item>();
         var ingredientDemands = new Dictionary<uint, IngredientQualityDemand>();
 
@@ -345,10 +353,20 @@ public static class CraftingQualityPolicyResolver
             ingredientDemands[itemId] = demand;
         }
 
+        var hasRequiredHQ = false;
+        foreach (var demand in ingredientDemands.Values)
+        {
+            if (demand.RequiredHQ > 0)
+            {
+                hasRequiredHQ = true;
+                break;
+            }
+        }
+
         return new CraftingQualityPolicy(
             recipe.RowId,
             overrideMode,
-            ingredientDemands.Values.Any(demand => demand.RequiredHQ > 0),
+            hasRequiredHQ,
             ingredientDemands);
     }
 }

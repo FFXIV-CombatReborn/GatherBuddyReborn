@@ -52,6 +52,9 @@ namespace GatherBuddy.AutoGather
             private readonly uint quantity = quantity;
             private readonly bool useRetainerInventory = useRetainerInventory;
 
+            public bool IsQuantityReached
+                => item.GetTotalCount(useRetainerInventory) >= quantity;
+
             [GeneratedRegex(@"\d+")]
             private static partial Regex NumberRegex();
 
@@ -59,11 +62,6 @@ namespace GatherBuddy.AutoGather
             {
                 var player = Player.Object ?? throw new InvalidOperationException("Player object is null");
                 var itemsLeft = (int)(quantity - item.GetTotalCount(useRetainerInventory));
-
-                if (itemsLeft <= 0 && GatherBuddy.Config.AutoGatherConfig.AbandonNodes)
-                {
-                    throw new NoGatherableItemsInNodeException();
-                }
 
                 _ = NumberRegex();
                 var collectability = masterpieceReader.CollectabilityCurrent;

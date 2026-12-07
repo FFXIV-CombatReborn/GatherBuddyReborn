@@ -1,7 +1,6 @@
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Lumina.Excel.Sheets;
 using System;
-using System.Linq;
 
 namespace GatherBuddy.Crafting;
 
@@ -102,7 +101,15 @@ public static class ConsumableChecker
             return false;
         }
 
-        return player.StatusList.Any(s => s.StatusId == 45);
+        foreach (var s in player.StatusList)
+        {
+            if (s.StatusId == 45)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static bool HasSquadronManualBuff()
@@ -114,7 +121,15 @@ public static class ConsumableChecker
         }
 
         uint[] squadronBuffs = { 1082, 1083, 1084, 1085 };
-        return player.StatusList.Any(s => squadronBuffs.Contains(s.StatusId));
+        foreach (var s in player.StatusList)
+        {
+            if (Array.IndexOf(squadronBuffs, s.StatusId) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static unsafe bool HasItemInInventory(uint itemId)

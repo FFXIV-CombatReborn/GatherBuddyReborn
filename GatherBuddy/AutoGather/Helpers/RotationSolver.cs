@@ -5,7 +5,6 @@ using GatherBuddy.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Threading.Tasks;
 using Actions = GatherBuddy.AutoGather.AutoGather.Actions;
 
@@ -80,7 +79,9 @@ namespace GatherBuddy.AutoGather.Helpers
                 PlayerJob = other.PlayerJob;
                 PlayerLevel = other.PlayerLevel;
                 SpendGPOnBestNodesOnly = other.SpendGPOnBestNodesOnly;
-                UsedActions = new(other.UsedActions.Reverse());
+                var usedActions = other.UsedActions.ToArray();
+                Array.Reverse(usedActions);
+                UsedActions = new(usedActions);
             }
         }
 
@@ -298,12 +299,30 @@ namespace GatherBuddy.AutoGather.Helpers
                 BountyYield = Player.Level >= 71 ? 3 : 2,
                 IsCrystal = slot.Item.IsCrystal,
                 OptimizeForCost = slot.Item.NodeType == Enums.NodeType.Regular,
-                AvailableActions = [.. SolverActions.Where(a => a.Filter(slot))],
+                AvailableActions = [.. Array.FindAll(SolverActions, a => a.Filter(slot))],
                 GPRegenPerTick = gpQuest ? (Player.Level switch { >= 83 => 8u, >= 80 => 7u, _ => 6u }) : 5u,
                 GPRegenPerHit = (gpQuest && Player.Level >= 80) ? 6u : 5u,
                 SpendGPOnBestNodesOnly = config.SpendGPOnBestNodesOnly,
                 BaseBoonChance = slot.BoonChance > 0 ? CalculateBoonChance(slot.Item.GatheringData.GatheringItemLevel.RowId) : 0
             };
+            var hasBountiful = false;
+            var hasBountifulII = false;
+            var hasTidings = false;
+            var statusEffects = EffectType.None;
+            foreach (var s in Player.Status)
+            {
+                hasBountiful |= s.StatusId == Actions.Bountiful.EffectId;
+                hasBountifulII |= s.StatusId == Actions.BountifulII.EffectId;
+                hasTidings |= s.StatusId == Actions.Tidings.EffectId;
+                foreach (var a in SolverActions)
+                {
+                    if (s.StatusId == (a.Action?.EffectId ?? 0))
+                    {
+                        statusEffects |= a.Effect;
+                    }
+                }
+            }
+
             var state = new State()
             {
                 Global = global,
@@ -312,12 +331,11 @@ namespace GatherBuddy.AutoGather.Helpers
                 Integrity = (byte)gatheringWindow.IntegrityRemaining,
                 BoonChance = (byte)Math.Max((int)slot.BoonChance, 0),
                 Yield = (byte)(slot.Yield
-                    - (Player.Status.Any(s => s.StatusId == Actions.BountifulII.EffectId || s.StatusId == Actions.Bountiful.EffectId) ? global.BountifulYield : 0)
+                    - (hasBountifulII || hasBountiful ? global.BountifulYield : 0)
                     + (slot.HasGivingLandBuff ? GivingLandYield : 0)
                     - (slot.HasBonus ? 1 : 0)), //May vary, but there is no easy way to tell the exact value.
-                BoonYield = (byte)(Player.Status.Any(s => s.StatusId == Actions.Tidings.EffectId) ? 2 : 1),
-                Effects = Player.Status.Join(SolverActions, s => s.StatusId, a => a.Action?.EffectId ?? 0, (s, a) => a.Effect).Aggregate(EffectType.None, (a, b) => a | b)
-                    | (Player.Status.Any(s => s.StatusId == Actions.BountifulII.EffectId) ? EffectType.Bountiful : EffectType.None)
+                BoonYield = (byte)(hasTidings ? 2 : 1),
+                Effects = statusEffects | (hasBountifulII ? EffectType.Bountiful : EffectType.None)
             };
 
             if (slot.Item.NodeType is Enums.NodeType.Unspoiled or Enums.NodeType.Legendary or Enums.NodeType.Clouded)
@@ -330,12 +348,12 @@ namespace GatherBuddy.AutoGather.Helpers
             }
             else
             {
-                return [.. Enumerable.Repeat<Actions.BaseAction?>(null, state.Integrity)];
+                return [.. new Actions.BaseAction?[state.Integrity]];
             }
 
             global.BestActions.Reverse();
             timer.Stop();
-            GatherBuddy.Log.Debug($"Rotation solver: simulated {global.Iterations} sequences in {timer.ElapsedTicks * 1000m / Stopwatch.Frequency:F3} ms. Yield: {global.BestYield / 1000m}. Sequence: {string.Join(", ", global.BestActions.Select(a => GetActionName(global, a)))}.");
+            GatherBuddy.Log.Debug($"Rotation solver: simulated {global.Iterations} sequences in {timer.ElapsedTicks * 1000m / Stopwatch.Frequency:F3} ms. Yield: {global.BestYield / 1000m}. Sequence: {string.Join(", ", global.BestActions.ConvertAll(a => GetActionName(global, a)))}.");
 
             return global.BestActions;
         }
@@ -347,7 +365,7 @@ namespace GatherBuddy.AutoGather.Helpers
         private static async Task SolveForRegularNodes(State state)
         {
             var isCrystal = state.Global.IsCrystal;
-            var givingLand = isCrystal ? state.Global.AvailableActions.FirstOrDefault(x => x.Action == Actions.GivingLand) : null;
+            var givingLand = isCrystal ? state.Global.AvailableActions.Find(x => x.Action == Actions.GivingLand) : null;
 
             if (givingLand?.Check(state) == true && state.Integrity >= 4)
             {
@@ -361,10 +379,10 @@ namespace GatherBuddy.AutoGather.Helpers
 
             var givingCooldown = TheGivingLandCooldown;
 
-            var bountiful = state.Global.AvailableActions.FirstOrDefault(x => x.Action == Actions.Bountiful);
+            var bountiful = state.Global.AvailableActions.Find(x => x.Action == Actions.Bountiful);
             var bountifulYield = bountiful != null ? (uint)state.Global.BountifulYield * 1000u : 0u;
 
-            var bounty = isCrystal ? state.Global.AvailableActions.FirstOrDefault(x => x.Action == Actions.TwelvesBounty) : null;
+            var bounty = isCrystal ? state.Global.AvailableActions.Find(x => x.Action == Actions.TwelvesBounty) : null;
             var bountyYield = bounty != null ? (uint)state.Global.BountyYield * 1000u * state.Integrity * 100 / (uint)Actions.TwelvesBounty.GpCost : 0u;
 
             var bestSimulatedYield = 0u;
@@ -498,12 +516,31 @@ namespace GatherBuddy.AutoGather.Helpers
                         }));
                     }
 
-                    await Task.WhenAll(tasks.Select(t => Task.Run(() => SolveInternal(t.state))).ToList());
+                    var solveTasks = new Task[tasks.Count];
+                    for (var i = 0; i < tasks.Count; i++)
+                    {
+                        var taskState = tasks[i].state;
+                        solveTasks[i] = Task.Run(() => SolveInternal(taskState));
+                    }
 
-                    GatherBuddy.Log.Debug($"Rotation solver: yield / 100gp {string.Join("; ", tasks.Select(t => $"{t.tag}: {t.state.Global.BestYield / 1000m}"))}; filler: {fillerYield / 1000m}.");
+                    await Task.WhenAll(solveTasks);
 
-                    bestSimulatedYield = tasks.Skip(1).Select(t => t.state.Global.BestYield).Max();
-                    state.Global.Iterations = tasks.Select(t => t.state.Global.Iterations).Aggregate(0UL, (sum, next) => sum + next);
+                    GatherBuddy.Log.Debug($"Rotation solver: yield / 100gp {string.Join("; ", tasks.ConvertAll(t => $"{t.tag}: {t.state.Global.BestYield / 1000m}"))}; filler: {fillerYield / 1000m}.");
+
+                    bestSimulatedYield = 0;
+                    var totalIterations = 0UL;
+                    for (var i = 0; i < tasks.Count; i++)
+                    {
+                        var taskGlobal = tasks[i].state.Global;
+                        if (i > 0 && taskGlobal.BestYield > bestSimulatedYield)
+                        {
+                            bestSimulatedYield = taskGlobal.BestYield;
+                        }
+
+                        totalIterations += taskGlobal.Iterations;
+                    }
+
+                    state.Global.Iterations = totalIterations;
                 }
                 else
                 {
@@ -531,7 +568,7 @@ namespace GatherBuddy.AutoGather.Helpers
                 keepGP = Math.Clamp(keepGP, 0, (int)state.Global.MaxGP);
                 overcapGP = Math.Clamp(overcapGP, 0, (int)state.Global.MaxGP);
 
-                var gather = state.Global.AvailableActions.First(a => a.Action == null);
+                var gather = state.Global.AvailableActions.Find(a => a.Action == null) ?? throw new InvalidOperationException("Sequence contains no matching element");
 
                 if (checked(bounty != null && bounty.Check(state)
                     && state.GP - bounty.Action!.GpCost + state.Global.GPRegenPerHit * state.Integrity >= keepGP
@@ -555,7 +592,11 @@ namespace GatherBuddy.AutoGather.Helpers
                 }
 
                 var extraYield = checked(state.TotalYield - state.Global.BaselineYield);
-                var usedGP = state.Global.UsedActions.Sum(a => a?.GpCost ?? 0);
+                var usedGP = 0;
+                foreach (var a in state.Global.UsedActions)
+                {
+                    usedGP = checked(usedGP + (a?.GpCost ?? 0));
+                }
                 var yield = checked(usedGP == 0 ? 0u : (uint)((long)extraYield * 100 / usedGP));
 
                 state.Global.BestYield = yield;

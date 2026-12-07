@@ -1,26 +1,40 @@
 using GatherBuddy.Interfaces;
 using GatherBuddy.Time;
+using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace GatherBuddy.GatherGroup;
 
 public static class GroupData
 {
+    private static TimedGroupNode.Config CreateNode(uint itemId, int hour, int durationHours)
+        => new()
+        {
+            Type = ObjectType.Gatherable,
+            ItemId = itemId,
+            StartMinute = (short)(hour * RealTime.MinutesPerHour),
+            EndMinute = (short)((hour + durationHours) * RealTime.MinutesPerHour % RealTime.MinutesPerDay),
+            Annotation = string.Empty,
+        };
+
+    private static TimedGroupNode.Config[] CreateDefaultNodes((uint, int)[] items)
+    {
+        var nodes = new TimedGroupNode.Config[items.Length * 2];
+        for (var i = 0; i < items.Length; i++)
+        {
+            nodes[i] = CreateNode(items[i].Item1, items[i].Item2, 2);
+            nodes[items.Length + i] = CreateNode(items[i].Item1, items[i].Item2 + 12, 2);
+        }
+
+        return nodes;
+    }
+
     private static TimedGroup.Config CreateDefaultGroup(string name, string description, params (uint, int)[] items)
         => new()
         {
             Name = name,
             Description = description,
-            Nodes = [.. items.Concat(items.Select(i => (i.Item1, i.Item2 + 12)))
-                .Select(i => new TimedGroupNode.Config()
-                {
-                    Type = ObjectType.Gatherable,
-                    ItemId = i.Item1,
-                    StartMinute = (short)(i.Item2 * RealTime.MinutesPerHour),
-                    EndMinute = (short)((i.Item2 + 2) * RealTime.MinutesPerHour % RealTime.MinutesPerDay),
-                    Annotation = string.Empty,
-                })],
+            Nodes = CreateDefaultNodes(items),
         };
 
     private static TimedGroup.Config CreateEphemeralGroup(string name, string description, params (uint, int)[] items)
@@ -28,15 +42,7 @@ public static class GroupData
         {
             Name = name,
             Description = description,
-            Nodes = [.. items
-                .Select(i => new TimedGroupNode.Config()
-                {
-                    Type = ObjectType.Gatherable,
-                    ItemId = i.Item1,
-                    StartMinute = (short)(i.Item2 * RealTime.MinutesPerHour),
-                    EndMinute = (short)((i.Item2 + 4) * RealTime.MinutesPerHour % RealTime.MinutesPerDay),
-                    Annotation = string.Empty,
-                })],
+            Nodes = Array.ConvertAll(items, i => CreateNode(i.Item1, i.Item2, 4)),
         };
 
     private static TimedGroup.Config CreateDarkMatterGroup()
@@ -44,7 +50,7 @@ public static class GroupData
         {
             Name = "darkmatter",
             Description = "Collects all nodes that provide dark matter clusters.",
-            Nodes = [.. new (uint, short, short)[]
+            Nodes = Array.ConvertAll(new (uint, short, short)[]
             {
                 (215, 0, 80),
                 (250, 80, 103),
@@ -89,7 +95,7 @@ public static class GroupData
                 (218, 1260, 1320),
                 (225, 1320, 1380),
                 (227, 1380, 0),
-            }.Select(n => new TimedGroupNode.Config()
+            }, n => new TimedGroupNode.Config()
             {
                 Type = ObjectType.Gatherable,
                 ItemId = 10335,
@@ -97,7 +103,7 @@ public static class GroupData
                 EndMinute = n.Item3,
                 Annotation = string.Empty,
                 PreferLocation = n.Item1,
-            })],
+            }),
         };
 
     // @formatter:off
