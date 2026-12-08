@@ -38,10 +38,16 @@ public static class VendorShopResolver
     };
 
     // Sourced from AllaganLib NpcShopCache (gaps not covered by ENpcBase.ENpcData)
-    private static readonly (uint NpcId, uint ShopId)[] ExtraSpecialShops =
+    // Shadowbringers gemstone traders open their shops through shared CustomTalk scripts.
+    internal static readonly (uint NpcId, uint ShopId)[] ShadowbringersGemstoneShops =
     [
         (1027998, 1769957), (1027538, 1769958), (1027385, 1769959), (1027497, 1769960),
         (1027892, 1769961), (1027665, 1769962), (1027709, 1769963), (1027766, 1769964),
+    ];
+
+    private static readonly (uint NpcId, uint ShopId)[] ExtraSpecialShops =
+    [
+        .. ShadowbringersGemstoneShops,
         (1018655, 1769743), (1018655, 1769744), (1018655, 1770537), (1016289, 1769635),
         (1025047, 1769820), (1025047, 1769821), (1025047, 1769822), (1025047, 1769823),
         (1025047, 1769824), (1025047, 1769825), (1025047, 1769826), (1025047, 1769827),

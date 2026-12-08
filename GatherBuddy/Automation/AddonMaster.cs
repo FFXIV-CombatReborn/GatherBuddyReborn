@@ -61,9 +61,12 @@ public static unsafe class AddonMaster
         {
             get
             {
-                return Addon->PromptText != null ? System.Text.RegularExpressions.Regex.Replace(Addon->PromptText->NodeText.AsDalamudSeString().TextValue, @"\s+", " ").Trim() : string.Empty;
+                return Addon->PromptText != null ? NormalizePromptText(Addon->PromptText->NodeText.AsDalamudSeString().TextValue) : string.Empty;
             }
         }
+
+        public static string NormalizePromptText(string text)
+            => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
 
         public void Yes()
         {
@@ -71,6 +74,44 @@ public static unsafe class AddonMaster
             {
                 Callback.Fire(Base, true, 0);
             }
+        }
+
+        public bool CheckConfirmBox()
+        {
+            var checkbox = Addon->ConfirmCheckBox;
+            if (checkbox == null || !checkbox->IsEnabled || checkbox->IsChecked)
+            {
+                return false;
+            }
+
+            var checkboxNode = checkbox->OwnerNode;
+            if (checkboxNode == null || !checkboxNode->AtkResNode.IsVisible()
+             || (checkbox->AtkResNode != null && !checkbox->AtkResNode->IsVisible()))
+            {
+                return false;
+            }
+
+            var eventPointer = checkboxNode->AtkResNode.AtkEventManager.Event;
+            if (eventPointer == null)
+            {
+                return false;
+            }
+
+            var atkEvent = eventPointer;
+            for (var current = eventPointer; current != null; current = current->NextEvent)
+            {
+                if (current->State.EventType == AtkEventType.ButtonClick)
+                {
+                    atkEvent = current;
+                    break;
+                }
+            }
+
+            checkbox->SetChecked(true);
+            var data = stackalloc AtkEventData[1];
+            data[0] = default;
+            Base->ReceiveEvent(atkEvent->State.EventType, (int)atkEvent->Param, atkEvent, data);
+            return true;
         }
 
         public void No() => ClickButtonIfEnabled(Addon->NoButton);
