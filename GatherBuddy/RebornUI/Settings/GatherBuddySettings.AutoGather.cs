@@ -180,7 +180,7 @@ internal sealed partial class GatherBuddySettings
                     () => AutoCfg.DoGathering, v => AutoCfg.DoGathering = v, "nav only mode"),
                 Toggle("Disable map marker navigation", "Whether or not to navigate using map markers (timed nodes only).",
                     () => AutoCfg.DisableFlagPathing, v => AutoCfg.DisableFlagPathing = v, "flag"),
-                Toggle("Use vnavmesh navigation", "Use vnavmesh navigation to move your character automatically.",
+                Toggle("Use navmesh navigation", "Use NavReborn or vnavmesh navigation to move your character automatically. NavReborn is preferred when both are loaded.",
                     () => AutoCfg.UseNavigation, v => AutoCfg.UseNavigation = v),
                 Toggle("Force walking", "Force walking to nodes instead of using mounts.",
                     () => AutoCfg.ForceWalking, v => AutoCfg.ForceWalking = v),

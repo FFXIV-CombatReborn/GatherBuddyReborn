@@ -2660,21 +2660,31 @@ namespace GatherBuddy.AutoGather
                     300); //There is some delay after the moment the addon pops up (and is ready) before the callback can be used to close it. We wait some time and retry the callback.
             }
 
-            if (closeGathering && (gatheringOpen || masterpieceOpen))
+            if (closeGathering && (gatheringOpen || masterpieceOpen || SelectYesnoAddon != null))
             {
                 const uint abandonGatheringNodePrompt = 12679;
-                var expectedPrompt = Dalamud.GameData.GetExcelSheet<Addon>().GetRowOrDefault(abandonGatheringNodePrompt)?.Text.ExtractText();
+                var expectedPrompt = AddonMaster.SelectYesno.NormalizePromptText(
+                    Dalamud.GameData.GetExcelSheet<Addon>().GetRowOrDefault(abandonGatheringNodePrompt)?.Text.ExtractText() ?? string.Empty);
                 long? lastCloseRequest = null;
                 TaskManager.Enqueue(() =>
                 {
                     var addon = SelectYesnoAddon;
                     if (addon != null && addon->IsVisible)
                     {
-                        if (lastCloseRequest.HasValue && addon->PromptText != null && addon->YesButton != null
-                         && addon->YesButton->IsEnabled && !string.IsNullOrEmpty(expectedPrompt)
-                         && addon->PromptText->NodeText.AsReadOnlySeStringSpan().ExtractText() == expectedPrompt)
+                        var dialog = new AddonMaster.SelectYesno(addon);
+                        if (expectedPrompt.Length > 0 && dialog.TextLegacy == expectedPrompt)
                         {
-                            new AddonMaster.SelectYesno(addon).Yes();
+                            if (dialog.CheckConfirmBox())
+                            {
+                                return false;
+                            }
+
+                            if (addon->YesButton == null || !addon->YesButton->IsEnabled)
+                            {
+                                return false;
+                            }
+
+                            dialog.Yes();
                             TaskManager.EnqueueImmediate(() => !IsGathering, "Wait until Gathering addon is closed");
                             return true;
                         }

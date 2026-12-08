@@ -801,6 +801,21 @@ public static class VendorInteractionHelper
         var customTalkSheet = Dalamud.GameData.GetExcelSheet<CustomTalk>();
         if (menuEntry.Is<CustomTalk>() && customTalkSheet != null && customTalkSheet.TryGetRow(menuEntry.RowId, out var customTalk))
         {
+            if (shopType == VendorMenuShopType.SpecialShop && menuEntry.RowId is 721479 or 721480
+             && Array.IndexOf(VendorShopResolver.ShadowbringersGemstoneShops, (npcId, shopId)) >= 0)
+            {
+                return true;
+            }
+
+            if (shopType == VendorMenuShopType.SpecialShop && menuEntry.RowId is 721619 or 721620)
+            {
+                var fateShopSheet = Dalamud.GameData.GetExcelSheet<FateShop>();
+                if (fateShopSheet != null && fateShopSheet.TryGetRow(npcId, out var fateShop) && ContainsSpecialShop(fateShop, shopId))
+                {
+                    return true;
+                }
+            }
+
             if (TryBuildShopMenuSelectionPath(npcId, customTalk.SpecialLinks, shopType, shopId, out menuIndices))
             {
                 return true;
