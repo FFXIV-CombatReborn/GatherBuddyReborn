@@ -99,6 +99,7 @@ public partial class GatherBuddy : IDalamudPlugin
     internal Gui.CollectablesWindow? _collectablesWindow;
 
     internal readonly GatherBuddyIpc Ipc;
+    internal readonly AutomationIpc  AutomationIpc;
     //    internal readonly WotsitIpc Wotsit;
 
     public GatherBuddy(IDalamudPluginInterface pluginInterface)
@@ -209,6 +210,7 @@ public partial class GatherBuddy : IDalamudPlugin
             Dalamud.Framework.Update += Update;
 
             Ipc = new GatherBuddyIpc(this);
+            AutomationIpc = new AutomationIpc(this);
             CheckForOGGB();
             //Wotsit = new WotsitIpc();
         }
@@ -321,6 +323,7 @@ public partial class GatherBuddy : IDalamudPlugin
         Config?.SaveIfDirty(force: true);
         MarketboardService?.Dispose();
         RaphaelSolveCoordinator?.Save();
+        AutomationIpc?.Dispose();
         Dalamud.Framework?.Update -= Update;
 
         if (WindowSystem != null)

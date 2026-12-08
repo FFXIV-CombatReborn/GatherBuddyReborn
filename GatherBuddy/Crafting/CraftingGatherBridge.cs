@@ -59,6 +59,32 @@ public static class CraftingGatherBridge
     public static uint RecipeToCraft => _recipeIdToCraft;
     public static bool WaitingForGatherComplete => _waitingForGatherComplete;
 
+    /// <summary> True while a crafting list (queue mode) is running, paused or finishing up. </summary>
+    public static bool IsQueueActive
+        => _isQueueMode && _queueProcessor != null;
+
+    /// <summary> The processor of the crafting list that is currently running, or null. </summary>
+    public static CraftingQueueProcessor? ActiveQueueProcessor
+        => _isQueueMode ? _queueProcessor : null;
+
+    /// <summary>
+    /// Raised right before a running crafting list is torn down, while the processor still holds its queue.
+    /// The flag is true when the list was stopped through <see cref="StopQueue"/> and false when it ran to completion.
+    /// </summary>
+    public static event Action<CraftingQueueProcessor, bool>? QueueEnding;
+
+    private static void RaiseQueueEnding(CraftingQueueProcessor processor, bool stopped)
+    {
+        try
+        {
+            QueueEnding?.Invoke(processor, stopped);
+        }
+        catch (Exception ex)
+        {
+            GatherBuddy.Log.Error($"[CraftingGatherBridge] Error in QueueEnding handler: {ex}");
+        }
+    }
+
     public static AutoGatherList? GetTemporaryGatherList() => _gatherList;
     public static CraftingExecutionPlan? GetActiveExecutionPlan()
         => _activeExecutionPlan;
@@ -181,6 +207,7 @@ public static class CraftingGatherBridge
              && !_waitingForCollectablesHomeReturn)
             {
                 GatherBuddy.Log.Information("[CraftingGatherBridge] All completion tasks done, cleaning up");
+                RaiseQueueEnding(_queueProcessor, false);
                 RestoreDisabledGatherLists();
                 GatherBuddy.CraftingStatusWindow?.SetQueueProcessor(null);
                 _queueProcessor = null;
@@ -805,6 +832,11 @@ public static class CraftingGatherBridge
         if (_queueProcessor != null)
         {
             GatherBuddy.Log.Information("[CraftingGatherBridge] Stopping queue processor");
+            if (_isQueueMode)
+            {
+                RaiseQueueEnding(_queueProcessor, true);
+            }
+
             ResetCollectablesInterruptionState();
             _lastCollectablesHardFailLog = DateTime.MinValue;
             _ephemeralListId = null;
