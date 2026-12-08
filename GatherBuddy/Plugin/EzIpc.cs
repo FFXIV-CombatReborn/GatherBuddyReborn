@@ -147,17 +147,21 @@ internal static class EzIPC
         }
     }
 
+    /// <summary>
+    /// Dalamud's action providers are <c>ICallGateProvider&lt;T1..Tn, object&gt;</c> (a trailing dummy return type, as in
+    /// <see cref="RegisterActionProvider"/> and the subscriber side), so the arity is the parameter count plus one.
+    /// </summary>
     private static void RegisterMultiActionProvider(string name, MethodInfo method, object? instance, Type[] parameterTypes)
     {
-        Type[] providerTypeArgs = [typeof(object), .. parameterTypes];
-        var providerType = typeof(ICallGateProvider<,>).MakeGenericType(providerTypeArgs);
-        var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", 2)
+        Type[] providerTypeArgs = [.. parameterTypes, typeof(object)];
+        var providerType = GetProviderGenericType(providerTypeArgs.Length).MakeGenericType(providerTypeArgs);
+        var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", providerTypeArgs.Length)
             .MakeGenericMethod(providerTypeArgs);
         var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, [name]);
 
         var actionType = parameterTypes.Length == 2
             ? typeof(Action<,>).MakeGenericType(parameterTypes)
-            : typeof(Action<,,>).MakeGenericType([.. parameterTypes, typeof(object)]);
+            : typeof(Action<,,>).MakeGenericType(parameterTypes);
         var action = Delegate.CreateDelegate(actionType, instance, method);
 
         providerType.GetMethod("RegisterAction")!.Invoke(provider, [action]);
@@ -172,8 +176,8 @@ internal static class EzIPC
         Type[] parameterTypes, Type returnType)
     {
         Type[] allTypes = [.. parameterTypes, returnType];
-        var providerType = typeof(ICallGateProvider<,>).MakeGenericType(allTypes);
-        var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", 2)
+        var providerType = GetProviderGenericType(allTypes.Length).MakeGenericType(allTypes);
+        var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", allTypes.Length)
             .MakeGenericMethod(allTypes);
         var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, [name]);
 
@@ -332,6 +336,18 @@ internal static class EzIPC
             }
         });
     }
+
+    /// <summary> The open <c>ICallGateProvider</c> type with the given number of type arguments (Dalamud has one per arity). </summary>
+    private static Type GetProviderGenericType(int genericArity)
+        => genericArity switch
+        {
+            1 => typeof(ICallGateProvider<>),
+            2 => typeof(ICallGateProvider<,>),
+            3 => typeof(ICallGateProvider<,,>),
+            4 => typeof(ICallGateProvider<,,,>),
+            5 => typeof(ICallGateProvider<,,,,>),
+            _ => throw new NotSupportedException($"No ICallGateProvider with {genericArity} type arguments is mapped."),
+        };
 
     private static MethodInfo FindPluginInterfaceMethod(string name, int genericArity)
     {
