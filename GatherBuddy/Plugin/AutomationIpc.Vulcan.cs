@@ -9,14 +9,12 @@ namespace GatherBuddy.Plugin;
 public sealed partial class AutomationIpc
 {
     private VulcanRun? _vulcanRun;
-    private readonly Dictionary<string, string> _vulcanResults = new();
-    private readonly List<string> _vulcanResultOrder = new();
+    private readonly Dictionary<string, string> _vulcanResults = [];
+    private readonly List<string> _vulcanResultOrder = [];
 
     /// <summary> Raised once per IPC crafting run with the run's result JSON (same shape as <see cref="VulcanGetResult"/>). </summary>
     [EzIPCEvent("Vulcan.RunFinished")]
     public Action<string> VulcanRunFinished = null!;
-
-#pragma warning disable CA1822 // Mark members as static
 
     /// <summary>
     /// Dry run: resolve a crafting request into final crafts, precrafts and raw materials with bag counts and where each
@@ -124,8 +122,6 @@ public sealed partial class AutomationIpc
             return true;
         }, false);
 
-#pragma warning restore CA1822
-
     private string StartVulcanRun(string requestJson)
     {
         if (!TryBuildCraftingList(requestJson, out var list, out var finals, out var error))
@@ -180,6 +176,11 @@ public sealed partial class AutomationIpc
 
     private void OnCraftingQueueEnding(CraftingQueueProcessor processor, bool stopped)
     {
+        if (IsDisposed)
+        {
+            return;
+        }
+
         var run = _vulcanRun;
         if (run == null || !ReferenceEquals(processor, run.Processor))
         {
@@ -187,6 +188,16 @@ public sealed partial class AutomationIpc
         }
 
         FinishVulcanRun(run, processor, stopped ? "stopped" : "completed", stopped ? "The crafting list was stopped." : null);
+    }
+
+    private void DisposeVulcanRun()
+    {
+        var owned = GetOwnedQueueProcessor() != null;
+        _vulcanRun = null;
+        if (owned)
+        {
+            CraftingGatherBridge.StopQueue();
+        }
     }
 
     /// <summary> Catches runs that ended without the bridge announcing it, e.g. when another list replaced ours. </summary>
@@ -293,7 +304,7 @@ public sealed partial class AutomationIpc
             currentRecipeId = current?.RecipeId,
             currentItemName = recipe?.ItemResult.Value.Name.ExtractText(),
             autoGatherStatus = processor.CurrentState == CraftingQueueProcessor.QueueState.WaitingForGather
-                ? GatherBuddy.AutoGather.AutoStatus
+                ? GatherBuddy.AutoGather?.AutoStatus
                 : null,
         };
     }
@@ -302,7 +313,7 @@ public sealed partial class AutomationIpc
         out string error)
     {
         list = new CraftingListDefinition();
-        finals = new List<FinalTarget>();
+        finals = [];
         if (!TryParse<CraftListRequest>(requestJson, out var request, out error))
         {
             return false;
@@ -497,7 +508,7 @@ public sealed partial class AutomationIpc
         public string Name { get; } = name;
         public DateTime StartedUtc { get; } = startedUtc;
         public bool CountsBagTowardsFinals { get; } = countsBagTowardsFinals;
-        public List<FinalTarget> Finals { get; } = new();
+        public List<FinalTarget> Finals { get; } = [];
         public CraftingQueueProcessor? Processor { get; set; }
     }
 

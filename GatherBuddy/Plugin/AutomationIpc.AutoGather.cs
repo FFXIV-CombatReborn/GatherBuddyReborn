@@ -9,19 +9,17 @@ namespace GatherBuddy.Plugin;
 public sealed partial class AutomationIpc
 {
     private GatherRun? _gatherRun;
-    private readonly Dictionary<string, string> _gatherResults = new();
-    private readonly List<string> _gatherResultOrder = new();
+    private readonly Dictionary<string, string> _gatherResults = [];
+    private readonly List<string> _gatherResultOrder = [];
 
     /// <summary> Raised once per IPC gather run with the run's result JSON (same shape as <see cref="AutoGatherGetResult"/>). </summary>
     [EzIPCEvent("AutoGather.RunFinished")]
     public Action<string> AutoGatherRunFinished = null!;
 
-#pragma warning disable CA1822 // Mark members as static
-
     /// <summary> True when GatherBuddy knows how to gather or fish the item. </summary>
     [EzIPC("AutoGather.CanGather")]
     public bool AutoGatherCanGather(uint itemId)
-        => ResolveGatherable(itemId) != null;
+        => !IsDisposed && ResolveGatherable(itemId) != null;
 
     /// <summary>
     /// Gather until the bag holds at least the requested quantity of each item, using a temporary auto-gather list.
@@ -53,21 +51,25 @@ public sealed partial class AutomationIpc
             }
 
             run.StopRequested = true;
-            GatherBuddy.AutoGather.Enabled = false;
+            GatherBuddy.AutoGather?.Enabled = false;
             FinishGatherRun(run, "Stopped through IPC.");
             return true;
         }, false);
 
-#pragma warning restore CA1822
-
     private static IGatherable? ResolveGatherable(uint itemId)
     {
-        if (GatherBuddy.GameData.Gatherables.TryGetValue(itemId, out var gatherable))
+        var gameData = GatherBuddy.GameData;
+        if (gameData == null)
+        {
+            return null;
+        }
+
+        if (gameData.Gatherables.TryGetValue(itemId, out var gatherable))
         {
             return gatherable;
         }
 
-        if (GatherBuddy.GameData.Fishes.TryGetValue(itemId, out var fish))
+        if (gameData.Fishes.TryGetValue(itemId, out var fish))
         {
             return fish;
         }
@@ -175,7 +177,7 @@ public sealed partial class AutomationIpc
     private void UpdateGatherRun()
     {
         var run = _gatherRun;
-        if (run == null || GatherBuddy.AutoGather.Enabled)
+        if (run == null || GatherBuddy.AutoGather == null || GatherBuddy.AutoGather.Enabled)
         {
             return;
         }
@@ -216,6 +218,11 @@ public sealed partial class AutomationIpc
     private void CleanUpGatherRun(GatherRun run)
     {
         var manager = _plugin.AutoGatherListsManager;
+        if (manager == null)
+        {
+            return;
+        }
+
         if (run.List != null)
         {
             manager.DeleteList(run.List);
@@ -346,7 +353,7 @@ public sealed partial class AutomationIpc
         public DateTime StartedUtc { get; } = startedUtc;
         public bool CountRetainers { get; } = countRetainers;
         public List<GatherTarget> Targets { get; } = targets;
-        public List<AutoGatherList> DisabledLists { get; } = new();
+        public List<AutoGatherList> DisabledLists { get; } = [];
         public AutoGatherList? List { get; set; }
         public bool StopRequested { get; set; }
     }

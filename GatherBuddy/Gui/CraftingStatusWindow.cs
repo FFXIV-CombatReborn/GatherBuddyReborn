@@ -16,7 +16,7 @@ public class CraftingStatusWindow : M3PanelWindow
 {
     private static readonly Vector2 DefaultSize = new(380f, 380f);
 
-    private static readonly WindowSizeConstraints DefaultConstraints = new()
+    private new static readonly WindowSizeConstraints DefaultConstraints = new()
     {
         MinimumSize = new Vector2(320f, 240f),
         MaximumSize = new Vector2(640f, 720f),

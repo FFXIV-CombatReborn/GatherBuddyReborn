@@ -222,23 +222,45 @@ namespace GatherBuddy.AutoGather
             ActionManager.Instance()->UseAction(ActionType.Item, itemId, extraParam: 65535);
         }
 
+        private static uint SelectBestCordial(ConfigPreset.ActionConfigCordial cordial)
+        {
+            if (cordial.PriorityItemIds.Count > 0)
+            {
+                foreach (var itemId in cordial.PriorityItemIds)
+                {
+                    if (itemId > 0 && GetInventoryItemCount(itemId) > 0)
+                    {
+                        return itemId;
+                    }
+                }
+
+                return 0u;
+            }
+
+            return cordial.ItemId > 0 && GetInventoryItemCount(cordial.ItemId) > 0
+                ? cordial.ItemId
+                : 0u;
+        }
+
         // Cordial, food and potion have no cast time and can be used while mounted
         private bool DoUseConsumablesWithoutCastTime(ConfigPreset config, bool skipThrottle = false)
         {
             if (Throttler.Throttle("DoUseConsumablesWithoutCastTime", 5000) || skipThrottle)
             {
                 if (config.Consumables.Cordial.Enabled
-                    && config.Consumables.Cordial.ItemId > 0
                     && !IsCordialOnCooldown
                     && Player.Object != null
                     && Player.Object.CurrentGp >= config.Consumables.Cordial.MinGP
                     && Player.Object.CurrentGp <= config.Consumables.Cordial.MaxGP
                     && Player.Object.CurrentGp < Player.Object.MaxGp
-                    && GetInventoryItemCount(config.Consumables.Cordial.ItemId) > 0
                 )
                 {
-                    EnqueueActionWithDelay(() => UseItem(config.Consumables.Cordial.ItemId));
-                    return true;
+                    var cordialId = SelectBestCordial(config.Consumables.Cordial);
+                    if (cordialId > 0)
+                    {
+                        EnqueueActionWithDelay(() => UseItem(cordialId));
+                        return true;
+                    }
                 }
 
                 if (config.Consumables.Food.Enabled

@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface;
+using GatherBuddy.AutoGather;
 using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Classes;
 using GatherBuddy.Crafting;
@@ -27,6 +28,9 @@ public class VulcanGatherPanel
 
     private int _deleteItemIdx = -1;
     private AutoGatherList? _deleteListObj;
+    private int _moveFromIdx = -1;
+    private int _moveToIdx = -1;
+    private AutoGatherList? _moveListObj;
 
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMilliseconds(500);
 
@@ -37,7 +41,7 @@ public class VulcanGatherPanel
     private bool _cachedShowRetainer;
     private bool _cachedUsesRetainer;
     private bool _cachedSortByUptime;
-    private bool _cachedGroupByRegion;
+    private AutoGatherConfig.AutoGatherListSortMode _cachedSortMode;
     private uint _cachedTerritoryId;
     private DateTime _cachedGroupsAt = DateTime.MinValue;
 
@@ -415,12 +419,12 @@ public class VulcanGatherPanel
         _editor = null;
     }
 
-    public void DrawDetailedItemTable(AutoGatherList list, IReadOnlyList<int> visibleItemIndices, string filterText)
+    public void DrawDetailedItemTable(AutoGatherList list, IReadOnlyList<int> visibleItemIndices, string filterText, bool isFiltering = false)
     {
         var showRetainer = AllaganTools.Enabled;
         var usesRetainer = list.UsesRetainerInventory;
         var sortByUptime = GatherBuddy.Config.SortGatherWindowByUptime;
-        var groupByRegion = GatherBuddy.Config.AutoGatherConfig.SortByRegion;
+        var sortMode = GatherBuddy.Config.AutoGatherConfig.AutoGatherListSort;
         var territoryId = Dalamud.ClientState.TerritoryType;
         var nowUtc = DateTime.UtcNow;
 
@@ -432,7 +436,7 @@ public class VulcanGatherPanel
          || _cachedShowRetainer != showRetainer
          || _cachedUsesRetainer != usesRetainer
          || _cachedSortByUptime != sortByUptime
-         || _cachedGroupByRegion != groupByRegion
+         || _cachedSortMode != sortMode
          || _cachedTerritoryId != territoryId
          || nowUtc - _cachedGroupsAt >= CacheTtl)
         {
@@ -454,7 +458,7 @@ public class VulcanGatherPanel
                 data.Add((item, loc, uptime, quantity, idx, enabled, prefLoc));
             }
 
-            prepared = GatherRouteTable.BuildEditableAutoGatherGroups(data, showRetainer, usesRetainer, sortByUptime, groupByRegion);
+            prepared = GatherRouteTable.BuildEditableAutoGatherGroups(data, showRetainer, usesRetainer, sortByUptime, sortMode);
             _cachedGroups = prepared;
             _cachedList = list;
             _cachedListCount = list.Items.Count;
@@ -462,7 +466,7 @@ public class VulcanGatherPanel
             _cachedShowRetainer = showRetainer;
             _cachedUsesRetainer = usesRetainer;
             _cachedSortByUptime = sortByUptime;
-            _cachedGroupByRegion = groupByRegion;
+            _cachedSortMode = sortMode;
             _cachedTerritoryId = territoryId;
             _cachedGroupsAt = nowUtc;
         }
@@ -506,6 +510,9 @@ public class VulcanGatherPanel
 
         var callbacks = new GatherRouteTable.ListEditCallbacks
         {
+            AllowReorder = sortMode == AutoGatherConfig.AutoGatherListSortMode.Default,
+            IsFiltering = isFiltering,
+            List = list,
             OnToggleEnabled = (item, enabled) =>
             {
                 GatherBuddy.GatherListsManager?.ChangeEnabled(list, item, enabled);
@@ -527,6 +534,13 @@ public class VulcanGatherPanel
                 _deleteItemIdx = listIndex;
                 InvalidateCache();
             },
+            OnMoveItem = (srcList, fromIdx, toIdx) =>
+            {
+                _moveListObj = srcList;
+                _moveFromIdx = fromIdx;
+                _moveToIdx = toIdx;
+                InvalidateCache();
+            },
         };
 
         ImGui.SetCursorScreenPos(new Vector2(x, y));
@@ -542,6 +556,7 @@ public class VulcanGatherPanel
         ImGui.Dummy(new Vector2(width, height));
         ImGui.EndGroup();
 
+        MoveItem();
         DeleteItem();
     }
 
@@ -593,6 +608,24 @@ public class VulcanGatherPanel
         {
             Interface.CreateGatherWindowContextMenu(item, true);
         }
+    }
+
+    private void MoveItem()
+    {
+        if (_moveFromIdx < 0 || _moveToIdx < 0)
+        {
+            return;
+        }
+
+        if (_moveListObj != null && GatherBuddy.GatherListsManager != null)
+        {
+            GatherBuddy.GatherListsManager.MoveItem(_moveListObj, _moveFromIdx, _moveToIdx);
+            _moveListObj = null;
+            InvalidateCache();
+        }
+
+        _moveFromIdx = -1;
+        _moveToIdx = -1;
     }
 
     private void DeleteItem()

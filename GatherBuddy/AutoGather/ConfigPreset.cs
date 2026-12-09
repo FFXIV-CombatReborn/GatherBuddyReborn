@@ -2,6 +2,7 @@ using GatherBuddy.Classes;
 using GatherBuddy.Interfaces;
 using Newtonsoft.Json;
 using System;
+using System.Collections.Generic;
 
 namespace GatherBuddy.AutoGather
 {
@@ -79,6 +80,19 @@ namespace GatherBuddy.AutoGather
         public record class ActionConfigConsumable : ActionConfig
         {
             public uint ItemId { get; set; } = 0;
+        }
+        public record class ActionConfigCordial : ActionConfigConsumable
+        {
+            public List<uint> PriorityItemIds { get; set; } = [];
+
+            public ActionConfigCordial()
+            { }
+
+            public ActionConfigCordial(ActionConfigCordial original)
+                : base(original)
+            {
+                PriorityItemIds = [.. original.PriorityItemIds];
+            }
         }
         public record class ToggleConfig
         {
@@ -188,7 +202,7 @@ namespace GatherBuddy.AutoGather
         }
         public record class ConsumablesRec
         {
-            public ActionConfigConsumable Cordial { get; init; } = new() { Enabled = false };
+            public ActionConfigCordial Cordial { get; init; } = new() { Enabled = false };
             public ActionConfigConsumable Food { get; init; } = new() { Enabled = false };
             public ActionConfigConsumable Potion { get; init; } = new() { Enabled = false };
             public ActionConfigConsumable Manual { get; init; } = new() { Enabled = false };

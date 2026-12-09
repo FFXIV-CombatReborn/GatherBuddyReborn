@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using GatherBuddy.AutoGather;
 using GatherBuddy.AutoGather.Helpers;
 using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Classes;
@@ -155,6 +156,13 @@ public partial class Interface
 
     public static CraftingListDefinition? CurrentCraftingList
         => _plugin._vulcanWindow?.CurrentCraftingList;
+
+    private static readonly M3Segment[] AutoGatherSortSegments =
+    [
+        new("Default", FontAwesomeIcon.ListOl, "Show all items in list order. Drag items by their handle to rearrange."),
+        new("Sort by region", FontAwesomeIcon.MapMarkedAlt, "Group items into collapsible region/zone sections."),
+        new("Sort by Uptime", FontAwesomeIcon.Clock, "Sort items by upcoming and active node uptimes."),
+    ];
 
     private void DrawAutoGatherListsLine()
     {
@@ -475,19 +483,19 @@ public partial class Interface
             GatherBuddy.VulcanGatherPanel?.InvalidateCache();
         }
 
-        var sortByRegion = GatherBuddy.Config.AutoGatherConfig.SortByRegion;
-        addRow.Next(M3Widgets.ButtonHeight, M3.Space2);
-        if (M3Widgets.Button("##sortByRegion", "Sort by region",
-                sortByRegion ? M3ButtonStyle.Tonal : M3ButtonStyle.Outlined, FontAwesomeIcon.MapMarkedAlt,
-                tooltip: "Group items into collapsible region/zone sections. When off, shows all items together."))
+        var sortMode = (int)GatherBuddy.Config.AutoGatherConfig.AutoGatherListSort;
+        var segWidth = M3Widgets.SegmentedWidth(AutoGatherSortSegments);
+        addRow.Next(M3Widgets.SegmentedHeight, M3.Space2);
+        var pickedSort = M3Widgets.SegmentedButtons("##agSortMode", AutoGatherSortSegments, sortMode, segWidth);
+        if (pickedSort >= 0 && pickedSort != sortMode)
         {
-            GatherBuddy.Config.AutoGatherConfig.SortByRegion = !sortByRegion;
+            GatherBuddy.Config.AutoGatherConfig.AutoGatherListSort = (AutoGatherConfig.AutoGatherListSortMode)pickedSort;
             GatherBuddy.Config.Save();
             GatherBuddy.VulcanGatherPanel?.InvalidateCache();
         }
 
         ImGui.Dummy(new Vector2(0, M3.Space1));
-        GatherBuddy.VulcanGatherPanel?.DrawDetailedItemTable(list, visibleItemIndices, _autoGatherListsCache.ItemFilter);
+        GatherBuddy.VulcanGatherPanel?.DrawDetailedItemTable(list, visibleItemIndices, _autoGatherListsCache.ItemFilter, filteringItems);
     }
 
     private bool DrawFilteredGatherableCombo(string id, ref int index, string emptyText, float width)

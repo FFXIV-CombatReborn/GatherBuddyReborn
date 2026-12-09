@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Item = Lumina.Excel.Sheets.Item;
 
 namespace GatherBuddy.Plugin;
@@ -38,13 +39,18 @@ public sealed partial class AutomationIpc : IDisposable
     };
 
     private readonly GatherBuddy _plugin;
-    private readonly List<Action> _pendingEvents = new();
-    private bool _disposed;
+    private readonly EzIPCDisposalToken[] _ipcTokens;
+    private readonly Lock _pendingEventsLock = new();
+    private readonly List<Action> _pendingEvents = [];
+    private int _disposed;
+
+    private bool IsDisposed
+        => Volatile.Read(ref _disposed) != 0;
 
     public AutomationIpc(GatherBuddy plugin)
     {
         _plugin = plugin;
-        EzIPC.Init(this, GatherBuddy.InternalName);
+        _ipcTokens = EzIPC.Init(this, GatherBuddy.InternalName);
         CraftingGatherBridge.QueueEnding += OnCraftingQueueEnding;
         Dalamud.Framework.Update += OnFrameworkUpdate;
         RemoveStaleOwnedGatherLists();
@@ -53,22 +59,43 @@ public sealed partial class AutomationIpc : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
+        foreach (var token in _ipcTokens)
+        {
+            try
+            {
+                token.Dispose();
+            }
+            catch (Exception ex)
+            {
+                GatherBuddy.Log?.Error($"[AutomationIpc] Error while unregistering IPC provider: {ex}");
+            }
+        }
+
         Dalamud.Framework.Update -= OnFrameworkUpdate;
         CraftingGatherBridge.QueueEnding -= OnCraftingQueueEnding;
+        lock (_pendingEventsLock)
+        {
+            _pendingEvents.Clear();
+        }
+
+        VulcanRunFinished = null!;
+        AutoGatherRunFinished = null!;
+        VendorRunFinished = null!;
+
         try
         {
+            DisposeVulcanRun();
             DisposeGatherRun();
             DisposeVendorRun();
         }
         catch (Exception ex)
         {
-            GatherBuddy.Log.Error($"[AutomationIpc] Error while cleaning up on dispose: {ex}");
+            GatherBuddy.Log?.Error($"[AutomationIpc] Error while cleaning up on dispose: {ex}");
         }
     }
 
@@ -103,6 +130,11 @@ public sealed partial class AutomationIpc : IDisposable
 
     private void OnFrameworkUpdate(IFramework framework)
     {
+        if (IsDisposed)
+        {
+            return;
+        }
+
         try
         {
             UpdateVulcanRun();
@@ -122,19 +154,47 @@ public sealed partial class AutomationIpc : IDisposable
     /// GatherBuddy's own teardown and may immediately start the next run.
     /// </summary>
     private void QueueEvent(Action raise)
-        => _pendingEvents.Add(raise);
-
-    private void FlushPendingEvents()
     {
-        if (_pendingEvents.Count == 0)
+        if (IsDisposed)
         {
             return;
         }
 
-        var events = _pendingEvents.ToArray();
-        _pendingEvents.Clear();
+        lock (_pendingEventsLock)
+        {
+            if (!IsDisposed)
+            {
+                _pendingEvents.Add(raise);
+            }
+        }
+    }
+
+    private void FlushPendingEvents()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        Action[] events;
+        lock (_pendingEventsLock)
+        {
+            if (_pendingEvents.Count == 0)
+            {
+                return;
+            }
+
+            events = [.. _pendingEvents];
+            _pendingEvents.Clear();
+        }
+
         foreach (var raise in events)
         {
+            if (IsDisposed)
+            {
+                return;
+            }
+
             try
             {
                 raise();
@@ -147,20 +207,31 @@ public sealed partial class AutomationIpc : IDisposable
     }
 
     /// <summary> Runs <paramref name="func"/> on the framework thread, so callers on other threads stay safe. </summary>
-    private static T OnFramework<T>(Func<T> func, T fallback)
+    private T OnFramework<T>(Func<T> func, T fallback)
     {
+        if (IsDisposed)
+        {
+            return fallback;
+        }
+
         try
         {
+            T Guarded()
+                => IsDisposed ? fallback : func();
+
             if (Dalamud.Framework.IsInFrameworkUpdateThread)
             {
-                return func();
+                return Guarded();
             }
 
-            return Dalamud.Framework.RunOnFrameworkThread(func).GetAwaiter().GetResult();
+            return Dalamud.Framework.RunOnFrameworkThread(Guarded).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
-            GatherBuddy.Log.Error($"[AutomationIpc] IPC call failed: {ex}");
+            if (!IsDisposed)
+            {
+                GatherBuddy.Log?.Error($"[AutomationIpc] IPC call failed: {ex}");
+            }
             return fallback;
         }
     }
@@ -173,7 +244,7 @@ public sealed partial class AutomationIpc : IDisposable
             return "A Vulcan crafting list is running.";
         }
 
-        if (GatherBuddy.AutoGather.Enabled)
+        if (GatherBuddy.AutoGather?.Enabled == true)
         {
             return "Auto-gather is running.";
         }

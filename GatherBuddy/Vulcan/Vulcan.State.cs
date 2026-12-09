@@ -31,7 +31,7 @@ public record class CraftState
     public int CraftQualityMin3;
     public int CraftRequiredQuality;
     public int CraftRecommendedCraftsmanship;
-    public float[] CraftConditionProbabilities = { };
+    public float[] CraftConditionProbabilities = [];
     public byte CollectableMetadataKey;
     public bool IsCosmic;
     public ConditionFlags ConditionFlags;

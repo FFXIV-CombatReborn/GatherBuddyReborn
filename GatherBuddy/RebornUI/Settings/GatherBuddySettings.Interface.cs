@@ -98,8 +98,12 @@ internal sealed partial class GatherBuddySettings
             new M3SettingsGroup("gather_window", "Gather window", FontAwesomeIcon.ListUl, "The small window with your pinned items and their uptimes.",
                 Toggle("Show gather window", "Show a small window with pinned gatherables and their uptimes.",
                     () => Config.ShowGatherWindow, v => Config.ShowGatherWindow = v),
-                Toggle("Anchor gather window to bottom left", "The window grows and shrinks from the top instead of the bottom.",
-                    () => Config.GatherWindowBottomAnchor, v => Config.GatherWindowBottomAnchor = v),
+                Custom("Gather window style minimal full", DrawGatherWindowStyle),
+                Custom("Gather window transparency opacity background", () => SettingRows.Slider("Gather window transparency",
+                    "0% is opaque, 100% is fully transparent.", Config.GatherWindowTransparencyPercent, 0, 100,
+                    v => Config.GatherWindowTransparencyPercent = v)),
+                Toggle("Auto-size gather window", "Automatically adjust the unfolded window size to fit its items and disable manual resizing.",
+                    () => Config.AutoSizeGatherWindow, v => Config.AutoSizeGatherWindow = v),
                 Toggle("Show gather window timers", "Show the uptimes of the items in the gather window.",
                     () => Config.ShowGatherWindowTimers, v => Config.ShowGatherWindowTimers = v),
                 Toggle("Show active alarms in gather window",
@@ -213,6 +217,22 @@ internal sealed partial class GatherBuddySettings
             seconds, FishRecord.MinBiteTime * 2 / 1000f, FishRecord.MaxBiteTime / 1000f,
             v => Config.FishTimerScale = (ushort)Math.Clamp((int)(v * 1000f + 0.9f), FishRecord.MinBiteTime * 2, FishRecord.MaxBiteTime),
             0.5f, "%.1f", "s");
+    }
+
+    private static readonly M3Segment[] GatherWindowModeSegments = [new("Minimal"), new("Full")];
+
+    private void DrawGatherWindowStyle()
+    {
+        var index = Config.GatherWindowMode == GatherWindowDisplayMode.Full ? 1 : 0;
+        if (!M3Widgets.RowSegmented("Gather window style", ref index, GatherWindowModeSegments,
+                "Minimal hides the title bar and fold widget, placing controls next to the Auto-Gather button.")
+         || index == (Config.GatherWindowMode == GatherWindowDisplayMode.Full ? 1 : 0))
+        {
+            return;
+        }
+
+        Config.GatherWindowMode = index == 1 ? GatherWindowDisplayMode.Full : GatherWindowDisplayMode.Minimal;
+        Config.Save();
     }
 
     private void SetGatherWindowAlarms(bool enabled)

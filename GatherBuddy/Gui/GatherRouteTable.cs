@@ -1,7 +1,9 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Textures;
+using GatherBuddy.AutoGather;
 using GatherBuddy.AutoGather.Extensions;
+using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Classes;
 using GatherBuddy.Config;
 using GatherBuddy.Crafting;
@@ -37,12 +39,20 @@ public static class GatherRouteTable
         Fish,
     }
 
+    public const string DragDropPayloadLabel = "AutoGatherListItem";
+
+    internal static (AutoGatherList List, IGatherable Item, int ItemIdx)? ActiveDragDropItem { get; set; }
+
     internal sealed class ListEditCallbacks
     {
+        public bool AllowReorder { get; init; }
+        public bool IsFiltering { get; init; }
+        public AutoGatherList? List { get; init; }
         public required Action<IGatherable, bool> OnToggleEnabled { get; init; }
         public required Action<IGatherable, uint> OnChangeQuantity { get; init; }
         public required Action<IGatherable, ILocation?> OnChangePreferredLocation { get; init; }
         public required Action<int> OnDelete { get; init; }
+        public Action<AutoGatherList, int, int>? OnMoveItem { get; init; }
     }
 
     internal readonly record struct RouteRow(
@@ -110,7 +120,7 @@ public static class GatherRouteTable
         bool showRetainer,
         bool countRetainers,
         bool sortByUptime,
-        bool groupByRegion = true)
+        AutoGatherConfig.AutoGatherListSortMode sortMode = AutoGatherConfig.AutoGatherListSortMode.Default)
     {
         if (data.Count == 0)
         {
@@ -118,12 +128,20 @@ public static class GatherRouteTable
         }
 
         var rows = BuildEditableGatherRows(data, showRetainer, countRetainers);
-        if (!groupByRegion)
+        switch (sortMode)
         {
+            case AutoGatherConfig.AutoGatherListSortMode.Region:
+            return BuildPreparedGroups(rows, sortByUptime, treatDisabledAsIncomplete: true);
+            case AutoGatherConfig.AutoGatherListSortMode.Uptime:
+            rows.StableSort(static (x, y) =>
+            {
+                var c = x.Uptime.Compare(y.Uptime);
+                return c != 0 ? c : StringComparer.OrdinalIgnoreCase.Compare(x.Name, y.Name);
+            });
+            return new PreparedRouteGroups([], [], [], rows.Count, rows, ComputeMaxNeeded(rows));
+            default:
             return new PreparedRouteGroups([], [], [], rows.Count, rows, ComputeMaxNeeded(rows));
         }
-
-        return BuildPreparedGroups(rows, sortByUptime, treatDisabledAsIncomplete: true);
     }
 
     internal static void DrawPreparedAutoGatherGroups(
@@ -282,6 +300,11 @@ public static class GatherRouteTable
                     var next = new Dictionary<uint, int>(ids.Length);
                     foreach (var id in ids)
                     {
+                        if (GatherBuddy.VulcanGatherPanel == null)
+                        {
+                            return;
+                        }
+
                         next[id] = RetainerItemQuery.GetTotalCount(id);
                     }
 
@@ -636,18 +659,70 @@ public static class GatherRouteTable
     private static void DrawRowsTable(string tableId, List<RouteRow> rows, int maxNeeded, bool showRetainer, float clipMinY, float clipMaxY)
     {
         var editing = _gatherEditCallbacks != null;
-        var numW = VulcanUiScaling.Scaled(36f);
-        var barW = VulcanUiScaling.Scaled(46f);
-        var uptimeW = VulcanUiScaling.Scaled(88f);
+        var reorder = editing && _gatherEditCallbacks!.AllowReorder;
         var iconColW = VulcanUiScaling.Scaled(28f);
-        var locW = Interface.LocationInputWidth;
         var lineH = ImGui.GetTextLineHeight();
         var rowHeight = editing ? M3Widgets.NumberFieldHeight : lineH;
+        var pad = 12f * M3.Scale;
 
-        var needW = numW;
+        float playIconW;
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            playIconW = ImGui.CalcTextSize(FontAwesomeIcon.Play.ToIconString()).X + 4f;
+        }
+
+        var onColW = MathF.Max(iconColW, ImGui.CalcTextSize("On").X + pad);
+        var materialW = ImGui.CalcTextSize("Material").X + pad;
+        var haveW = MathF.Max(ImGui.CalcTextSize("Have").X + pad, ImGui.CalcTextSize("9999").X + pad);
+        var retW = MathF.Max(ImGui.CalcTextSize("Ret").X + pad, ImGui.CalcTextSize("9999").X + pad);
+        var barW = MathF.Max(ImGui.CalcTextSize("%").X + pad, ImGui.CalcTextSize("100%").X + 14f * M3.Scale);
+        var uptimeW = MathF.Max(ImGui.CalcTextSize("Uptime").X + pad, ImGui.CalcTextSize("Always").X + pad);
+        var locW = MathF.Max(ImGui.CalcTextSize("Location").X + pad, Interface.LocationInputWidth);
+        var now = GatherBuddy.Time.ServerTime;
+
+        foreach (var row in rows)
+        {
+            var iconCount = CraftingRowIcons.GetMaterialIcons(row.ItemId, isPrecraft: false).Count;
+            if (row.Kind == RowKind.Fish && row.Bait.Id != 0)
+            {
+                iconCount++;
+            }
+
+            var iconsW = iconCount > 0 ? 4f + iconCount * (lineH + 2f) : 0f;
+            var nameW = 4f + lineH + 6f + playIconW + ImGui.CalcTextSize(row.Name).X + iconsW + pad;
+            if (nameW > materialW)
+            {
+                materialW = nameW;
+            }
+
+            if (row.Have > 9999)
+            {
+                haveW = MathF.Max(haveW, ImGui.CalcTextSize(row.Have.ToString()).X + pad);
+            }
+
+            if (showRetainer && row.Retainer > 9999)
+            {
+                retW = MathF.Max(retW, ImGui.CalcTextSize(row.Retainer.ToString()).X + pad);
+            }
+
+            if (row.Uptime != TimeInterval.Invalid && row.Uptime != TimeInterval.Never && row.Uptime != TimeInterval.Always)
+            {
+                row.Uptime.ToTimeString(now, shortString: true, out var timeStr);
+                uptimeW = MathF.Max(uptimeW, ImGui.CalcTextSize(timeStr).X + pad);
+            }
+
+            if (editing && row.GatherableRef is { } item && item.Locations.Count > 0)
+            {
+                var locLabel = row.PreferredLocation?.Name
+                    ?? (item.Locations.Count == 1 ? item.Locations[0].Name : "No preferred location");
+                locW = MathF.Max(locW, ImGui.CalcTextSize(locLabel).X + 38f * M3.Scale);
+            }
+        }
+
+        var needW = MathF.Max(ImGui.CalcTextSize("Need").X + pad, ImGui.CalcTextSize("9999").X + pad);
         if (editing)
         {
-            needW = MathF.Max(MathF.Ceiling(M3Text.Measure("Need", M3TextStyle.Label).X), M3Widgets.NumberFieldWidth(true));
+            needW = MathF.Max(MathF.Ceiling(ImGui.CalcTextSize("Need").X + pad), M3Widgets.NumberFieldWidth(true));
             if (maxNeeded > 0)
             {
                 needW = MathF.Max(needW, M3Widgets.NumberFieldWidth(maxNeeded.ToString(CultureInfo.InvariantCulture), true));
@@ -656,13 +731,34 @@ public static class GatherRouteTable
             needW = MathF.Ceiling(Ui.ActiveNumberFieldWidth(ref _activeQuantityInputId, needW, true));
         }
 
-        var tableFlags = ImGuiTableFlags.RowBg
+        const string colTableKey = "AutoGatherRoute";
+        var colOn = editing && TableColumnVisibility.IsVisible(colTableKey, "On");
+        var colHave = TableColumnVisibility.IsVisible(colTableKey, "Have");
+        var colRet = showRetainer && TableColumnVisibility.IsVisible(colTableKey, "Ret");
+        var colNeed = TableColumnVisibility.IsVisible(colTableKey, "Need");
+        var colPct = TableColumnVisibility.IsVisible(colTableKey, "%");
+        var colUptime = TableColumnVisibility.IsVisible(colTableKey, "Uptime");
+        var colLoc = editing && TableColumnVisibility.IsVisible(colTableKey, "Location");
+        var colVis = new RouteColumnVis(colOn, colHave, colRet, colNeed, colPct, colUptime, colLoc);
+
+        var tableFlags = ImGuiTableFlags.BordersInnerH
+                       | ImGuiTableFlags.RowBg
                        | ImGuiTableFlags.SizingFixedFit
                        | ImGuiTableFlags.PadOuterX
                        | ImGuiTableFlags.NoSavedSettings;
 
-        // Always 6 columns when Allagan Tools is on (showRetainer); 5 when off, +3 when editing.
-        var colCount = (showRetainer ? 6 : 5) + (editing ? 3 : 0);
+        var colCount = 1
+                     + (reorder ? 1 : 0)
+                     + (editing ? 1 : 0)
+                     + (colOn ? 1 : 0)
+                     + (colHave ? 1 : 0)
+                     + (colRet ? 1 : 0)
+                     + (colNeed ? 1 : 0)
+                     + (colPct ? 1 : 0)
+                     + (colUptime ? 1 : 0)
+                     + (colLoc ? 1 : 0);
+        var tableMinX = ImGui.GetCursorScreenPos().X;
+        var tableMaxX = tableMinX + ImGui.GetContentRegionAvail().X;
         // Same table look as the Materials window (M3 header/row styling).
         using var tableColors = M3Table.PushStyle();
         if (!ImGui.BeginTable(tableId, colCount, tableFlags))
@@ -670,54 +766,56 @@ public static class GatherRouteTable
             return;
         }
 
+        if (reorder)
+        {
+            ImGui.TableSetupColumn("##drag", ImGuiTableColumnFlags.WidthFixed, iconColW);
+        }
+
         if (editing)
         {
             ImGui.TableSetupColumn("##del", ImGuiTableColumnFlags.WidthFixed, iconColW);
-            ImGui.TableSetupColumn("On", ImGuiTableColumnFlags.WidthFixed, iconColW);
-        }
-        ImGui.TableSetupColumn("Material", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("Have", ImGuiTableColumnFlags.WidthFixed, numW);
-        if (showRetainer)
-        {
-            ImGui.TableSetupColumn("Ret", ImGuiTableColumnFlags.WidthFixed, numW);
         }
 
-        ImGui.TableSetupColumn("Need", ImGuiTableColumnFlags.WidthFixed, needW);
-        ImGui.TableSetupColumn("%", ImGuiTableColumnFlags.WidthFixed, barW);
-        ImGui.TableSetupColumn("Info", ImGuiTableColumnFlags.WidthFixed, uptimeW);
-        if (editing)
+        if (colOn)
+        {
+            ImGui.TableSetupColumn("On", ImGuiTableColumnFlags.WidthFixed, onColW);
+        }
+
+        ImGui.TableSetupColumn("Material", ImGuiTableColumnFlags.WidthFixed, materialW);
+        if (colHave)
+        {
+            ImGui.TableSetupColumn("Have", ImGuiTableColumnFlags.WidthFixed, haveW);
+        }
+
+        if (colRet)
+        {
+            ImGui.TableSetupColumn("Ret", ImGuiTableColumnFlags.WidthFixed, retW);
+        }
+
+        if (colNeed)
+        {
+            ImGui.TableSetupColumn("Need", ImGuiTableColumnFlags.WidthFixed, needW);
+        }
+
+        if (colPct)
+        {
+            ImGui.TableSetupColumn("%", ImGuiTableColumnFlags.WidthFixed, barW);
+        }
+
+        if (colUptime)
+        {
+            ImGui.TableSetupColumn("Uptime", ImGuiTableColumnFlags.WidthFixed, uptimeW);
+        }
+
+        if (colLoc)
         {
             ImGui.TableSetupColumn("Location", ImGuiTableColumnFlags.WidthFixed, locW);
         }
 
-        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-        if (editing)
-        {
-            ImGui.TableNextColumn();
-            ImGui.TableNextColumn();
-            M3Table.Header("On", "Enable or disable this item");
-        }
-        ImGui.TableNextColumn();
-        M3Table.Header("Material", center: false);
-        ImGui.TableNextColumn();
-        M3Table.Header("Have", "In your inventory");
-        if (showRetainer)
-        {
-            ImGui.TableNextColumn();
-            M3Table.Header("Ret", "Retainer total (via Allagan Tools)");
-        }
-
-        ImGui.TableNextColumn();
-        M3Table.Header("Need");
-        ImGui.TableNextColumn();
-        M3Table.Header("%", "How much of the need you already have");
-        ImGui.TableNextColumn();
-        M3Table.Header("Uptime");
-        if (editing)
-        {
-            ImGui.TableNextColumn();
-            M3Table.Header("Location", "Preferred location");
-        }
+        var headerMinY = ImGui.GetCursorScreenPos().Y;
+        ImGui.TableHeadersRow();
+        var headerMaxY = MathF.Max(ImGui.GetCursorScreenPos().Y, headerMinY + ImGui.GetFrameHeight());
+        TableColumnVisibility.CheckHeaderRightClick(tableMinX, tableMaxX, headerMinY, headerMaxY);
 
         if (editing)
         {
@@ -730,7 +828,7 @@ public static class GatherRouteTable
                     continue;
                 }
 
-                DrawRow(rows[i], lineH, rowHeight, needW, showRetainer, true);
+                DrawRow(rows[i], lineH, rowHeight, needW, locW, colVis, true, reorder);
             }
         }
         else
@@ -741,17 +839,41 @@ public static class GatherRouteTable
             {
                 for (var i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
                 {
-                    DrawRow(rows[i], lineH, rowHeight, needW, showRetainer, false);
+                    DrawRow(rows[i], lineH, rowHeight, needW, locW, colVis, false, false);
                 }
             }
             clipper.End();
             clipper.Destroy();
         }
 
+        var menuCols = new List<(string Key, string Label)>(7);
+        if (editing)
+        {
+            menuCols.Add(("On", "On"));
+        }
+
+        menuCols.Add(("Have", "Have"));
+        if (showRetainer)
+        {
+            menuCols.Add(("Ret", "Ret"));
+        }
+
+        menuCols.Add(("Need", "Need"));
+        menuCols.Add(("%", "%"));
+        menuCols.Add(("Uptime", "Uptime"));
+        if (editing)
+        {
+            menuCols.Add(("Location", "Location"));
+        }
+
+        TableColumnVisibility.DrawPopup(colTableKey, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(menuCols));
+
         ImGui.EndTable();
     }
 
-    private static void DrawRow(RouteRow row, float lineH, float rowHeight, float needW, bool showRetainer, bool editing)
+    private readonly record struct RouteColumnVis(bool On, bool Have, bool Ret, bool Need, bool Pct, bool Uptime, bool Location);
+
+    private static void DrawRow(RouteRow row, float lineH, float rowHeight, float needW, float locW, RouteColumnVis vis, bool editing, bool reorder)
     {
         using var rowId = ImRaii.PushId(row.ListIndex >= 0 ? row.ListIndex : (int)row.ItemId);
         ImGui.TableNextRow();
@@ -782,6 +904,12 @@ public static class GatherRouteTable
         }
         ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.ColorConvertFloat4ToU32(rowColor));
 
+        if (reorder)
+        {
+            ImGui.TableNextColumn();
+            DrawReorderHandle(row, rowHeight);
+        }
+
         if (editing)
         {
             ImGui.TableNextColumn();
@@ -791,7 +919,10 @@ public static class GatherRouteTable
             {
                 _gatherEditCallbacks?.OnDelete(row.ListIndex);
             }
+        }
 
+        if (vis.On)
+        {
             ImGui.TableNextColumn();
             Ui.CenterInRow(rowHeight, M3Widgets.CheckboxHitSize().Y);
             var enabled = row.IsEnabled;
@@ -874,15 +1005,18 @@ public static class GatherRouteTable
             CraftingRowIcons.DrawIconsRightAligned(icons, lineH, 2f);
         }
 
-        ImGui.TableNextColumn();
-        if (editing)
+        if (vis.Have)
         {
-            Ui.CenterInRow(rowHeight, lineH);
+            ImGui.TableNextColumn();
+            if (editing)
+            {
+                Ui.CenterInRow(rowHeight, lineH);
+            }
+
+            CenterNum(row.Have, Vector4.One);
         }
 
-        CenterNum(row.Have, Vector4.One);
-
-        if (showRetainer)
+        if (vis.Ret)
         {
             ImGui.TableNextColumn();
             if (editing)
@@ -900,69 +1034,123 @@ public static class GatherRouteTable
             }
         }
 
-        ImGui.TableNextColumn();
-        if (editing && row.HasTarget && row.GatherableRef != null)
+        if (vis.Need)
         {
-            var qty = row.Needed;
-            var prevActiveId = ImGuiP.GetActiveID();
-            if (M3Widgets.NumberField("##quantity", ref qty, needW, 1, 1, int.MaxValue))
+            ImGui.TableNextColumn();
+            if (editing && row.HasTarget && row.GatherableRef != null)
             {
-                _gatherEditCallbacks?.OnChangeQuantity(row.GatherableRef, (uint)Math.Max(1, qty));
-            }
+                var qty = row.Needed;
+                var prevActiveId = ImGuiP.GetActiveID();
+                if (M3Widgets.NumberField("##quantity", ref qty, needW, 1, 1, int.MaxValue))
+                {
+                    _gatherEditCallbacks?.OnChangeQuantity(row.GatherableRef, (uint)Math.Max(1, qty));
+                }
 
-            Ui.TrackActiveInput(ref _activeQuantityInputId, prevActiveId);
+                Ui.TrackActiveInput(ref _activeQuantityInputId, prevActiveId);
+            }
+            else if (row.HasTarget)
+            {
+                if (editing)
+                {
+                    Ui.CenterInRow(rowHeight, lineH);
+                }
+
+                CenterNum(row.Needed, Vector4.One);
+            }
+            else
+            {
+                if (editing)
+                {
+                    Ui.CenterInRow(rowHeight, lineH);
+                }
+
+                CenterDash();
+            }
         }
-        else if (row.HasTarget)
+
+        if (vis.Pct)
         {
+            ImGui.TableNextColumn();
             if (editing)
             {
                 Ui.CenterInRow(rowHeight, lineH);
             }
 
-            CenterNum(row.Needed, Vector4.One);
+            if (row.HasTarget)
+            {
+                DrawProgress(row, lineH);
+            }
+            else
+            {
+                CenterDash();
+            }
         }
-        else
+
+        if (vis.Uptime)
         {
+            ImGui.TableNextColumn();
             if (editing)
             {
                 Ui.CenterInRow(rowHeight, lineH);
             }
 
-            CenterDash();
+            DrawInfoCell(row);
         }
 
-        ImGui.TableNextColumn();
-        if (editing)
-        {
-            Ui.CenterInRow(rowHeight, lineH);
-        }
-
-        if (row.HasTarget)
-        {
-            DrawProgress(row, lineH);
-        }
-        else
-        {
-            CenterDash();
-        }
-
-        ImGui.TableNextColumn();
-        if (editing)
-        {
-            Ui.CenterInRow(rowHeight, lineH);
-        }
-
-        DrawInfoCell(row);
-
-        if (editing)
+        if (vis.Location)
         {
             ImGui.TableNextColumn();
             Ui.CenterInRow(rowHeight, M3Widgets.ComboHeight);
-            DrawLocationCell(row);
+            DrawLocationCell(row, locW);
         }
     }
 
-    private static void DrawLocationCell(RouteRow row)
+    private static void DrawReorderHandle(RouteRow row, float rowHeight)
+    {
+        var callbacks = _gatherEditCallbacks;
+        var filtering = callbacks?.IsFiltering == true;
+        var size = new Vector2(M3Draw.MeasureIcon(FontAwesomeIcon.GripVertical).X + M3.Space2, rowHeight);
+        var min = ImGui.GetCursorScreenPos();
+        ImGui.InvisibleButton("##handle", size);
+        var hovered = ImGui.IsItemHovered();
+        M3Draw.IconCentered(ImGui.GetWindowDrawList(), FontAwesomeIcon.GripVertical, min, min + size,
+            filtering ? M3Text.ColorOf(M3TextStyle.Faint) : hovered ? M3.Scheme.OnSurface : M3.Scheme.OnSurfaceVariant);
+        if (filtering)
+        {
+            M3Tooltip.Hovered("Clear the search to reorder items.");
+            return;
+        }
+
+        if (hovered)
+        {
+            ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNs);
+        }
+
+        if (callbacks?.List == null || row.GatherableRef == null || row.ListIndex < 0)
+        {
+            return;
+        }
+
+        using (var source = ImRaii.DragDropSource())
+        {
+            if (source.Success)
+            {
+                ActiveDragDropItem = (callbacks.List, row.GatherableRef, row.ListIndex);
+                ImGui.SetDragDropPayload(DragDropPayloadLabel, []);
+                ImGui.TextUnformatted(row.Name);
+            }
+        }
+
+        using var target = ImRaii.DragDropTarget();
+        var dragDropData = ActiveDragDropItem;
+        if (target.Success && !ImGui.AcceptDragDropPayload(DragDropPayloadLabel).IsNull && dragDropData is { } data)
+        {
+            callbacks.OnMoveItem?.Invoke(data.List, data.ItemIdx, row.ListIndex);
+            ActiveDragDropItem = null;
+        }
+    }
+
+    private static void DrawLocationCell(RouteRow row, float locW)
     {
         var item = row.GatherableRef;
         if (item == null)
@@ -971,7 +1159,7 @@ public static class GatherRouteTable
             return;
         }
 
-        if (Interface.DrawLocationInput(item, row.PreferredLocation, out var newLoc))
+        if (Interface.DrawLocationInput(item, row.PreferredLocation, out var newLoc, locW))
         {
             _gatherEditCallbacks?.OnChangePreferredLocation(item, newLoc);
         }
