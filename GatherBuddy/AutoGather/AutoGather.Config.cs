@@ -86,6 +86,19 @@ namespace GatherBuddy.AutoGather
         public bool ChumGPAbove { get; set; } = true;
         public bool DisableRandomLandingPositions { get; set; } = false;
 
+        public GatherUiMode GatherUiMode { get; set; } = GatherUiMode.Simple;
+
+
+        public bool HighlightNextNode { get; set; } = false;
+
+        public bool HighlightDrawLine { get; set; } = true;
+
+        public int NodeMarkerIconSizePercent { get; set; } = 100;
+
+        public int NodeMarkerOpacityPercent { get; set; } = 100;
+
+        public int NodeMarkerFadeDistance { get; set; } = 30;
+
         public enum SortingType
         {
             None = 0,
@@ -113,5 +126,11 @@ namespace GatherBuddy.AutoGather
         Generated = 0,
         Existing = 1,
         Global = 2,
+    }
+
+    public enum GatherUiMode
+    {
+        Simple = 0,
+        Detailed = 1,
     }
 }

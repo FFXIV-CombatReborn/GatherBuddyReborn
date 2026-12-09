@@ -2,6 +2,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using GatherBuddy.AutoGather;
 using GatherBuddy.AutoGather.Extensions;
 using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Classes;
@@ -126,7 +127,7 @@ public class GatherWindow : Window
 
     private readonly List<(IGatherable Item, ILocation Location, TimeInterval Uptime, uint Quantity)> _data = [];
 
-    private static bool HasPredatorTimerIssue(IGatherable item)
+    internal static bool HasPredatorTimerIssue(IGatherable item)
     {
         if (item is not Fish fish || fish.Predators.Length == 0)
         {
@@ -413,7 +414,12 @@ public class GatherWindow : Window
     }
 
     public override bool DrawConditions()
-        => !(CheckHoldKey() || CheckDuty() || CheckAvailable()) && Dalamud.ClientState.IsLoggedIn;
+    {
+        if (GatherBuddy.Config.AutoGatherConfig.GatherUiMode == GatherUiMode.Detailed)
+            return false;
+
+        return !(CheckHoldKey() || CheckDuty() || CheckAvailable()) && Dalamud.ClientState.IsLoggedIn;
+    }
 
     public override void PreDraw()
     {

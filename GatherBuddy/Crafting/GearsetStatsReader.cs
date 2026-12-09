@@ -1,3 +1,4 @@
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using GatherBuddy.Vulcan;
@@ -67,6 +68,19 @@ public static unsafe class GearsetStatsReader
             GatherBuddy.Log.Warning($"[GearsetStatsReader] Failed to update saved gearset for job {jobId}: {ex.Message}");
             return "Failed to update the saved gearset.";
         }
+    }
+
+    private static int GetJobLevel(uint jobId)
+    {
+        var classJobSheet = Dalamud.GameData.GetExcelSheet<ClassJob>();
+        if (classJobSheet == null || !classJobSheet.TryGetRow(jobId, out var classJob))
+            return 1;
+
+        var playerState = PlayerState.Instance();
+        if (playerState == null)
+            return 1;
+
+        return Math.Clamp((int)playerState->ClassJobLevels[classJob.ExpArrayIndex], 1, 100);
     }
 
     private static GameStateBuilder.PlayerStats? ReadFromCurrentlyEquipped(uint jobId)
@@ -142,7 +156,7 @@ public static unsafe class GearsetStatsReader
                 Craftsmanship: craftsmanship,
                 Control: control,
                 CP: cp,
-                Level: 100,
+                Level: GetJobLevel(jobId),
                 Manipulation: manipulation,
                 Specialist: isSpecialist,
                 SplendorCosmic: false
@@ -450,7 +464,7 @@ public static unsafe class GearsetStatsReader
                 Craftsmanship: craftsmanship,
                 Control: control,
                 CP: cp,
-                Level: 100,
+                Level: GetJobLevel(jobId),
                 Manipulation: manipulation,
                 Specialist: isSpecialist,
                 SplendorCosmic: false

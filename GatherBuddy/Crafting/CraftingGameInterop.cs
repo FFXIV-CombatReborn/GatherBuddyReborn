@@ -277,7 +277,7 @@ public static class CraftingGameInterop
         }
         else
         {
-            tm.DelayNext(1500);
+            tm.DelayNext(150);
             tm.Enqueue(() => WaitForIngredientsAssigned(), 3000, true, "WaitForIngredientsAssigned");
             tm.Enqueue(() => ExecuteCraft(), 3000, "ExecuteCraft");
         }

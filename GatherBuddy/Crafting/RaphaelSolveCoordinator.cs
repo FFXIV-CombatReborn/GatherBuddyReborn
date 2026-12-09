@@ -18,6 +18,7 @@ public class RaphaelSolveCoordinator
     private readonly RaphaelSolveCoordinatorConfig _config;
     private readonly ConcurrentDictionary<string, CachedRaphaelSolution> _cachedSolutions = new();
     private readonly ConcurrentDictionary<string, SolveTask> _inProgressTasks = new();
+    private readonly ConcurrentDictionary<string, byte> _loggedFailureKeys = new();
     private readonly Lock _queueLock = new();
     private Queue<RaphaelSolveRequest> _urgentQueue = new();
     private Queue<RaphaelSolveRequest> _backgroundQueue = new();
@@ -347,7 +348,8 @@ public class RaphaelSolveCoordinator
         {
             if (cached.IsFailed)
             {
-                GatherBuddy.Log.Debug($"[RaphaelSolveCoordinator] Solution for {key} previously failed: {cached.FailureReason}");
+                if (_loggedFailureKeys.TryAdd(key, 0))
+                    GatherBuddy.Log.Debug($"[RaphaelSolveCoordinator] Solution for {key} previously failed: {cached.FailureReason}");
                 return false;
             }
 
@@ -409,6 +411,7 @@ public class RaphaelSolveCoordinator
 
         GatherBuddy.Log.Debug($"[RaphaelSolveCoordinator] Auto-clearing solution cache on queue start ({_cachedSolutions.Count} solutions)");
         _cachedSolutions.Clear();
+        _loggedFailureKeys.Clear();
     }
 
     public void ReenqueueIfMissing(RaphaelSolveRequest request)
@@ -426,6 +429,7 @@ public class RaphaelSolveCoordinator
     {
         CancelAllPendingSolves();
         _cachedSolutions.Clear();
+        _loggedFailureKeys.Clear();
         Save();
     }
 
@@ -462,6 +466,7 @@ public class RaphaelSolveCoordinator
         var key = request.GetKey();
         if (_cachedSolutions.TryRemove(key, out _))
         {
+            _loggedFailureKeys.TryRemove(key, out _);
             Save();
             return true;
         }
@@ -711,6 +716,45 @@ public class RaphaelSolveCoordinator
         }
     }
 
+    private static string SummarizeFailure(int exitCode, string stderr)
+    {
+        if (stderr.Contains("Failed to solve: NoSolution", StringComparison.OrdinalIgnoreCase))
+            return "Raphael couldn't find a working rotation for this recipe with the given stats. "
+                 + "Your craftsmanship, control, CP, or level are likely too low for this recipe's difficulty.";
+
+        if (stderr.Contains("panicked at", StringComparison.OrdinalIgnoreCase))
+        {
+            string? panicLine = null;
+            foreach (var rawLine in stderr.Split('\n'))
+            {
+                var trimmed = rawLine.Trim();
+                if (trimmed.StartsWith("Failed to solve", StringComparison.OrdinalIgnoreCase))
+                {
+                    panicLine = trimmed;
+                    break;
+                }
+            }
+
+            panicLine ??= "Raphael crashed unexpectedly while solving.";
+            return $"{panicLine} (exit code {exitCode}).";
+        }
+
+        string? firstLine = null;
+        foreach (var rawLine in stderr.Split('\n'))
+        {
+            var trimmed = rawLine.Trim();
+            if (trimmed.Length > 0)
+            {
+                firstLine = trimmed;
+                break;
+            }
+        }
+
+        return string.IsNullOrEmpty(firstLine)
+            ? $"Raphael exited with code {exitCode}."
+            : $"{firstLine} (exit code {exitCode}).";
+    }
+
     private async Task ExecuteRaphaelSolve(RaphaelSolveRequest request, CancellationToken ct)
     {
         var key = request.GetKey();
@@ -774,7 +818,7 @@ public class RaphaelSolveCoordinator
             if (process.ExitCode != 0)
             {
                 cacheEntry.IsFailed = true;
-                cacheEntry.FailureReason = $"Exit code {process.ExitCode}: {error}";
+                cacheEntry.FailureReason = SummarizeFailure(process.ExitCode, error);
                 _cachedSolutions[key] = cacheEntry;
                 GatherBuddy.Log.Error($"[RaphaelSolveCoordinator] FAIL: Raphael exited with code {process.ExitCode} for recipe {request.RecipeId}");
                 GatherBuddy.Log.Error($"[RaphaelSolveCoordinator] FAIL: Raphael stderr: {error}");

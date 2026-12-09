@@ -239,6 +239,12 @@ public partial class VulcanWindow : M3ShellWindow, IDisposable
         _deferEditorDraw = true;
     }
 
+    public void OpenCraftingListFromExternal(CraftingListDefinition list)
+    {
+        IsOpen = true;
+        OpenCraftingList(list);
+    }
+
     internal void RefreshOpenCraftingList(int listId)
     {
         if (_editingList?.ID != listId || _listEditor == null)

@@ -37,6 +37,9 @@ internal sealed partial class GatherBuddySettings
     private M3SettingsPage BuildAutoGatherPage()
         => new(AutoGatherPageId, "Auto-Gather settings", FontAwesomeIcon.Robot, "How auto-gather moves, gathers, fishes and looks after your gear",
             new M3SettingsGroup("general", "General", FontAwesomeIcon.Leaf, null,
+                Custom("Gather UI mode simple detailed vulcan gather classic", () => SettingRows.Combo("Gather UI mode",
+                    "Simple is the classic gather window. Detailed is the Vulcan Gather panel.",
+                    AutoCfg.GatherUiMode, v => AutoCfg.GatherUiMode = v, v => v == GatherUiMode.Simple ? "Simple (classic list)" : "Detailed (Vulcan Gather)")),
                 Custom("Select mount mount roulette", DrawMountSelector),
                 Float("Mount up distance", "The distance at which you will mount up to move to a node.",
                     () => AutoCfg.MountUpDistance, v => AutoCfg.MountUpDistance = v, 0.1f, 100f, 0.5f, unit: "y"),
