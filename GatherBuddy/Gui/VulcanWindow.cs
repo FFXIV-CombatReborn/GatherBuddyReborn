@@ -239,6 +239,12 @@ public partial class VulcanWindow : M3ShellWindow, IDisposable
         _deferEditorDraw = true;
     }
 
+    public void OpenCraftingListFromExternal(CraftingListDefinition list)
+    {
+        IsOpen = true;
+        OpenCraftingList(list);
+    }
+
     internal void RefreshOpenCraftingList(int listId)
     {
         if (_editingList?.ID != listId || _listEditor == null)
@@ -274,29 +280,29 @@ public partial class VulcanWindow : M3ShellWindow, IDisposable
         switch (index)
         {
             case 0:
-                if (GatherBuddy.CollectablesWindow == null)
-                {
-                    GatherBuddy.Log.Debug("[VulcanWindow] Collectables action clicked, but the collectables window was unavailable.");
-                    M3Snackbar.Show("The collectables window isn't available.", severity: M3Severity.Error);
-                }
-                else
-                {
-                    GatherBuddy.Log.Debug("[VulcanWindow] Opening collectables from the Vulcan title bar.");
-                    GatherBuddy.CollectablesWindow.Open();
-                }
+            if (GatherBuddy.CollectablesWindow == null)
+            {
+                GatherBuddy.Log.Debug("[VulcanWindow] Collectables action clicked, but the collectables window was unavailable.");
+                M3Snackbar.Show("The collectables window isn't available.", severity: M3Severity.Error);
+            }
+            else
+            {
+                GatherBuddy.Log.Debug("[VulcanWindow] Opening collectables from the Vulcan title bar.");
+                GatherBuddy.CollectablesWindow.Open();
+            }
 
-                break;
+            break;
             case 1:
-                if (GatherBuddy.CraftingStatusWindow?.HasActiveQueue == true)
-                {
-                    GatherBuddy.CraftingStatusWindow.OpenOrRestore();
-                }
-                else
-                {
-                    M3Snackbar.Show("No crafting queue is running.");
-                }
+            if (GatherBuddy.CraftingStatusWindow?.HasActiveQueue == true)
+            {
+                GatherBuddy.CraftingStatusWindow.OpenOrRestore();
+            }
+            else
+            {
+                M3Snackbar.Show("No crafting queue is running.");
+            }
 
-                break;
+            break;
         }
     }
 

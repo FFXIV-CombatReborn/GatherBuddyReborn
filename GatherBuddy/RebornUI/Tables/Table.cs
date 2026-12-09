@@ -115,18 +115,18 @@ public class Table<T>
         switch (sortSpecs.Specs.SortDirection)
         {
             case ImGuiSortDirection.Ascending:
-                header.PreSort();
-                FilteredItems.StableSort((a, b) => header.Compare(a.Item1, b.Item1));
-                header.PostSort();
-                break;
+            header.PreSort();
+            FilteredItems.StableSort((a, b) => header.Compare(a.Item1, b.Item1));
+            header.PostSort();
+            break;
             case ImGuiSortDirection.Descending:
-                header.PreSort();
-                FilteredItems.StableSort((a, b) => header.CompareInv(a.Item1, b.Item1));
-                header.PostSort();
-                break;
+            header.PreSort();
+            FilteredItems.StableSort((a, b) => header.CompareInv(a.Item1, b.Item1));
+            header.PostSort();
+            break;
             default:
-                SortIdx = -1;
-                break;
+            SortIdx = -1;
+            break;
         }
 
         SortDirty = false;

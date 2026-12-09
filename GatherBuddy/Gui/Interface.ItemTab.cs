@@ -410,17 +410,17 @@ public partial class Interface
                 switch (item.GatheredState)
                 {
                     case ExtendedGatherable.LogState.Gathered:
-                        Ui.CenteredIcon(FontAwesomeIcon.Check, M3.Scheme.Success, "Already gathered");
-                        break;
+                    Ui.CenteredIcon(FontAwesomeIcon.Check, M3.Scheme.Success, "Already gathered");
+                    break;
                     case ExtendedGatherable.LogState.Ungathered:
-                        Ui.CenteredIcon(FontAwesomeIcon.Times, M3.Scheme.Error, "Not gathered yet");
-                        break;
+                    Ui.CenteredIcon(FontAwesomeIcon.Times, M3.Scheme.Error, "Not gathered yet");
+                    break;
                     case ExtendedGatherable.LogState.NotTracked:
-                        Ui.CenteredIcon(FontAwesomeIcon.Minus, M3Text.ColorOf(M3TextStyle.Faint), "Not tracked by the gathering log");
-                        break;
+                    Ui.CenteredIcon(FontAwesomeIcon.Minus, M3Text.ColorOf(M3TextStyle.Faint), "Not tracked by the gathering log");
+                    break;
                     default:
-                        Ui.CenteredIcon(FontAwesomeIcon.Question, M3.Scheme.Info, "The gathering log state is not available");
-                        break;
+                    Ui.CenteredIcon(FontAwesomeIcon.Question, M3.Scheme.Info, "The gathering log state is not available");
+                    break;
                 }
             }
 

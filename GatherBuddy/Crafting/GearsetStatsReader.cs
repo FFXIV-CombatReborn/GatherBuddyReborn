@@ -1,4 +1,5 @@
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using GatherBuddy.Vulcan;
 using Lumina.Excel;
@@ -67,6 +68,29 @@ public static unsafe class GearsetStatsReader
             GatherBuddy.Log.Warning($"[GearsetStatsReader] Failed to update saved gearset for job {jobId}: {ex.Message}");
             return "Failed to update the saved gearset.";
         }
+    }
+
+    private static int GetJobLevel(uint jobId)
+    {
+        var classJobSheet = Dalamud.GameData.GetExcelSheet<ClassJob>();
+        if (classJobSheet == null || !classJobSheet.TryGetRow(jobId, out var classJob))
+        {
+            return 1;
+        }
+
+        var playerState = PlayerState.Instance();
+        if (playerState == null)
+        {
+            return 1;
+        }
+
+        var expIndex = classJob.ExpArrayIndex;
+        if (expIndex < 0 || expIndex >= playerState->ClassJobLevels.Length)
+        {
+            return 1;
+        }
+
+        return Math.Clamp((int)playerState->ClassJobLevels[expIndex], 1, 100);
     }
 
     private static GameStateBuilder.PlayerStats? ReadFromCurrentlyEquipped(uint jobId)
@@ -142,7 +166,7 @@ public static unsafe class GearsetStatsReader
                 Craftsmanship: craftsmanship,
                 Control: control,
                 CP: cp,
-                Level: 100,
+                Level: GetJobLevel(jobId),
                 Manipulation: manipulation,
                 Specialist: isSpecialist,
                 SplendorCosmic: false
@@ -293,7 +317,7 @@ public static unsafe class GearsetStatsReader
         var slotCategoryId = (int)item.EquipSlotCategory.RowId;
         if (slotCategoryId <= 0 || slotCategoryId > MaxEquipSlotCategoryId)
         {
-            GatherBuddy.Log.Debug($"[GearsetStatsReader] Missing slot cap data for item {item.RowId} and stat {paramId}: slot category {slotCategoryId} is out of range.");
+            GatherBuddy.Log.Verbose($"[GearsetStatsReader] Missing slot cap data for item {item.RowId} and stat {paramId}: slot category {slotCategoryId} is out of range.");
             return false;
         }
 
@@ -307,20 +331,20 @@ public static unsafe class GearsetStatsReader
         var baseParamSheet = Dalamud.GameData.GetExcelSheet<RawRow>(name: "BaseParam");
         if (baseParamSheet == null)
         {
-            GatherBuddy.Log.Debug($"[GearsetStatsReader] Missing BaseParam sheet while calculating cap for item {item.RowId} and stat {paramId}.");
+            GatherBuddy.Log.Verbose($"[GearsetStatsReader] Missing BaseParam sheet while calculating cap for item {item.RowId} and stat {paramId}.");
             return false;
         }
 
         if (!baseParamSheet.TryGetRow(paramId, out var baseParamRow))
         {
-            GatherBuddy.Log.Debug($"[GearsetStatsReader] Missing BaseParam row {paramId} while calculating cap for item {item.RowId}.");
+            GatherBuddy.Log.Verbose($"[GearsetStatsReader] Missing BaseParam row {paramId} while calculating cap for item {item.RowId}.");
             return false;
         }
 
         var slotModifier = baseParamRow.ReadInt16Column(slotCategoryId + 3);
         if (slotModifier <= 0)
         {
-            GatherBuddy.Log.Debug($"[GearsetStatsReader] Missing slot modifier for item {item.RowId}, stat {paramId}, slot category {slotCategoryId}.");
+            GatherBuddy.Log.Verbose($"[GearsetStatsReader] Missing slot modifier for item {item.RowId}, stat {paramId}, slot category {slotCategoryId}.");
             return false;
         }
 
@@ -450,7 +474,7 @@ public static unsafe class GearsetStatsReader
                 Craftsmanship: craftsmanship,
                 Control: control,
                 CP: cp,
-                Level: 100,
+                Level: GetJobLevel(jobId),
                 Manipulation: manipulation,
                 Specialist: isSpecialist,
                 SplendorCosmic: false

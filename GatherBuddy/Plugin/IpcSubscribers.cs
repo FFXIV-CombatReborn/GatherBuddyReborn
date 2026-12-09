@@ -15,65 +15,65 @@ namespace GatherBuddy.Plugin
             => ReflectionHelpers.IsPluginLoaded(pluginName);
     }
 
-    internal static class VNavmesh
+    internal static class NavReborn
     {
         internal static bool Enabled
-            => IPCSubscriber.IsReady("vnavmesh");
+            => IPCSubscriber.IsReady("NavReborn");
 
-        internal static class Nav
+        internal static class Mesh
         {
-            static Nav()
+            static Mesh()
             {
-                EzIPC.Init(typeof(Nav), "vnavmesh");
+                EzIPC.Init(typeof(Mesh), "NavReborn");
                 Debug.Assert(IsReady != null);
                 Debug.Assert(BuildProgress != null);
                 Debug.Assert(Reload != null);
                 Debug.Assert(Rebuild != null);
-                Debug.Assert(Pathfind != null);
-                Debug.Assert(PathfindWithTolerance != null);
-                Debug.Assert(PathfindCancelable != null);
-                Debug.Assert(PathfindCancelAll != null);
-                Debug.Assert(PathfindInProgress != null);
-                Debug.Assert(PathfindNumQueued != null);
-                Debug.Assert(IsAutoLoad != null);
-                Debug.Assert(SetAutoLoad != null);
             }
 
-            [EzIPC("vnavmesh.Nav.IsReady", applyPrefix: false)]
+            [EzIPC("NavReborn.Mesh.IsReady", applyPrefix: false)]
             internal static readonly Func<bool> IsReady;
 
-            [EzIPC("vnavmesh.Nav.BuildProgress", applyPrefix: false)]
+            [EzIPC("NavReborn.Mesh.BuildProgress", applyPrefix: false)]
             internal static readonly Func<float> BuildProgress;
 
-            [EzIPC("vnavmesh.Nav.Reload", applyPrefix: false)]
+            [EzIPC("NavReborn.Mesh.Reload", applyPrefix: false)]
             internal static readonly Func<bool> Reload;
 
-            [EzIPC("vnavmesh.Nav.Rebuild", applyPrefix: false)]
+            [EzIPC("NavReborn.Mesh.Rebuild", applyPrefix: false)]
             internal static readonly Func<bool> Rebuild;
+        }
 
-            [EzIPC("vnavmesh.Nav.Pathfind", applyPrefix: false)]
-            internal static readonly Func<Vector3, Vector3, bool, Task<List<Vector3>>> Pathfind;
+        internal static class Pathfind
+        {
+            static Pathfind()
+            {
+                EzIPC.Init(typeof(Pathfind), "NavReborn");
+                Debug.Assert(Compute != null);
+                Debug.Assert(ComputeInRange != null);
+                Debug.Assert(ComputeCancelable != null);
+                Debug.Assert(CancelAll != null);
+                Debug.Assert(IsInProgress != null);
+                Debug.Assert(QueuedCount != null);
+            }
 
-            [EzIPC("vnavmesh.Nav.PathfindWithTolerance", applyPrefix: false)]
-            internal static readonly Func<Vector3, Vector3, bool, float, Task<List<Vector3>>> PathfindWithTolerance;
+            [EzIPC("NavReborn.Pathfind.Compute", applyPrefix: false)]
+            internal static readonly Func<Vector3, Vector3, bool, Task<List<Vector3>>> Compute;
 
-            [EzIPC("vnavmesh.Nav.PathfindCancelable", applyPrefix: false)]
-            internal static readonly Func<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>> PathfindCancelable;
+            [EzIPC("NavReborn.Pathfind.ComputeInRange", applyPrefix: false)]
+            internal static readonly Func<Vector3, Vector3, bool, float, Task<List<Vector3>>> ComputeInRange;
 
-            [EzIPC("vnavmesh.Nav.PathfindCancelAll", applyPrefix: false)]
-            internal static readonly Action PathfindCancelAll;
+            [EzIPC("NavReborn.Pathfind.ComputeCancelable", applyPrefix: false)]
+            internal static readonly Func<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>> ComputeCancelable;
 
-            [EzIPC("vnavmesh.Nav.PathfindInProgress", applyPrefix: false)]
-            internal static readonly Func<bool> PathfindInProgress;
+            [EzIPC("NavReborn.Pathfind.CancelAll", applyPrefix: false)]
+            internal static readonly Action CancelAll;
 
-            [EzIPC("vnavmesh.Nav.PathfindNumQueued", applyPrefix: false)]
-            internal static readonly Func<int> PathfindNumQueued;
+            [EzIPC("NavReborn.Pathfind.IsInProgress", applyPrefix: false)]
+            internal static readonly Func<bool> IsInProgress;
 
-            [EzIPC("vnavmesh.Nav.IsAutoLoad", applyPrefix: false)]
-            internal static readonly Func<bool> IsAutoLoad;
-
-            [EzIPC("vnavmesh.Nav.SetAutoLoad", applyPrefix: false)]
-            internal static readonly Action<bool> SetAutoLoad;
+            [EzIPC("NavReborn.Pathfind.QueuedCount", applyPrefix: false)]
+            internal static readonly Func<int> QueuedCount;
         }
 
         internal static class Query
@@ -82,129 +82,658 @@ namespace GatherBuddy.Plugin
             {
                 static Mesh()
                 {
-                    EzIPC.Init(typeof(Mesh), "vnavmesh");
-                    Debug.Assert(NearestPoint != null);
-                    Debug.Assert(PointOnFloor != null);
+                    EzIPC.Init(typeof(Mesh), "NavReborn");
+                    Debug.Assert(FindNearestPoint != null);
+                    Debug.Assert(FindPointOnFloor != null);
                 }
 
-                /// <summary>
-                /// Returns the nearest point on the ground to the given position,
-                /// within the specified horizontal and vertical range (box-shaped).
-                /// </summary>
-                [EzIPC("vnavmesh.Query.Mesh.NearestPoint", applyPrefix: false)]
-                internal static readonly Func<Vector3, float, float, Vector3?> NearestPoint;
+                [EzIPC("NavReborn.Query.Mesh.FindNearestPoint", applyPrefix: false)]
+                internal static readonly Func<Vector3, float, float, bool, Vector3?> FindNearestPoint;
 
-                /// <summary>
-                /// Returns the highest point on the mesh within the specified horizontal
-                /// range (box-shaped) that is not above the given position.
-                /// </summary>
-                [EzIPC("vnavmesh.Query.Mesh.PointOnFloor", applyPrefix: false)]
-                internal static readonly Func<Vector3, bool, float, Vector3?> PointOnFloor;
+                [EzIPC("NavReborn.Query.Mesh.FindPointOnFloor", applyPrefix: false)]
+                internal static readonly Func<Vector3, float, bool, Vector3?> FindPointOnFloor;
             }
         }
 
-        internal static class Path
+        internal static class Move
         {
-            static Path()
+            static Move()
             {
-                EzIPC.Init(typeof(Path), "vnavmesh");
-                Debug.Assert(MoveTo != null);
+                EzIPC.Init(typeof(Move), "NavReborn");
+                Debug.Assert(To != null);
+                Debug.Assert(ToInRange != null);
+                Debug.Assert(FollowWaypoints != null);
                 Debug.Assert(Stop != null);
-                Debug.Assert(IsRunning != null);
-                Debug.Assert(NumWaypoints != null);
-                Debug.Assert(ListWaypoints != null);
+                Debug.Assert(IsFollowing != null);
+                Debug.Assert(IsPathfinding != null);
+                Debug.Assert(WaypointCount != null);
+                Debug.Assert(GetWaypoints != null);
                 Debug.Assert(GetMovementAllowed != null);
                 Debug.Assert(SetMovementAllowed != null);
-                Debug.Assert(GetAlignCamera != null);
-                Debug.Assert(SetAlignCamera != null);
-                Debug.Assert(GetTolerance != null);
-                Debug.Assert(SetTolerance != null);
+                Debug.Assert(GetWaypointTolerance != null);
+                Debug.Assert(SetWaypointTolerance != null);
             }
 
-            [EzIPC("vnavmesh.Path.MoveTo", applyPrefix: false)]
-            internal static readonly Action<List<Vector3>, bool> MoveTo;
+            [EzIPC("NavReborn.Move.To", applyPrefix: false)]
+            internal static readonly Func<Vector3, bool, bool> To;
 
-            [EzIPC("vnavmesh.Path.Stop", applyPrefix: false)]
+            [EzIPC("NavReborn.Move.ToInRange", applyPrefix: false)]
+            internal static readonly Func<Vector3, bool, float, bool> ToInRange;
+
+            [EzIPC("NavReborn.Move.FollowWaypoints", applyPrefix: false)]
+            internal static readonly Action<List<Vector3>, bool> FollowWaypoints;
+
+            [EzIPC("NavReborn.Move.Stop", applyPrefix: false)]
             internal static readonly Action Stop;
 
-            [EzIPC("vnavmesh.Path.IsRunning", applyPrefix: false)]
-            internal static readonly Func<bool> IsRunning;
+            [EzIPC("NavReborn.Move.IsFollowing", applyPrefix: false)]
+            internal static readonly Func<bool> IsFollowing;
 
-            [EzIPC("vnavmesh.Path.NumWaypoints", applyPrefix: false)]
-            internal static readonly Func<int> NumWaypoints;
+            [EzIPC("NavReborn.Move.IsPathfinding", applyPrefix: false)]
+            internal static readonly Func<bool> IsPathfinding;
 
-            [EzIPC("vnavmesh.Path.ListWaypoints", applyPrefix: false)]
-            internal static readonly Func<List<Vector3>> ListWaypoints;
+            [EzIPC("NavReborn.Move.WaypointCount", applyPrefix: false)]
+            internal static readonly Func<int> WaypointCount;
 
-            [EzIPC("vnavmesh.Path.GetMovementAllowed", applyPrefix: false)]
+            [EzIPC("NavReborn.Move.GetWaypoints", applyPrefix: false)]
+            internal static readonly Func<List<Vector3>> GetWaypoints;
+
+            [EzIPC("NavReborn.Move.GetMovementAllowed", applyPrefix: false)]
             internal static readonly Func<bool> GetMovementAllowed;
 
-            [EzIPC("vnavmesh.Path.SetMovementAllowed", applyPrefix: false)]
+            [EzIPC("NavReborn.Move.SetMovementAllowed", applyPrefix: false)]
             internal static readonly Action<bool> SetMovementAllowed;
 
-            [EzIPC("vnavmesh.Path.GetAlignCamera", applyPrefix: false)]
-            internal static readonly Func<bool> GetAlignCamera;
+            [EzIPC("NavReborn.Move.GetWaypointTolerance", applyPrefix: false)]
+            internal static readonly Func<float> GetWaypointTolerance;
 
-            [EzIPC("vnavmesh.Path.SetAlignCamera", applyPrefix: false)]
-            internal static readonly Action<bool> SetAlignCamera;
-
-            [EzIPC("vnavmesh.Path.GetTolerance", applyPrefix: false)]
-            internal static readonly Func<float> GetTolerance;
-
-            [EzIPC("vnavmesh.Path.SetTolerance", applyPrefix: false)]
-            internal static readonly Action<float> SetTolerance;
+            [EzIPC("NavReborn.Move.SetWaypointTolerance", applyPrefix: false)]
+            internal static readonly Action<float> SetWaypointTolerance;
         }
 
-        internal static class SimpleMove
+        internal static class Config
         {
-            static SimpleMove()
+            static Config()
             {
-                EzIPC.Init(typeof(SimpleMove), "vnavmesh");
-                Debug.Assert(PathfindAndMoveTo != null);
-                Debug.Assert(PathfindAndMoveCloseTo != null);
-                Debug.Assert(PathfindInProgress != null);
+                EzIPC.Init(typeof(Config), "NavReborn");
+                Debug.Assert(GetAutoLoad != null);
+                Debug.Assert(SetAutoLoad != null);
+                Debug.Assert(GetAlignCamera != null);
+                Debug.Assert(SetAlignCamera != null);
+                Debug.Assert(GetShowDTR != null);
+                Debug.Assert(SetShowDTR != null);
             }
 
-            [EzIPC("vnavmesh.SimpleMove.PathfindAndMoveTo", applyPrefix: false)]
-            internal static readonly Func<Vector3, bool, bool> PathfindAndMoveTo;
+            [EzIPC("NavReborn.Config.GetAutoLoad", applyPrefix: false)]
+            internal static readonly Func<bool> GetAutoLoad;
 
-            [EzIPC("vnavmesh.SimpleMove.PathfindAndMoveCloseTo", applyPrefix: false)]
-            internal static readonly Func<Vector3, bool, float, bool> PathfindAndMoveCloseTo;
+            [EzIPC("NavReborn.Config.SetAutoLoad", applyPrefix: false)]
+            internal static readonly Action<bool> SetAutoLoad;
 
-            [EzIPC("vnavmesh.SimpleMove.PathfindInProgress", applyPrefix: false)]
-            internal static readonly Func<bool> PathfindInProgress;
+            [EzIPC("NavReborn.Config.GetAlignCamera", applyPrefix: false)]
+            internal static readonly Func<bool> GetAlignCamera;
+
+            [EzIPC("NavReborn.Config.SetAlignCamera", applyPrefix: false)]
+            internal static readonly Action<bool> SetAlignCamera;
+
+            [EzIPC("NavReborn.Config.GetShowDTR", applyPrefix: false)]
+            internal static readonly Func<bool> GetShowDTR;
+
+            [EzIPC("NavReborn.Config.SetShowDTR", applyPrefix: false)]
+            internal static readonly Action<bool> SetShowDTR;
         }
 
         internal static class Window
         {
             static Window()
             {
-                EzIPC.Init(typeof(Window), "vnavmesh");
+                EzIPC.Init(typeof(Window), "NavReborn");
                 Debug.Assert(IsOpen != null);
                 Debug.Assert(SetOpen != null);
             }
 
-            [EzIPC("vnavmesh.Window.IsOpen", applyPrefix: false)]
+            [EzIPC("NavReborn.Window.IsOpen", applyPrefix: false)]
             internal static readonly Func<bool> IsOpen;
 
-            [EzIPC("vnavmesh.Window.SetOpen", applyPrefix: false)]
+            [EzIPC("NavReborn.Window.SetOpen", applyPrefix: false)]
             internal static readonly Action<bool> SetOpen;
+        }
+    }
+
+    internal static class VNavmesh
+    {
+        internal enum NavBackend
+        {
+            None,
+            NavReborn,
+            VNavmesh,
+        }
+
+        private const long BackendCacheTtlMs = 1000;
+        private static int _cachedBackend;
+        private static long _backendCacheTicks;
+
+        internal static NavBackend ActiveBackend
+        {
+            get
+            {
+                var now = Environment.TickCount64;
+                var lastCheck = Volatile.Read(ref _backendCacheTicks);
+                if (lastCheck != 0 && now - lastCheck < BackendCacheTtlMs)
+                {
+                    return (NavBackend)Volatile.Read(ref _cachedBackend);
+                }
+
+                var backend = NavReborn.Enabled ? NavBackend.NavReborn
+                    : Raw.Enabled ? NavBackend.VNavmesh
+                    : NavBackend.None;
+                Volatile.Write(ref _cachedBackend, (int)backend);
+                Volatile.Write(ref _backendCacheTicks, now);
+                return backend;
+            }
+        }
+
+        internal static bool Enabled
+            => ActiveBackend != NavBackend.None;
+
+        internal static string ActivePluginName
+            => ActiveBackend switch
+            {
+                NavBackend.NavReborn => "NavReborn",
+                NavBackend.VNavmesh => "vnavmesh",
+                _ => "None",
+            };
+
+        private static class Raw
+        {
+            internal static bool Enabled
+                => IPCSubscriber.IsReady("vnavmesh");
+
+            internal static class Nav
+            {
+                static Nav()
+                {
+                    EzIPC.Init(typeof(Nav), "vnavmesh");
+                    Debug.Assert(IsReady != null);
+                    Debug.Assert(BuildProgress != null);
+                    Debug.Assert(Reload != null);
+                    Debug.Assert(Rebuild != null);
+                    Debug.Assert(Pathfind != null);
+                    Debug.Assert(PathfindWithTolerance != null);
+                    Debug.Assert(PathfindCancelable != null);
+                    Debug.Assert(PathfindCancelAll != null);
+                    Debug.Assert(PathfindInProgress != null);
+                    Debug.Assert(PathfindNumQueued != null);
+                    Debug.Assert(IsAutoLoad != null);
+                    Debug.Assert(SetAutoLoad != null);
+                }
+
+                [EzIPC("vnavmesh.Nav.IsReady", applyPrefix: false)]
+                internal static readonly Func<bool> IsReady;
+
+                [EzIPC("vnavmesh.Nav.BuildProgress", applyPrefix: false)]
+                internal static readonly Func<float> BuildProgress;
+
+                [EzIPC("vnavmesh.Nav.Reload", applyPrefix: false)]
+                internal static readonly Func<bool> Reload;
+
+                [EzIPC("vnavmesh.Nav.Rebuild", applyPrefix: false)]
+                internal static readonly Func<bool> Rebuild;
+
+                [EzIPC("vnavmesh.Nav.Pathfind", applyPrefix: false)]
+                internal static readonly Func<Vector3, Vector3, bool, Task<List<Vector3>>> Pathfind;
+
+                [EzIPC("vnavmesh.Nav.PathfindWithTolerance", applyPrefix: false)]
+                internal static readonly Func<Vector3, Vector3, bool, float, Task<List<Vector3>>> PathfindWithTolerance;
+
+                [EzIPC("vnavmesh.Nav.PathfindCancelable", applyPrefix: false)]
+                internal static readonly Func<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>> PathfindCancelable;
+
+                [EzIPC("vnavmesh.Nav.PathfindCancelAll", applyPrefix: false)]
+                internal static readonly Action PathfindCancelAll;
+
+                [EzIPC("vnavmesh.Nav.PathfindInProgress", applyPrefix: false)]
+                internal static readonly Func<bool> PathfindInProgress;
+
+                [EzIPC("vnavmesh.Nav.PathfindNumQueued", applyPrefix: false)]
+                internal static readonly Func<int> PathfindNumQueued;
+
+                [EzIPC("vnavmesh.Nav.IsAutoLoad", applyPrefix: false)]
+                internal static readonly Func<bool> IsAutoLoad;
+
+                [EzIPC("vnavmesh.Nav.SetAutoLoad", applyPrefix: false)]
+                internal static readonly Action<bool> SetAutoLoad;
+            }
+
+            internal static class Query
+            {
+                internal static class Mesh
+                {
+                    static Mesh()
+                    {
+                        EzIPC.Init(typeof(Mesh), "vnavmesh");
+                        Debug.Assert(NearestPoint != null);
+                        Debug.Assert(PointOnFloor != null);
+                    }
+
+                    [EzIPC("vnavmesh.Query.Mesh.NearestPoint", applyPrefix: false)]
+                    internal static readonly Func<Vector3, float, float, Vector3?> NearestPoint;
+
+                    [EzIPC("vnavmesh.Query.Mesh.PointOnFloor", applyPrefix: false)]
+                    internal static readonly Func<Vector3, bool, float, Vector3?> PointOnFloor;
+                }
+            }
+
+            internal static class Path
+            {
+                static Path()
+                {
+                    EzIPC.Init(typeof(Path), "vnavmesh");
+                    Debug.Assert(MoveTo != null);
+                    Debug.Assert(Stop != null);
+                    Debug.Assert(IsRunning != null);
+                    Debug.Assert(NumWaypoints != null);
+                    Debug.Assert(ListWaypoints != null);
+                    Debug.Assert(GetMovementAllowed != null);
+                    Debug.Assert(SetMovementAllowed != null);
+                    Debug.Assert(GetAlignCamera != null);
+                    Debug.Assert(SetAlignCamera != null);
+                    Debug.Assert(GetTolerance != null);
+                    Debug.Assert(SetTolerance != null);
+                }
+
+                [EzIPC("vnavmesh.Path.MoveTo", applyPrefix: false)]
+                internal static readonly Action<List<Vector3>, bool> MoveTo;
+
+                [EzIPC("vnavmesh.Path.Stop", applyPrefix: false)]
+                internal static readonly Action Stop;
+
+                [EzIPC("vnavmesh.Path.IsRunning", applyPrefix: false)]
+                internal static readonly Func<bool> IsRunning;
+
+                [EzIPC("vnavmesh.Path.NumWaypoints", applyPrefix: false)]
+                internal static readonly Func<int> NumWaypoints;
+
+                [EzIPC("vnavmesh.Path.ListWaypoints", applyPrefix: false)]
+                internal static readonly Func<List<Vector3>> ListWaypoints;
+
+                [EzIPC("vnavmesh.Path.GetMovementAllowed", applyPrefix: false)]
+                internal static readonly Func<bool> GetMovementAllowed;
+
+                [EzIPC("vnavmesh.Path.SetMovementAllowed", applyPrefix: false)]
+                internal static readonly Action<bool> SetMovementAllowed;
+
+                [EzIPC("vnavmesh.Path.GetAlignCamera", applyPrefix: false)]
+                internal static readonly Func<bool> GetAlignCamera;
+
+                [EzIPC("vnavmesh.Path.SetAlignCamera", applyPrefix: false)]
+                internal static readonly Action<bool> SetAlignCamera;
+
+                [EzIPC("vnavmesh.Path.GetTolerance", applyPrefix: false)]
+                internal static readonly Func<float> GetTolerance;
+
+                [EzIPC("vnavmesh.Path.SetTolerance", applyPrefix: false)]
+                internal static readonly Action<float> SetTolerance;
+            }
+
+            internal static class SimpleMove
+            {
+                static SimpleMove()
+                {
+                    EzIPC.Init(typeof(SimpleMove), "vnavmesh");
+                    Debug.Assert(PathfindAndMoveTo != null);
+                    Debug.Assert(PathfindAndMoveCloseTo != null);
+                    Debug.Assert(PathfindInProgress != null);
+                }
+
+                [EzIPC("vnavmesh.SimpleMove.PathfindAndMoveTo", applyPrefix: false)]
+                internal static readonly Func<Vector3, bool, bool> PathfindAndMoveTo;
+
+                [EzIPC("vnavmesh.SimpleMove.PathfindAndMoveCloseTo", applyPrefix: false)]
+                internal static readonly Func<Vector3, bool, float, bool> PathfindAndMoveCloseTo;
+
+                [EzIPC("vnavmesh.SimpleMove.PathfindInProgress", applyPrefix: false)]
+                internal static readonly Func<bool> PathfindInProgress;
+            }
+
+            internal static class Window
+            {
+                static Window()
+                {
+                    EzIPC.Init(typeof(Window), "vnavmesh");
+                    Debug.Assert(IsOpen != null);
+                    Debug.Assert(SetOpen != null);
+                }
+
+                [EzIPC("vnavmesh.Window.IsOpen", applyPrefix: false)]
+                internal static readonly Func<bool> IsOpen;
+
+                [EzIPC("vnavmesh.Window.SetOpen", applyPrefix: false)]
+                internal static readonly Action<bool> SetOpen;
+            }
+
+            internal static class DTR
+            {
+                static DTR()
+                {
+                    EzIPC.Init(typeof(DTR), "vnavmesh");
+                    Debug.Assert(IsShown != null);
+                    Debug.Assert(SetShown != null);
+                }
+
+                [EzIPC("vnavmesh.DTR.IsShown", applyPrefix: false)]
+                internal static readonly Func<bool> IsShown;
+
+                [EzIPC("vnavmesh.DTR.SetShown", applyPrefix: false)]
+                internal static readonly Action<bool> SetShown;
+            }
+        }
+
+        internal static class Nav
+        {
+            internal static readonly Func<bool> IsReady = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Mesh.IsReady(),
+                NavBackend.VNavmesh => Raw.Nav.IsReady(),
+                _ => false,
+            };
+
+            internal static readonly Func<float> BuildProgress = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Mesh.BuildProgress(),
+                NavBackend.VNavmesh => Raw.Nav.BuildProgress(),
+                _ => -1f,
+            };
+
+            internal static readonly Func<bool> Reload = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Mesh.Reload(),
+                NavBackend.VNavmesh => Raw.Nav.Reload(),
+                _ => false,
+            };
+
+            internal static readonly Func<bool> Rebuild = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Mesh.Rebuild(),
+                NavBackend.VNavmesh => Raw.Nav.Rebuild(),
+                _ => false,
+            };
+
+            internal static readonly Func<Vector3, Vector3, bool, Task<List<Vector3>>> Pathfind = (from, to, fly) => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Pathfind.Compute(from, to, fly),
+                NavBackend.VNavmesh => Raw.Nav.Pathfind(from, to, fly),
+                _ => Task.FromResult(new List<Vector3>()),
+            };
+
+            internal static readonly Func<Vector3, Vector3, bool, float, Task<List<Vector3>>> PathfindWithTolerance = (from, to, fly, range) => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Pathfind.ComputeInRange(from, to, fly, range),
+                NavBackend.VNavmesh => Raw.Nav.PathfindWithTolerance(from, to, fly, range),
+                _ => Task.FromResult(new List<Vector3>()),
+            };
+
+            internal static readonly Func<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>> PathfindCancelable = (from, to, fly, cancel) => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Pathfind.ComputeCancelable(from, to, fly, cancel),
+                NavBackend.VNavmesh => Raw.Nav.PathfindCancelable(from, to, fly, cancel),
+                _ => Task.FromResult(new List<Vector3>()),
+            };
+
+            internal static readonly Action PathfindCancelAll = () =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Pathfind.CancelAll();
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.Nav.PathfindCancelAll();
+                    break;
+                }
+            };
+
+            internal static readonly Func<bool> PathfindInProgress = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Pathfind.IsInProgress(),
+                NavBackend.VNavmesh => Raw.Nav.PathfindInProgress(),
+                _ => false,
+            };
+
+            internal static readonly Func<int> PathfindNumQueued = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Pathfind.QueuedCount(),
+                NavBackend.VNavmesh => Raw.Nav.PathfindNumQueued(),
+                _ => 0,
+            };
+
+            internal static readonly Func<bool> IsAutoLoad = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Config.GetAutoLoad(),
+                NavBackend.VNavmesh => Raw.Nav.IsAutoLoad(),
+                _ => false,
+            };
+
+            internal static readonly Action<bool> SetAutoLoad = value =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Config.SetAutoLoad(value);
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.Nav.SetAutoLoad(value);
+                    break;
+                }
+            };
+        }
+
+        internal static class Query
+        {
+            internal static class Mesh
+            {
+                /// <summary>
+                /// Returns the nearest point on the ground to the given position,
+                /// within the specified horizontal and vertical range (box-shaped).
+                /// </summary>
+                internal static readonly Func<Vector3, float, float, Vector3?> NearestPoint = (point, halfExtentXZ, halfExtentY) => ActiveBackend switch
+                {
+                    NavBackend.NavReborn => NavReborn.Query.Mesh.FindNearestPoint(point, halfExtentXZ, halfExtentY, true),
+                    NavBackend.VNavmesh => Raw.Query.Mesh.NearestPoint(point, halfExtentXZ, halfExtentY),
+                    _ => null,
+                };
+
+                /// <summary>
+                /// Returns the highest point on the mesh within the specified horizontal
+                /// range (box-shaped) that is not above the given position.
+                /// </summary>
+                internal static readonly Func<Vector3, bool, float, Vector3?> PointOnFloor = (point, allowUnreachable, halfExtentXZ) => ActiveBackend switch
+                {
+                    NavBackend.NavReborn => NavReborn.Query.Mesh.FindPointOnFloor(point, halfExtentXZ, allowUnreachable),
+                    NavBackend.VNavmesh => Raw.Query.Mesh.PointOnFloor(point, allowUnreachable, halfExtentXZ),
+                    _ => null,
+                };
+            }
+        }
+
+        internal static class Path
+        {
+            internal static readonly Action<List<Vector3>, bool> MoveTo = (waypoints, fly) =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Move.FollowWaypoints(waypoints, fly);
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.Path.MoveTo(waypoints, fly);
+                    break;
+                }
+            };
+
+            internal static readonly Action Stop = () =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Move.Stop();
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.Path.Stop();
+                    break;
+                }
+            };
+
+            internal static readonly Func<bool> IsRunning = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Move.IsFollowing(),
+                NavBackend.VNavmesh => Raw.Path.IsRunning(),
+                _ => false,
+            };
+
+            internal static readonly Func<int> NumWaypoints = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Move.WaypointCount(),
+                NavBackend.VNavmesh => Raw.Path.NumWaypoints(),
+                _ => 0,
+            };
+
+            internal static readonly Func<List<Vector3>> ListWaypoints = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Move.GetWaypoints(),
+                NavBackend.VNavmesh => Raw.Path.ListWaypoints(),
+                _ => [],
+            };
+
+            internal static readonly Func<bool> GetMovementAllowed = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Move.GetMovementAllowed(),
+                NavBackend.VNavmesh => Raw.Path.GetMovementAllowed(),
+                _ => false,
+            };
+
+            internal static readonly Action<bool> SetMovementAllowed = value =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Move.SetMovementAllowed(value);
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.Path.SetMovementAllowed(value);
+                    break;
+                }
+            };
+
+            internal static readonly Func<bool> GetAlignCamera = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Config.GetAlignCamera(),
+                NavBackend.VNavmesh => Raw.Path.GetAlignCamera(),
+                _ => false,
+            };
+
+            internal static readonly Action<bool> SetAlignCamera = value =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Config.SetAlignCamera(value);
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.Path.SetAlignCamera(value);
+                    break;
+                }
+            };
+
+            internal static readonly Func<float> GetTolerance = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Move.GetWaypointTolerance(),
+                NavBackend.VNavmesh => Raw.Path.GetTolerance(),
+                _ => 0f,
+            };
+
+            internal static readonly Action<float> SetTolerance = value =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Move.SetWaypointTolerance(value);
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.Path.SetTolerance(value);
+                    break;
+                }
+            };
+        }
+
+        internal static class SimpleMove
+        {
+            internal static readonly Func<Vector3, bool, bool> PathfindAndMoveTo = (destination, fly) => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Move.To(destination, fly),
+                NavBackend.VNavmesh => Raw.SimpleMove.PathfindAndMoveTo(destination, fly),
+                _ => false,
+            };
+
+            internal static readonly Func<Vector3, bool, float, bool> PathfindAndMoveCloseTo = (destination, fly, range) => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Move.ToInRange(destination, fly, range),
+                NavBackend.VNavmesh => Raw.SimpleMove.PathfindAndMoveCloseTo(destination, fly, range),
+                _ => false,
+            };
+
+            internal static readonly Func<bool> PathfindInProgress = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Move.IsPathfinding(),
+                NavBackend.VNavmesh => Raw.SimpleMove.PathfindInProgress(),
+                _ => false,
+            };
+        }
+
+        internal static class Window
+        {
+            internal static readonly Func<bool> IsOpen = () => ActiveBackend switch
+            {
+                NavBackend.NavReborn => NavReborn.Window.IsOpen(),
+                NavBackend.VNavmesh => Raw.Window.IsOpen(),
+                _ => false,
+            };
+
+            internal static readonly Action<bool> SetOpen = value =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Window.SetOpen(value);
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.Window.SetOpen(value);
+                    break;
+                }
+            };
         }
 
         internal static class DTR
         {
-            static DTR()
+            internal static readonly Func<bool> IsShown = () => ActiveBackend switch
             {
-                EzIPC.Init(typeof(DTR), "vnavmesh");
-                Debug.Assert(IsShown != null);
-                Debug.Assert(SetShown != null);
-            }
+                NavBackend.NavReborn => NavReborn.Config.GetShowDTR(),
+                NavBackend.VNavmesh => Raw.DTR.IsShown(),
+                _ => false,
+            };
 
-            [EzIPC("vnavmesh.DTR.IsShown", applyPrefix: false)]
-            internal static readonly Func<bool> IsShown;
-
-            [EzIPC("vnavmesh.DTR.SetShown", applyPrefix: false)]
-            internal static readonly Action<bool> SetShown;
+            internal static readonly Action<bool> SetShown = value =>
+            {
+                switch (ActiveBackend)
+                {
+                    case NavBackend.NavReborn:
+                    NavReborn.Config.SetShowDTR(value);
+                    break;
+                    case NavBackend.VNavmesh:
+                    Raw.DTR.SetShown(value);
+                    break;
+                }
+            };
         }
     }
 

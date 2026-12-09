@@ -44,7 +44,10 @@ internal sealed partial class GatherBuddySettings
                     "Skip teleporting if you are in the same map and already closer to the target than the selected aetheryte.",
                     () => Config.SkipTeleportIfClose, v => Config.SkipTeleportIfClose = v),
                 Toggle("Add in-game context menus", "Add a 'Gather' entry to in-game right-click menus for gatherable items.",
-                    () => Config.AddIngameContextMenus, SetContextMenus, "right-click")),
+                    () => Config.AddIngameContextMenus, SetContextMenus, "right-click"),
+                Toggle("Add Vulcan overlay to GC supply window",
+                    "Adds a button to the Grand Company supply window that creates a crafting list from its items.",
+                    () => Config.EnableGcSupplyOverlay, SetGcSupplyOverlay, "grand company supply provisioning")),
             new M3SettingsGroup("set_names", "Gear sets", FontAwesomeIcon.Tshirt, "Used by gear change. The name or the number of each gear set.",
                 Custom("Miner set name", () => SettingRows.Text("Miner set", "The name of your miner set, or its number.",
                     Config.MinerSetName, v => Config.MinerSetName = v, "Miner", 15)),
@@ -111,6 +114,12 @@ internal sealed partial class GatherBuddySettings
         Config.AetherytePreference = preference;
         GatherBuddy.UptimeManager.ResetLocations();
         Config.Save();
+    }
+
+    private static void SetGcSupplyOverlay(bool enabled)
+    {
+        Config.EnableGcSupplyOverlay = enabled;
+        GatherBuddy.GcSupplyOverlay?.SetEnabled(enabled);
     }
 
     private void SetContextMenus(bool enabled)

@@ -109,8 +109,8 @@ public class CraftingTreeWindow : M3PanelWindow
                     break;
                 }
             case 1:
-                GatherBuddy.VulcanWindow?.OpenToCraftingLists();
-                break;
+            GatherBuddy.VulcanWindow?.OpenToCraftingLists();
+            break;
         }
     }
 

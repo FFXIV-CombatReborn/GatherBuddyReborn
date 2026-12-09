@@ -155,8 +155,8 @@ public class CraftingMaterialsWindow : M3PanelWindow
                     break;
                 }
             case 1:
-                GatherBuddy.VulcanWindow?.OpenToCraftingLists();
-                break;
+            GatherBuddy.VulcanWindow?.OpenToCraftingLists();
+            break;
         }
     }
 
@@ -442,22 +442,22 @@ public class CraftingMaterialsWindow : M3PanelWindow
                 {
                     case MaterialSource.Gatherable:
                     case MaterialSource.Fish:
-                        gatherList.Add(entry);
-                        break;
+                    gatherList.Add(entry);
+                    break;
                     case MaterialSource.Drop:
-                        dropList.Add(entry);
-                        break;
+                    dropList.Add(entry);
+                    break;
                     case MaterialSource.Scrip:
                     case MaterialSource.SpecialCurrency:
-                        shopList.Add(entry);
-                        break;
+                    shopList.Add(entry);
+                    break;
                     case MaterialSource.Craftable when craftList != null:
-                        craftList.Add(entry);
-                        break;
+                    craftList.Add(entry);
+                    break;
                     case MaterialSource.GilVendor:
                     case MaterialSource.Other:
-                        vendorList.Add(entry);
-                        break;
+                    vendorList.Add(entry);
+                    break;
                 }
             }
 
@@ -790,12 +790,12 @@ public class CraftingMaterialsWindow : M3PanelWindow
         switch (mode)
         {
             case RetainerColumnMode.Total:
-                ImGui.TableSetupColumn("Ret", ImGuiTableColumnFlags.WidthFixed, numberWidth);
-                break;
+            ImGui.TableSetupColumn("Ret", ImGuiTableColumnFlags.WidthFixed, numberWidth);
+            break;
             case RetainerColumnMode.Split:
-                ImGui.TableSetupColumn("RNQ", ImGuiTableColumnFlags.WidthFixed, numberWidth);
-                ImGui.TableSetupColumn("RHQ", ImGuiTableColumnFlags.WidthFixed, numberWidth);
-                break;
+            ImGui.TableSetupColumn("RNQ", ImGuiTableColumnFlags.WidthFixed, numberWidth);
+            ImGui.TableSetupColumn("RHQ", ImGuiTableColumnFlags.WidthFixed, numberWidth);
+            break;
         }
 
         ImGui.TableSetupColumn("Need", ImGuiTableColumnFlags.WidthFixed, numberWidth);
@@ -809,15 +809,15 @@ public class CraftingMaterialsWindow : M3PanelWindow
         switch (mode)
         {
             case RetainerColumnMode.Total:
-                ImGui.TableNextColumn();
-                M3Table.Header("Ret", "Retainer total (via Allagan Tools)");
-                break;
+            ImGui.TableNextColumn();
+            M3Table.Header("Ret", "Retainer total (via Allagan Tools)");
+            break;
             case RetainerColumnMode.Split:
-                ImGui.TableNextColumn();
-                M3Table.Header("RNQ", "Retainer NQ (via Allagan Tools)");
-                ImGui.TableNextColumn();
-                M3Table.Header("RHQ", "Retainer HQ (via Allagan Tools)");
-                break;
+            ImGui.TableNextColumn();
+            M3Table.Header("RNQ", "Retainer NQ (via Allagan Tools)");
+            ImGui.TableNextColumn();
+            M3Table.Header("RHQ", "Retainer HQ (via Allagan Tools)");
+            break;
         }
 
         ImGui.TableNextColumn();
@@ -915,15 +915,15 @@ public class CraftingMaterialsWindow : M3PanelWindow
         switch (mode)
         {
             case RetainerColumnMode.Total:
-                ImGui.TableNextColumn();
-                CenterCount(entry.RetNQ + entry.RetHQ, s.OnSurface);
-                break;
+            ImGui.TableNextColumn();
+            CenterCount(entry.RetNQ + entry.RetHQ, s.OnSurface);
+            break;
             case RetainerColumnMode.Split:
-                ImGui.TableNextColumn();
-                CenterCount(entry.RetNQ, s.OnSurface);
-                ImGui.TableNextColumn();
-                CenterCount(entry.RetHQ, s.Info);
-                break;
+            ImGui.TableNextColumn();
+            CenterCount(entry.RetNQ, s.OnSurface);
+            ImGui.TableNextColumn();
+            CenterCount(entry.RetHQ, s.Info);
+            break;
         }
 
         ImGui.TableNextColumn();

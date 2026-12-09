@@ -566,17 +566,17 @@ public static partial class Fish
                     switch (custom.MultiHookLower, custom.MultiHookUpper)
                     {
                         case (null, null):
-                            break;
+                        break;
                         case (null, _) v:
-                            fish.MultiHook(
-                                fish.MultiHookLower > 0 && fish.MultiHookLower <= v.MultiHookUpper!.Value
-                                    ? fish.MultiHookLower
-                                    : v.MultiHookUpper!.Value, v.MultiHookUpper!.Value);
-                            break;
+                        fish.MultiHook(
+                            fish.MultiHookLower > 0 && fish.MultiHookLower <= v.MultiHookUpper!.Value
+                                ? fish.MultiHookLower
+                                : v.MultiHookUpper!.Value, v.MultiHookUpper!.Value);
+                        break;
                         case (_, null) v:
-                            fish.MultiHook(v.MultiHookLower!.Value,
-                                fish.MultiHookUpper >= v.MultiHookLower!.Value ? fish.MultiHookUpper : v.MultiHookLower!.Value);
-                            break;
+                        fish.MultiHook(v.MultiHookLower!.Value,
+                            fish.MultiHookUpper >= v.MultiHookLower!.Value ? fish.MultiHookUpper : v.MultiHookLower!.Value);
+                        break;
                     }
 
                     if (custom.Points is { } points)

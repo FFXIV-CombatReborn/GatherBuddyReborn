@@ -35,8 +35,16 @@ public static class CraftingGatherBridge
     private static bool _waitingForCollectablesHomeReturn = false;
     private static bool _finalCollectablesRunDone = false;
     private static bool _collectablesHomeReturnStarted = false;
+    private static AutoGatherList? _gatherOnlyList = null;
+
+    private static readonly List<AutoGatherList> _disabledGatherListsForGatherOnly = new();
+
+    private static bool? _savedCheckRetainers = null;
 
     public static bool PreserveListOnDisable { get; set; } = false;
+
+    public static bool IsGatherOnlySessionActive
+        => _gatherOnlyList != null;
 
     public static void Initialize(global::GatherBuddy.GatherBuddy plugin)
     {
@@ -46,7 +54,7 @@ public static class CraftingGatherBridge
     private static int RoundUpToBatchSize(int quantity, int batchSize)
         => batchSize <= 1
             ? quantity
-            : (int)Math.Ceiling((double)quantity / batchSize) * batchSize;
+            : (int)Math.Min(int.MaxValue, ((long)quantity + batchSize - 1) / batchSize * batchSize);
 
     public static void BindCollectableManager(CollectableManager manager)
     {
@@ -127,27 +135,7 @@ public static class CraftingGatherBridge
                 Enabled = false
             };
 
-            foreach (var (itemId, quantity) in materials)
-            {
-                var gatherQuantity = GetCraftingGatherTargetQuantity(itemId, quantity, out var gatherItemId);
-                if (gatherQuantity <= 0)
-                {
-                    continue;
-                }
-
-                if (GatherBuddy.GameData.Gatherables.TryGetValue(gatherItemId, out var gatherable))
-                {
-                    gatherList.Add(gatherable, (uint)gatherQuantity);
-                }
-                else if (GatherBuddy.GameData.Fishes.TryGetValue(gatherItemId, out var fish))
-                {
-                    gatherList.Add(fish, (uint)gatherQuantity);
-                }
-                else
-                {
-                    GatherBuddy.Log.Debug($"[CraftingGatherBridge] Item {gatherItemId} not found in gatherables or fish, skipping");
-                }
-            }
+            PopulateGatherListItems(gatherList, materials);
 
             if (gatherList.Items.Count > 0)
             {
@@ -166,7 +154,37 @@ public static class CraftingGatherBridge
         }
     }
 
-    private static int GetCraftingGatherTargetQuantity(uint itemId, int quantity, out uint gatherItemId)
+    private static void PopulateGatherListItems(AutoGatherList list, Dictionary<uint, int> materials)
+    {
+        for (var i = list.Items.Count - 1; i >= 0; i--)
+        {
+            list.RemoveAt(i);
+        }
+
+        foreach (var (itemId, quantity) in materials)
+        {
+            var gatherQuantity = GetCraftingGatherTargetQuantity(itemId, quantity, out var gatherItemId);
+            if (gatherQuantity <= 0)
+            {
+                continue;
+            }
+
+            if (GatherBuddy.GameData.Gatherables.TryGetValue(gatherItemId, out var gatherable))
+            {
+                list.Add(gatherable, (uint)gatherQuantity);
+            }
+            else if (GatherBuddy.GameData.Fishes.TryGetValue(gatherItemId, out var fish))
+            {
+                list.Add(fish, (uint)gatherQuantity);
+            }
+            else
+            {
+                GatherBuddy.Log.Debug($"[CraftingGatherBridge] Item {gatherItemId} not found in gatherables or fish, skipping");
+            }
+        }
+    }
+
+    internal static int GetCraftingGatherTargetQuantity(uint itemId, int quantity, out uint gatherItemId)
     {
         gatherItemId = itemId;
         if (quantity <= 0)
@@ -190,6 +208,208 @@ public static class CraftingGatherBridge
             ? (int)configuredBatchSize
             : 1;
         return RoundUpToBatchSize(approvedDeficit, batchSize);
+    }
+
+    private static bool ListsContain(AutoGatherList target)
+    {
+        if (_plugin == null)
+        {
+            return false;
+        }
+
+        foreach (var l in _plugin.AutoGatherListsManager.Lists)
+        {
+            if (ReferenceEquals(l, target))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static AutoGatherList? FindLastListByName(string name)
+    {
+        if (_plugin == null)
+        {
+            return null;
+        }
+
+        AutoGatherList? found = null;
+        foreach (var l in _plugin.AutoGatherListsManager.Lists)
+        {
+            if (l.Name == name)
+            {
+                found = l;
+            }
+        }
+
+        return found;
+    }
+
+    public static void CreateAndEnableGatherListOnly(string listName, Dictionary<uint, int> materials, bool countRetainers = false)
+    {
+        if (_plugin == null)
+        {
+            return;
+        }
+
+        try
+        {
+            ApplyGatherOnlyRetainerPreference(countRetainers);
+
+            var existingList = _gatherOnlyList != null && ListsContain(_gatherOnlyList)
+                ? _gatherOnlyList
+                : FindLastListByName(listName);
+
+            if (existingList == null || !existingList.Enabled)
+            {
+                _disabledGatherListsForGatherOnly.Clear();
+                var toDisable = new List<AutoGatherList>();
+                foreach (var l in _plugin.AutoGatherListsManager.Lists)
+                {
+                    if (l.Enabled && !l.Fallback)
+                    {
+                        toDisable.Add(l);
+                    }
+                }
+
+                foreach (var l in toDisable)
+                {
+                    l.Enabled = false;
+                    _disabledGatherListsForGatherOnly.Add(l);
+                    GatherBuddy.Log.Debug($"[CraftingGatherBridge] Disabled gather list '{l.Name}' for gather-only session");
+                }
+            }
+
+            var list = existingList ?? new AutoGatherList { Name = listName, Enabled = false };
+            if (existingList != null && existingList.Name != listName)
+            {
+                _plugin.AutoGatherListsManager.ChangeName(existingList, listName);
+            }
+
+            PopulateGatherListItems(list, materials);
+
+            if (list.Items.Count == 0)
+            {
+                if (existingList != null)
+                {
+                    existingList.Enabled = false;
+                }
+
+                GatherBuddy.Log.Warning($"[CraftingGatherBridge] No gatherable items found for list '{listName}'.");
+                RestoreGatherOnlyRetainerPreference();
+                RestoreDisabledGatherListsForGatherOnly();
+                return;
+            }
+
+            if (existingList == null)
+            {
+                _plugin.AutoGatherListsManager.AddList(list);
+            }
+
+            list.Enabled = true;
+            _gatherOnlyList = list;
+            _plugin.AutoGatherListsManager.Save();
+            _plugin.AutoGatherListsManager.SetActiveItems();
+
+            if (GatherBuddy.AutoGather != null)
+            {
+                GatherBuddy.AutoGather.Enabled = true;
+            }
+
+            GatherBuddy.Log.Information(
+                $"[CraftingGatherBridge] Enabled gather-only list '{listName}' with {list.Items.Count} items "
+              + $"(countRetainers={GatherBuddy.Config.AutoGatherConfig.CheckRetainers}).");
+        }
+        catch (Exception ex)
+        {
+            RestoreGatherOnlyRetainerPreference();
+            RestoreDisabledGatherListsForGatherOnly();
+            GatherBuddy.Log.Error($"[CraftingGatherBridge] Enable gather-only failed: {ex.Message}");
+        }
+    }
+
+    private static void RestoreDisabledGatherListsForGatherOnly()
+    {
+        if (_disabledGatherListsForGatherOnly.Count == 0 || _plugin == null)
+        {
+            return;
+        }
+
+        foreach (var list in _disabledGatherListsForGatherOnly)
+        {
+            if (!ListsContain(list))
+            {
+                continue;
+            }
+
+            list.Enabled = true;
+            GatherBuddy.Log.Debug($"[CraftingGatherBridge] Re-enabled gather list '{list.Name}' after gather-only session");
+        }
+
+        _disabledGatherListsForGatherOnly.Clear();
+        _plugin.AutoGatherListsManager.Save();
+        _plugin.AutoGatherListsManager.SetActiveItems();
+    }
+
+    public static void SetGatherOnlyCountRetainers(bool countRetainers)
+    {
+        if (_savedCheckRetainers == null)
+        {
+            return;
+        }
+
+        var want = countRetainers && AllaganTools.Enabled;
+        if (GatherBuddy.Config.AutoGatherConfig.CheckRetainers == want)
+        {
+            return;
+        }
+
+        GatherBuddy.Config.AutoGatherConfig.CheckRetainers = want;
+        _plugin?.AutoGatherListsManager.SetActiveItems();
+        GatherBuddy.Log.Debug($"[CraftingGatherBridge] Gather-only CheckRetainers set to {want}");
+    }
+
+    private static void ApplyGatherOnlyRetainerPreference(bool countRetainers)
+    {
+        if (_savedCheckRetainers == null)
+        {
+            _savedCheckRetainers = GatherBuddy.Config.AutoGatherConfig.CheckRetainers;
+        }
+
+        var want = countRetainers && AllaganTools.Enabled;
+        GatherBuddy.Config.AutoGatherConfig.CheckRetainers = want;
+    }
+
+    private static void RestoreGatherOnlyRetainerPreference()
+    {
+        if (_savedCheckRetainers == null)
+        {
+            return;
+        }
+
+        GatherBuddy.Config.AutoGatherConfig.CheckRetainers = _savedCheckRetainers.Value;
+        _savedCheckRetainers = null;
+    }
+
+    public static void DisableGatherOnly()
+    {
+        if (GatherBuddy.AutoGather != null)
+        {
+            GatherBuddy.AutoGather.Enabled = false;
+        }
+
+        RestoreGatherOnlyRetainerPreference();
+
+        if (_plugin != null && _gatherOnlyList != null && ListsContain(_gatherOnlyList))
+        {
+            _plugin.AutoGatherListsManager.DeleteList(_gatherOnlyList);
+            GatherBuddy.Log.Debug($"[CraftingGatherBridge] Deleted gather-only list '{_gatherOnlyList.Name}'");
+        }
+
+        _gatherOnlyList = null;
+        RestoreDisabledGatherListsForGatherOnly();
     }
 
     public static void Update()

@@ -480,14 +480,14 @@ public partial class Interface
                 switch (enable)
                 {
                     case null:
-                        _filter |= value.On | value.Off;
-                        break;
+                    _filter |= value.On | value.Off;
+                    break;
                     case true:
-                        _filter = (_filter | value.On) & ~value.Off;
-                        break;
+                    _filter = (_filter | value.On) & ~value.Off;
+                    break;
                     case false:
-                        _filter = (_filter | value.Off) & ~value.On;
-                        break;
+                    _filter = (_filter | value.Off) & ~value.On;
+                    break;
                 }
             }
 
@@ -585,34 +585,34 @@ public partial class Interface
                 switch (item.Flags.AmbitiousLure())
                 {
                     case 0:
-                        DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218905), false, "Ambitious Lure");
-                        ImGui.SameLine();
-                        switch (item.Flags.ModestLure())
-                        {
-                            case 0:
-                                DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218909), false, "Modest Lure");
-                                break;
-                            case 1:
-                                DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218909), true, "Modest Lure");
-                                break;
-                            case 2:
-                                DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218910), true, "Modest Lure");
-                                break;
-                            case 3:
-                                DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218911), true, "Modest Lure");
-                                break;
-                        }
+                    DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218905), false, "Ambitious Lure");
+                    ImGui.SameLine();
+                    switch (item.Flags.ModestLure())
+                    {
+                        case 0:
+                        DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218909), false, "Modest Lure");
+                        break;
+                        case 1:
+                        DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218909), true, "Modest Lure");
+                        break;
+                        case 2:
+                        DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218910), true, "Modest Lure");
+                        break;
+                        case 3:
+                        DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218911), true, "Modest Lure");
+                        break;
+                    }
 
-                        return;
+                    return;
                     case 1:
-                        DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218905), true, "Ambitious Lure");
-                        break;
+                    DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218905), true, "Ambitious Lure");
+                    break;
                     case 2:
-                        DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218906), true, "Ambitious Lure");
-                        break;
+                    DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218906), true, "Ambitious Lure");
+                    break;
                     case 3:
-                        DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218907), true, "Ambitious Lure");
-                        break;
+                    DrawIcon(Icons.DefaultStorage.TextureProvider.GetFromGameIcon(218907), true, "Ambitious Lure");
+                    break;
                 }
 
                 ImGui.SameLine();

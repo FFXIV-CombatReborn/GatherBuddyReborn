@@ -80,6 +80,7 @@ public partial class Configuration : IPluginConfiguration
     public VulcanRetainerBellConfig VulcanRetainerBellConfig { get; set; } = new();
     public int VulcanExecutionDelayMs { get; set; } = 300;
     public bool VulcanContextMenuEntries { get; set; } = true;
+    public bool EnableGcSupplyOverlay { get; set; } = false;
     public bool ShowRecipeBrowserTooltips { get; set; } = true;
     public ModifiableHotkey VulcanRecipesTabHotkey { get; set; } = new();
     public string CraftingLists { get; set; } = string.Empty;

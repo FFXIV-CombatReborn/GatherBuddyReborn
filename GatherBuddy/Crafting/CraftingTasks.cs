@@ -32,23 +32,23 @@ public static class CraftingTasks
             case CraftingGameInterop.CraftState.WaitFinish:
             case CraftingGameInterop.CraftState.InProgress:
             case CraftingGameInterop.CraftState.WaitAction:
-                return TaskResult.Retry;
+            return TaskResult.Retry;
             case CraftingGameInterop.CraftState.IdleNormal:
-                return TaskResult.Done;
+            return TaskResult.Done;
             case CraftingGameInterop.CraftState.IdleBetween:
-                var addon = (AtkUnitBase*)Dalamud.GameGui.GetAddonByName("RecipeNote").Address;
-                if (addon != null && addon->IsVisible)
-                {
-                    GatherBuddy.Log.Debug("[CraftingTasks] Closing recipe menu to exit crafting state via callback -1");
-                    Callback.Fire(addon, true, -1);
-                }
-                var cosmicAddon = (AtkUnitBase*)Dalamud.GameGui.GetAddonByName("WKSRecipeNotebook").Address;
-                if (cosmicAddon != null && cosmicAddon->IsVisible)
-                {
-                    GatherBuddy.Log.Debug("[CraftingTasks] Closing cosmic recipe menu to exit crafting state");
-                    Callback.Fire(cosmicAddon, true, -1);
-                }
-                return TaskResult.Retry;
+            var addon = (AtkUnitBase*)Dalamud.GameGui.GetAddonByName("RecipeNote").Address;
+            if (addon != null && addon->IsVisible)
+            {
+                GatherBuddy.Log.Debug("[CraftingTasks] Closing recipe menu to exit crafting state via callback -1");
+                Callback.Fire(addon, true, -1);
+            }
+            var cosmicAddon = (AtkUnitBase*)Dalamud.GameGui.GetAddonByName("WKSRecipeNotebook").Address;
+            if (cosmicAddon != null && cosmicAddon->IsVisible)
+            {
+                GatherBuddy.Log.Debug("[CraftingTasks] Closing cosmic recipe menu to exit crafting state");
+                Callback.Fire(cosmicAddon, true, -1);
+            }
+            return TaskResult.Retry;
         }
 
         return TaskResult.Retry;

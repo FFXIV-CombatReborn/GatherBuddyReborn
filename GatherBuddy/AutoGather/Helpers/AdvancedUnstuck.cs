@@ -150,7 +150,7 @@ namespace GatherBuddy.AutoGather.Movement
         {
             if (!VNavmesh.Enabled || VNavmesh.Query.Mesh.PointOnFloor == null)
             {
-                GatherBuddy.Log.Error("vNavmesh mesh query not available, cannot unstuck for fishing safely");
+                GatherBuddy.Log.Error("Navigation mesh query not available, cannot unstuck for fishing safely");
                 return;
             }
 

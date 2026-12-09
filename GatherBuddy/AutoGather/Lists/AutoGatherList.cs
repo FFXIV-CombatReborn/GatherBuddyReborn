@@ -34,6 +34,7 @@ public class AutoGatherList
     public bool Fallback { get; set; } = false;
     public bool RemoveCompletedItems { get; set; } = false;
     internal bool UsesRetainerInventory { get; set; } = true;
+    internal bool CreatedByCraftingIpc { get; init; }
 
     private List<IGatherable> items = [];
     private Dictionary<IGatherable, uint> quantities = [];
@@ -186,6 +187,8 @@ public class AutoGatherList
         public Dictionary<uint, uint> PrefferedLocations = ToLocationIdDictionary(list.PreferredLocations);
         public Dictionary<uint, bool> EnabledItems = ToItemIdDictionary(list.EnabledItems);
         public string Name = list.Name;
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool CreatedByCraftingIpc = list.CreatedByCraftingIpc;
         public string Description = list.Description;
         public string FolderPath = list.FolderPath;
         public int Order = list.Order;
@@ -257,6 +260,7 @@ public class AutoGatherList
                 }
 
                 cfg.FolderPath ??= string.Empty;
+                cfg.CreatedByCraftingIpc = false;
                 return true;
             }
             catch (Exception)
@@ -281,6 +285,7 @@ public class AutoGatherList
         list = new AutoGatherList()
         {
             Name = cfg.Name,
+            CreatedByCraftingIpc = cfg.CreatedByCraftingIpc,
             Description = cfg.Description,
             FolderPath = cfg.FolderPath ?? string.Empty,
             Order = cfg.Order,

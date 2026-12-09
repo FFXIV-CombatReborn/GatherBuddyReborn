@@ -243,59 +243,59 @@ public partial class GatherBuddy
         switch (arguments.ToLowerInvariant())
         {
             case "window":
-                Config.ShowGatherWindow = !Config.ShowGatherWindow;
-                break;
+            Config.ShowGatherWindow = !Config.ShowGatherWindow;
+            break;
             case "alarm":
-                if (Config.AlarmsEnabled)
-                {
-                    AlarmManager.Disable();
-                }
-                else
-                {
-                    AlarmManager.Enable();
-                }
+            if (Config.AlarmsEnabled)
+            {
+                AlarmManager.Disable();
+            }
+            else
+            {
+                AlarmManager.Enable();
+            }
 
-                break;
+            break;
             case "spear":
-                Config.ShowSpearfishHelper = !Config.ShowSpearfishHelper;
-                break;
+            Config.ShowSpearfishHelper = !Config.ShowSpearfishHelper;
+            break;
             case "fish":
-                Config.ShowFishTimer = !Config.ShowFishTimer;
-                break;
+            Config.ShowFishTimer = !Config.ShowFishTimer;
+            break;
             case "edit":
-                if (!Config.FishTimerEdit)
-                {
-                    Config.ShowFishTimer = true;
-                    Config.FishTimerEdit = true;
-                }
-                else
-                {
-                    Config.FishTimerEdit = false;
-                }
+            if (!Config.FishTimerEdit)
+            {
+                Config.ShowFishTimer = true;
+                Config.FishTimerEdit = true;
+            }
+            else
+            {
+                Config.FishTimerEdit = false;
+            }
 
-                break;
+            break;
             case "unlock":
-                Config.MainWindowLockPosition = false;
-                Config.MainWindowLockResize = false;
-                break;
+            Config.MainWindowLockPosition = false;
+            Config.MainWindowLockResize = false;
+            break;
             case "collect":
-                CollectableManager.Start();
-                return;
+            CollectableManager.Start();
+            return;
             case "collectstop":
-                CollectableManager.Stop();
-                return;
+            CollectableManager.Stop();
+            return;
             default:
-                var shortHelpString = new SeStringBuilder().AddText("Use ").AddColoredText(command, Config.SeColorCommands)
-                    .AddText(" with one of the following arguments:\n")
-                    .AddColoredText("        window", Config.SeColorArguments).AddText(" - Toggle the Gather Window on or off.\n")
-                    .AddColoredText("        alarm", Config.SeColorArguments).AddText(" - Toggle Alarms on or off.\n")
-                    .AddColoredText("        spear", Config.SeColorArguments).AddText(" - Toggle the Spearfishing Helper on or off.\n")
-                    .AddColoredText("        fish", Config.SeColorArguments).AddText(" - Toggle the Fish Timer window on or off.\n")
-                    .AddColoredText("        edit", Config.SeColorArguments).AddText(" - Toggle edit mode for the fish timer.\n")
-                    .AddColoredText("        unlock", Config.SeColorArguments).AddText(" - Unlock the main window position and size.")
-                    .BuiltString;
-                Communicator.Print(shortHelpString);
-                return;
+            var shortHelpString = new SeStringBuilder().AddText("Use ").AddColoredText(command, Config.SeColorCommands)
+                .AddText(" with one of the following arguments:\n")
+                .AddColoredText("        window", Config.SeColorArguments).AddText(" - Toggle the Gather Window on or off.\n")
+                .AddColoredText("        alarm", Config.SeColorArguments).AddText(" - Toggle Alarms on or off.\n")
+                .AddColoredText("        spear", Config.SeColorArguments).AddText(" - Toggle the Spearfishing Helper on or off.\n")
+                .AddColoredText("        fish", Config.SeColorArguments).AddText(" - Toggle the Fish Timer window on or off.\n")
+                .AddColoredText("        edit", Config.SeColorArguments).AddText(" - Toggle edit mode for the fish timer.\n")
+                .AddColoredText("        unlock", Config.SeColorArguments).AddText(" - Unlock the main window position and size.")
+                .BuiltString;
+            Communicator.Print(shortHelpString);
+            return;
         }
 
         Config.Save();
@@ -419,173 +419,173 @@ public partial class GatherBuddy
         switch (subcommand)
         {
             case "findrecipe":
-                if (parts.Length < 2)
-                {
-                    Communicator.Print("Usage: /gatherdebug findrecipe <itemName>\n" +
-                        "Example: /gatherdebug findrecipe Rarefied Sykon");
-                    return;
-                }
-
-                var searchName = string.Join(" ", parts, 1, parts.Length - 1);
-                var recipeSheet = Dalamud.GameData.GetExcelSheet<Lumina.Excel.Sheets.Recipe>();
-                if (recipeSheet == null)
-                {
-                    Communicator.Print("Failed to load recipe sheet");
-                    return;
-                }
-
-                var matches = new List<Lumina.Excel.Sheets.Recipe>(10);
-                foreach (var candidate in recipeSheet)
-                {
-                    if (!candidate.ItemResult.Value.Name.ExtractText().Contains(searchName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    matches.Add(candidate);
-                    if (matches.Count == 10)
-                    {
-                        break;
-                    }
-                }
-
-                if (matches.Count == 0)
-                {
-                    Communicator.Print($"No recipes found matching '{searchName}'");
-                }
-                else
-                {
-                    Communicator.Print($"Found {matches.Count} recipe(s) matching '{searchName}':");
-                    foreach (var recipe in matches)
-                    {
-                        var itemName = recipe.ItemResult.Value.Name.ExtractText();
-                        Communicator.Print($"  {itemName} - Recipe ID: {recipe.RowId}");
-                    }
-                }
+            if (parts.Length < 2)
+            {
+                Communicator.Print("Usage: /gatherdebug findrecipe <itemName>\n" +
+                    "Example: /gatherdebug findrecipe Rarefied Sykon");
                 return;
+            }
+
+            var searchName = string.Join(" ", parts, 1, parts.Length - 1);
+            var recipeSheet = Dalamud.GameData.GetExcelSheet<Lumina.Excel.Sheets.Recipe>();
+            if (recipeSheet == null)
+            {
+                Communicator.Print("Failed to load recipe sheet");
+                return;
+            }
+
+            var matches = new List<Lumina.Excel.Sheets.Recipe>(10);
+            foreach (var candidate in recipeSheet)
+            {
+                if (!candidate.ItemResult.Value.Name.ExtractText().Contains(searchName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                matches.Add(candidate);
+                if (matches.Count == 10)
+                {
+                    break;
+                }
+            }
+
+            if (matches.Count == 0)
+            {
+                Communicator.Print($"No recipes found matching '{searchName}'");
+            }
+            else
+            {
+                Communicator.Print($"Found {matches.Count} recipe(s) matching '{searchName}':");
+                foreach (var recipe in matches)
+                {
+                    var itemName = recipe.ItemResult.Value.Name.ExtractText();
+                    Communicator.Print($"  {itemName} - Recipe ID: {recipe.RowId}");
+                }
+            }
+            return;
 
             case "recipenote":
-                if (parts.Length < 3)
-                {
-                    Communicator.Print("Usage: /gatherdebug recipenote <ingredientIndex> <clickCount> [hq] [open|recipeId]\n" +
-                        "Example: /gatherdebug recipenote 0 5 hq       (click ingredient 0, 5 times HQ)\n" +
-                        "Example: /gatherdebug recipenote 0 5 hq open  (open Recipe Note, then click)\n" +
-                        "Example: /gatherdebug recipenote 0 5 hq 30503 (open recipe 30503, then click)");
-                    return;
-                }
-
-                if (!uint.TryParse(parts[1], out var index))
-                {
-                    Communicator.Print($"Invalid ingredient index: {parts[1]}");
-                    return;
-                }
-
-                if (!int.TryParse(parts[2], out var count))
-                {
-                    Communicator.Print($"Invalid click count: {parts[2]}");
-                    return;
-                }
-
-                var isHQ = parts.Length > 3 && parts[3].Equals("hq", StringComparison.OrdinalIgnoreCase);
-                var autoOpen = Array.Exists(parts, p => p.Equals("open", StringComparison.OrdinalIgnoreCase));
-
-                uint recipeId = 0;
-                // Check if last arg is a recipe ID (number > 1000)
-                if (parts.Length > 3)
-                {
-                    var lastArg = parts[^1];
-                    if (uint.TryParse(lastArg, out var id) && id > 1000)
-                    {
-                        recipeId = id;
-                        autoOpen = true; // Implies open
-                    }
-                }
-
-                Crafting.CraftingGameInterop.DebugClickRecipeNote(index, count, isHQ, autoOpen, recipeId);
+            if (parts.Length < 3)
+            {
+                Communicator.Print("Usage: /gatherdebug recipenote <ingredientIndex> <clickCount> [hq] [open|recipeId]\n" +
+                    "Example: /gatherdebug recipenote 0 5 hq       (click ingredient 0, 5 times HQ)\n" +
+                    "Example: /gatherdebug recipenote 0 5 hq open  (open Recipe Note, then click)\n" +
+                    "Example: /gatherdebug recipenote 0 5 hq 30503 (open recipe 30503, then click)");
                 return;
+            }
+
+            if (!uint.TryParse(parts[1], out var index))
+            {
+                Communicator.Print($"Invalid ingredient index: {parts[1]}");
+                return;
+            }
+
+            if (!int.TryParse(parts[2], out var count))
+            {
+                Communicator.Print($"Invalid click count: {parts[2]}");
+                return;
+            }
+
+            var isHQ = parts.Length > 3 && parts[3].Equals("hq", StringComparison.OrdinalIgnoreCase);
+            var autoOpen = Array.Exists(parts, p => p.Equals("open", StringComparison.OrdinalIgnoreCase));
+
+            uint recipeId = 0;
+            // Check if last arg is a recipe ID (number > 1000)
+            if (parts.Length > 3)
+            {
+                var lastArg = parts[^1];
+                if (uint.TryParse(lastArg, out var id) && id > 1000)
+                {
+                    recipeId = id;
+                    autoOpen = true; // Implies open
+                }
+            }
+
+            Crafting.CraftingGameInterop.DebugClickRecipeNote(index, count, isHQ, autoOpen, recipeId);
+            return;
 
             case "wary":
-                Dalamud.ToastGui.ShowQuest("The fish have become wary of your presence. It might be time to shift your position...");
-                Communicator.Print("Debug: Triggered 'wary' quest toast [EN] (ID 5517)");
-                break;
+            Dalamud.ToastGui.ShowQuest("The fish have become wary of your presence. It might be time to shift your position...");
+            Communicator.Print("Debug: Triggered 'wary' quest toast [EN] (ID 5517)");
+            break;
             case "amiss":
-                Dalamud.ToastGui.ShowQuest("The fish sense something amiss. Perhaps it is time to try another location.");
-                Communicator.Print("Debug: Triggered 'amiss' quest toast [EN] (ID 3516)");
-                break;
+            Dalamud.ToastGui.ShowQuest("The fish sense something amiss. Perhaps it is time to try another location.");
+            Communicator.Print("Debug: Triggered 'amiss' quest toast [EN] (ID 3516)");
+            break;
             case "wary-de":
-                Dalamud.ToastGui.ShowQuest("Die Fische in der Umgebung sind auf dich aufmerksam geworden. Besser, du wechselst den Ort ...");
-                Communicator.Print("Debug: Triggered 'wary' quest toast [DE] (ID 5517)");
-                break;
+            Dalamud.ToastGui.ShowQuest("Die Fische in der Umgebung sind auf dich aufmerksam geworden. Besser, du wechselst den Ort ...");
+            Communicator.Print("Debug: Triggered 'wary' quest toast [DE] (ID 5517)");
+            break;
             case "amiss-de":
-                Dalamud.ToastGui.ShowQuest("Die Fische sind misstrauisch und kommen keinen Ilm näher. Versuch es lieber an einer anderen Stelle.");
-                Communicator.Print("Debug: Triggered 'amiss' quest toast [DE] (ID 3516)");
-                break;
+            Dalamud.ToastGui.ShowQuest("Die Fische sind misstrauisch und kommen keinen Ilm näher. Versuch es lieber an einer anderen Stelle.");
+            Communicator.Print("Debug: Triggered 'amiss' quest toast [DE] (ID 3516)");
+            break;
             case "wary-fr":
-                Dalamud.ToastGui.ShowQuest("Les poissons des environs commencent à se méfier de vous. Il est temps d'aller voir ailleurs...");
-                Communicator.Print("Debug: Triggered 'wary' quest toast [FR] (ID 5517)");
-                break;
+            Dalamud.ToastGui.ShowQuest("Les poissons des environs commencent à se méfier de vous. Il est temps d'aller voir ailleurs...");
+            Communicator.Print("Debug: Triggered 'wary' quest toast [FR] (ID 5517)");
+            break;
             case "amiss-fr":
-                Dalamud.ToastGui.ShowQuest("Les poissons sont devenus méfiants. Vous devriez aller pêcher dans un autre endroit.");
-                Communicator.Print("Debug: Triggered 'amiss' quest toast [FR] (ID 3516)");
-                break;
+            Dalamud.ToastGui.ShowQuest("Les poissons sont devenus méfiants. Vous devriez aller pêcher dans un autre endroit.");
+            Communicator.Print("Debug: Triggered 'amiss' quest toast [FR] (ID 3516)");
+            break;
             case "wary-jp":
-                Dalamud.ToastGui.ShowQuest("周辺の魚が警戒し始めている。そろそろ移動した方が良さそうだ……");
-                Communicator.Print("Debug: Triggered 'wary' quest toast [JP] (ID 5517)");
-                break;
+            Dalamud.ToastGui.ShowQuest("周辺の魚が警戒し始めている。そろそろ移動した方が良さそうだ……");
+            Communicator.Print("Debug: Triggered 'wary' quest toast [JP] (ID 5517)");
+            break;
             case "amiss-jp":
-                Dalamud.ToastGui.ShowQuest("魚たちに警戒されてしまったようだ……。少し場所を変えたほうがいいだろう。");
-                Communicator.Print("Debug: Triggered 'amiss' quest toast [JP] (ID 3516)");
-                break;
+            Dalamud.ToastGui.ShowQuest("魚たちに警戒されてしまったようだ……。少し場所を変えたほうがいいだろう。");
+            Communicator.Print("Debug: Triggered 'amiss' quest toast [JP] (ID 3516)");
+            break;
             case "repair":
-                Communicator.Print("[Debug] Forcing repair mode for testing...");
-                Crafting.CraftingGatherBridge.TestRepairSystem();
-                break;
+            Communicator.Print("[Debug] Forcing repair mode for testing...");
+            Crafting.CraftingGatherBridge.TestRepairSystem();
+            break;
             case "repairstop":
-                Communicator.Print("[Debug] Stopping repair test...");
-                Crafting.CraftingGatherBridge.StopQueue();
-                Crafting.CraftingTasks.StopNavigation();
-                break;
+            Communicator.Print("[Debug] Stopping repair test...");
+            Crafting.CraftingGatherBridge.StopQueue();
+            Crafting.CraftingTasks.StopNavigation();
+            break;
             case "repairnpcs":
-                var repairNPCs = Crafting.RepairNPCHelper.RepairNPCs;
-                if (repairNPCs.Count == 0)
+            var repairNPCs = Crafting.RepairNPCHelper.RepairNPCs;
+            if (repairNPCs.Count == 0)
+            {
+                Communicator.Print("[Debug] No repair NPCs found. Run /gatherdebug repairpopulate first.");
+            }
+            else
+            {
+                Communicator.Print($"[Debug] Found {repairNPCs.Count} repair NPCs:");
+                for (var npcIndex = 0; npcIndex < repairNPCs.Count && npcIndex < 10; npcIndex++)
                 {
-                    Communicator.Print("[Debug] No repair NPCs found. Run /gatherdebug repairpopulate first.");
+                    var npc = repairNPCs[npcIndex];
+                    var territorySheet = Dalamud.GameData.GetExcelSheet<Lumina.Excel.Sheets.TerritoryType>();
+                    var territory = territorySheet?.GetRow(npc.TerritoryType);
+                    var placeName = territory?.PlaceName.ValueNullable?.Name.ExtractText() ?? "Unknown";
+                    Communicator.Print($"  {npc.Name} - {placeName} ({npc.TerritoryType})");
                 }
-                else
+                if (repairNPCs.Count > 10)
                 {
-                    Communicator.Print($"[Debug] Found {repairNPCs.Count} repair NPCs:");
-                    for (var npcIndex = 0; npcIndex < repairNPCs.Count && npcIndex < 10; npcIndex++)
-                    {
-                        var npc = repairNPCs[npcIndex];
-                        var territorySheet = Dalamud.GameData.GetExcelSheet<Lumina.Excel.Sheets.TerritoryType>();
-                        var territory = territorySheet?.GetRow(npc.TerritoryType);
-                        var placeName = territory?.PlaceName.ValueNullable?.Name.ExtractText() ?? "Unknown";
-                        Communicator.Print($"  {npc.Name} - {placeName} ({npc.TerritoryType})");
-                    }
-                    if (repairNPCs.Count > 10)
-                    {
-                        Communicator.Print($"  ... and {repairNPCs.Count - 10} more");
-                    }
+                    Communicator.Print($"  ... and {repairNPCs.Count - 10} more");
                 }
-                break;
+            }
+            break;
             case "repairpopulate":
-                Communicator.Print("[Debug] Populating repair NPCs (this may take a moment)...");
-                System.Threading.Tasks.Task.Run(() =>
+            Communicator.Print("[Debug] Populating repair NPCs (this may take a moment)...");
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try
                 {
-                    try
-                    {
-                        Crafting.RepairNPCHelper.PopulateRepairNPCs();
-                        Communicator.Print($"[Debug] Populated {Crafting.RepairNPCHelper.RepairNPCs.Count} repair NPCs");
-                    }
-                    catch (Exception ex)
-                    {
-                        Communicator.Print($"[Debug] Error: {ex.Message}");
-                    }
-                });
-                break;
+                    Crafting.RepairNPCHelper.PopulateRepairNPCs();
+                    Communicator.Print($"[Debug] Populated {Crafting.RepairNPCHelper.RepairNPCs.Count} repair NPCs");
+                }
+                catch (Exception ex)
+                {
+                    Communicator.Print($"[Debug] Error: {ex.Message}");
+                }
+            });
+            break;
             default:
-                DebugMode = !DebugMode;
-                break;
+            DebugMode = !DebugMode;
+            break;
         }
     }
 }

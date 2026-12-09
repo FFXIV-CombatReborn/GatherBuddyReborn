@@ -1,4 +1,5 @@
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using FFXIVClientStructs.FFXIV.Component.GUI;
 using GatherBuddy.AutoGather.Collectables;
 using GatherBuddy.Automation;
 using GatherBuddy.Plugin;
@@ -117,9 +118,9 @@ public sealed class VendorPurchaseManager : IDisposable
         {
             1027998 or 1027538 => AreShadowbringersCityGemstoneTradersUnlocked(),
             1037055 or 1037304 => AreAllAchievementsCompleted(EndwalkerSharedFateRank3Achievements),
-            1038004            => IsQuestCompleted(69995),
+            1038004 => IsQuestCompleted(69995),
             1048383 or 1049082 => AreAllAchievementsCompleted(DawntrailSharedFateRank4Achievements),
-            _                  => true,
+            _ => true,
         };
 
     private static unsafe bool AreShadowbringersCityGemstoneTradersUnlocked()
@@ -283,20 +284,20 @@ public sealed class VendorPurchaseManager : IDisposable
             switch (_state)
             {
                 case State.WaitingForNavigation:
-                    UpdateWaitingForNavigation();
-                    break;
+                UpdateWaitingForNavigation();
+                break;
                 case State.OpeningShop:
-                    UpdateOpeningShop();
-                    break;
+                UpdateOpeningShop();
+                break;
                 case State.PurchasingItem:
-                    UpdatePurchasingItem();
-                    break;
+                UpdatePurchasingItem();
+                break;
                 case State.ConfirmingPurchase:
-                    UpdateConfirmingPurchase();
-                    break;
+                UpdateConfirmingPurchase();
+                break;
                 case State.WaitingForPurchaseComplete:
-                    UpdateWaitingForPurchaseComplete();
-                    break;
+                UpdateWaitingForPurchaseComplete();
+                break;
             }
         }
         catch (Exception ex)
@@ -665,7 +666,14 @@ public sealed class VendorPurchaseManager : IDisposable
         }
 
         _ownedCountBeforePurchase = CountItemOnCharacter(_request.ItemId);
-        Callback.Fire(shop, true, 0, targetItem.Index, _currentBatchQuantity, 0);
+        var values = stackalloc AtkValue[]
+        {
+            new() { Type = AtkValueType.Int, Int = 0 },
+            new() { Type = AtkValueType.Int, Int = (int)targetItem.Index },
+            new() { Type = AtkValueType.Int, Int = (int)_currentBatchQuantity },
+            default,
+        };
+        shop->FireCallback(4, values, true);
 
         _state = State.ConfirmingPurchase;
         _stateStartTime = DateTime.UtcNow;

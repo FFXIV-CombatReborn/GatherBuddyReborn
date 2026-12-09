@@ -81,37 +81,37 @@ public static class CraftingTimeEstimator
         switch (effectiveSolverMode)
         {
             case VulcanSolverMode.PureRaphael:
-                return ResolveRaphaelActionCount(craft);
+            return ResolveRaphaelActionCount(craft);
             case VulcanSolverMode.StandardSolver:
-                if (SupportsStandardSolver(craft))
-                {
-                    return ResolveSimulatedActionCount(
-                        $"standard/{BuildCraftStateKey(craft)}/{BuildStandardSolverConfigKey()}",
-                        craft,
-                        () => new StandardSolver(GatherBuddy.Config.StandardSolverConfig));
-                }
+            if (SupportsStandardSolver(craft))
+            {
+                return ResolveSimulatedActionCount(
+                    $"standard/{BuildCraftStateKey(craft)}/{BuildStandardSolverConfigKey()}",
+                    craft,
+                    () => new StandardSolver(GatherBuddy.Config.StandardSolverConfig));
+            }
 
-                if (SupportsProgressOnlySolver(craft))
-                {
-                    return ResolveSimulatedActionCount(
-                        $"progress/{BuildCraftStateKey(craft)}",
-                        craft,
-                        () => new ProgressOnlySolver());
-                }
+            if (SupportsProgressOnlySolver(craft))
+            {
+                return ResolveSimulatedActionCount(
+                    $"progress/{BuildCraftStateKey(craft)}",
+                    craft,
+                    () => new ProgressOnlySolver());
+            }
 
-                return DefaultActionCount;
+            return DefaultActionCount;
             case VulcanSolverMode.ProgressOnly:
-                if (SupportsProgressOnlySolver(craft))
-                {
-                    return ResolveSimulatedActionCount(
-                        $"progress/{BuildCraftStateKey(craft)}",
-                        craft,
-                        () => new ProgressOnlySolver());
-                }
+            if (SupportsProgressOnlySolver(craft))
+            {
+                return ResolveSimulatedActionCount(
+                    $"progress/{BuildCraftStateKey(craft)}",
+                    craft,
+                    () => new ProgressOnlySolver());
+            }
 
-                return DefaultActionCount;
+            return DefaultActionCount;
             default:
-                return DefaultActionCount;
+            return DefaultActionCount;
         }
     }
 
@@ -200,41 +200,41 @@ public static class CraftingTimeEstimator
         switch (effectiveSolverMode)
         {
             case VulcanSolverMode.PureRaphael:
-                if (TryGetRaphaelSolution(craft, out var raphaelSolution))
-                {
-                    fallbackKey = $"raphael/{raphaelSolution.Key}/{raphaelSolution.GeneratedAt.Ticks}";
-                    return new RaphaelMacroSolver(raphaelSolution, craft);
-                }
+            if (TryGetRaphaelSolution(craft, out var raphaelSolution))
+            {
+                fallbackKey = $"raphael/{raphaelSolution.Key}/{raphaelSolution.GeneratedAt.Ticks}";
+                return new RaphaelMacroSolver(raphaelSolution, craft);
+            }
 
-                fallbackKey = "raphael/pending";
-                return null;
+            fallbackKey = "raphael/pending";
+            return null;
             case VulcanSolverMode.StandardSolver:
-                if (SupportsStandardSolver(craft))
-                {
-                    fallbackKey = $"standard/{BuildStandardSolverConfigKey()}";
-                    return new StandardSolver(GatherBuddy.Config.StandardSolverConfig);
-                }
+            if (SupportsStandardSolver(craft))
+            {
+                fallbackKey = $"standard/{BuildStandardSolverConfigKey()}";
+                return new StandardSolver(GatherBuddy.Config.StandardSolverConfig);
+            }
 
-                if (SupportsProgressOnlySolver(craft))
-                {
-                    fallbackKey = "progress";
-                    return new ProgressOnlySolver();
-                }
+            if (SupportsProgressOnlySolver(craft))
+            {
+                fallbackKey = "progress";
+                return new ProgressOnlySolver();
+            }
 
-                fallbackKey = "none";
-                return null;
+            fallbackKey = "none";
+            return null;
             case VulcanSolverMode.ProgressOnly:
-                if (SupportsProgressOnlySolver(craft))
-                {
-                    fallbackKey = "progress";
-                    return new ProgressOnlySolver();
-                }
+            if (SupportsProgressOnlySolver(craft))
+            {
+                fallbackKey = "progress";
+                return new ProgressOnlySolver();
+            }
 
-                fallbackKey = "none";
-                return null;
+            fallbackKey = "none";
+            return null;
             default:
-                fallbackKey = "none";
-                return null;
+            fallbackKey = "none";
+            return null;
         }
     }
 

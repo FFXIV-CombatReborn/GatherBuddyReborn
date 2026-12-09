@@ -189,25 +189,25 @@ public class FishingSpot : IComparable<FishingSpot>, ILocation
                     return name + $" ({missionRow:D5})";
                 }
             case 10_096:
-                return $"{name} (00544)";
+            return $"{name} (00544)";
             case > 10_107 and < 10_136:
-                return $"{name} ({spot.RowId - 10_108 + 965:D5})";
+            return $"{name} ({spot.RowId - 10_108 + 965:D5})";
             case > 10_136 and < 10_145:
-                return $"{name} ({spot.RowId - 10_137 + 993:D5})";
+            return $"{name} ({spot.RowId - 10_137 + 993:D5})";
             case > 10_146 and < 10_153:
-                return $"{name} ({spot.RowId - 10_147 + 1001:D5})";
+            return $"{name} ({spot.RowId - 10_147 + 1001:D5})";
             case > 10_152 and < 10_156:
-                return $"{name} ({spot.RowId - 10_153 + 1037:D5})";
+            return $"{name} ({spot.RowId - 10_153 + 1037:D5})";
 
             case > 10_162 and < 10_191:
-                return $"{name} ({spot.RowId - 10_163 + 1320:D5})";
+            return $"{name} ({spot.RowId - 10_163 + 1320:D5})";
             case > 10_190 and < 10_193:
-                return $"{name} ({spot.RowId - 10_191 + 1368:D5})";
+            return $"{name} ({spot.RowId - 10_191 + 1368:D5})";
 
             case > 10_200 and < 10_229:
-                return $"{name} ({spot.RowId - 10_201 + 1650:D5})";
+            return $"{name} ({spot.RowId - 10_201 + 1650:D5})";
             case > 10_228 and < 10_231:
-                return $"{name} ({spot.RowId - 10_229 + 1698:D5})";
+            return $"{name} ({spot.RowId - 10_229 + 1698:D5})";
         }
 
         return name;

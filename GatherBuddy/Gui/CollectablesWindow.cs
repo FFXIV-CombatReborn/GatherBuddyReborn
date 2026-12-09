@@ -60,14 +60,14 @@ public sealed class CollectablesWindow : M3PanelWindow
         switch (index)
         {
             case 0:
-                _openSetupGuide = true;
-                break;
+            _openSetupGuide = true;
+            break;
             case 1:
-                GatherBuddy.VulcanWindow?.RestoreWindow();
-                break;
+            GatherBuddy.VulcanWindow?.RestoreWindow();
+            break;
             case 2:
-                GatherBuddy.VendorBuyListWindow?.Open();
-                break;
+            GatherBuddy.VendorBuyListWindow?.Open();
+            break;
         }
     }
 
@@ -386,11 +386,11 @@ public sealed class CollectablesWindow : M3PanelWindow
         switch (pressed)
         {
             case 0:
-                GatherBuddy.VulcanWindow?.RestoreWindow();
-                break;
+            GatherBuddy.VulcanWindow?.RestoreWindow();
+            break;
             case 1:
-                GatherBuddy.VendorBuyListWindow?.Open();
-                break;
+            GatherBuddy.VendorBuyListWindow?.Open();
+            break;
         }
     }
 

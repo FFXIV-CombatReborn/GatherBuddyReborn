@@ -712,25 +712,25 @@ public partial class VulcanWindow
                     break;
                 }
             case VendorShopType.GrandCompanySeals:
-                foreach (var entry in VendorShopResolver.GcShopEntries)
+            foreach (var entry in VendorShopResolver.GcShopEntries)
+            {
+                if (VendorShopResolver.MatchesCurrentGrandCompany(entry))
                 {
-                    if (VendorShopResolver.MatchesCurrentGrandCompany(entry))
-                    {
-                        yield return entry;
-                    }
+                    yield return entry;
                 }
+            }
 
-                break;
+            break;
             case VendorShopType.SpecialCurrency:
-                foreach (var entry in VendorShopResolver.SpecialShopEntries)
+            foreach (var entry in VendorShopResolver.SpecialShopEntries)
+            {
+                if (_vendorSelectedGroup == null || entry.Group == _vendorSelectedGroup)
                 {
-                    if (_vendorSelectedGroup == null || entry.Group == _vendorSelectedGroup)
-                    {
-                        yield return entry;
-                    }
+                    yield return entry;
                 }
+            }
 
-                break;
+            break;
         }
     }
 
@@ -761,60 +761,60 @@ public partial class VulcanWindow
         switch (column)
         {
             case VendorSortColumn.Cost:
-                order = first.Row.Entry.Cost.CompareTo(second.Row.Entry.Cost);
-                if (order == 0)
-                {
-                    order = StringComparer.OrdinalIgnoreCase.Compare(lhs.Row.Entry.ItemName, rhs.Row.Entry.ItemName);
-                }
+            order = first.Row.Entry.Cost.CompareTo(second.Row.Entry.Cost);
+            if (order == 0)
+            {
+                order = StringComparer.OrdinalIgnoreCase.Compare(lhs.Row.Entry.ItemName, rhs.Row.Entry.ItemName);
+            }
 
-                break;
+            break;
             case VendorSortColumn.Currency:
-                order = StringComparer.OrdinalIgnoreCase.Compare(first.Text, second.Text);
-                if (order == 0)
-                {
-                    order = lhs.Row.Entry.Cost.CompareTo(rhs.Row.Entry.Cost);
-                }
+            order = StringComparer.OrdinalIgnoreCase.Compare(first.Text, second.Text);
+            if (order == 0)
+            {
+                order = lhs.Row.Entry.Cost.CompareTo(rhs.Row.Entry.Cost);
+            }
 
-                if (order == 0)
-                {
-                    order = StringComparer.OrdinalIgnoreCase.Compare(lhs.Row.Entry.ItemName, rhs.Row.Entry.ItemName);
-                }
+            if (order == 0)
+            {
+                order = StringComparer.OrdinalIgnoreCase.Compare(lhs.Row.Entry.ItemName, rhs.Row.Entry.ItemName);
+            }
 
-                break;
+            break;
             case VendorSortColumn.Vendor:
-                order = StringComparer.OrdinalIgnoreCase.Compare(first.Text, second.Text);
-                if (order == 0)
-                {
-                    order = StringComparer.OrdinalIgnoreCase.Compare(lhs.Row.Entry.ItemName, rhs.Row.Entry.ItemName);
-                }
+            order = StringComparer.OrdinalIgnoreCase.Compare(first.Text, second.Text);
+            if (order == 0)
+            {
+                order = StringComparer.OrdinalIgnoreCase.Compare(lhs.Row.Entry.ItemName, rhs.Row.Entry.ItemName);
+            }
 
-                break;
+            break;
             case VendorSortColumn.Location:
-                order = lhs.LocationMissing.CompareTo(rhs.LocationMissing);
-                if (order == 0)
-                {
-                    order = first.OtherTerritory.CompareTo(second.OtherTerritory);
-                }
+            order = lhs.LocationMissing.CompareTo(rhs.LocationMissing);
+            if (order == 0)
+            {
+                order = first.OtherTerritory.CompareTo(second.OtherTerritory);
+            }
 
-                if (order == 0)
-                {
-                    order = StringComparer.OrdinalIgnoreCase.Compare(first.Text, second.Text);
-                }
+            if (order == 0)
+            {
+                order = StringComparer.OrdinalIgnoreCase.Compare(first.Text, second.Text);
+            }
 
-                if (order == 0)
-                {
-                    order = StringComparer.OrdinalIgnoreCase.Compare(lhs.Row.Entry.ItemName, rhs.Row.Entry.ItemName);
-                }
+            if (order == 0)
+            {
+                order = StringComparer.OrdinalIgnoreCase.Compare(lhs.Row.Entry.ItemName, rhs.Row.Entry.ItemName);
+            }
 
-                break;
+            break;
             default:
-                order = StringComparer.OrdinalIgnoreCase.Compare(first.Row.Entry.ItemName, second.Row.Entry.ItemName);
-                if (order == 0)
-                {
-                    order = lhs.Row.Entry.Cost.CompareTo(rhs.Row.Entry.Cost);
-                }
+            order = StringComparer.OrdinalIgnoreCase.Compare(first.Row.Entry.ItemName, second.Row.Entry.ItemName);
+            if (order == 0)
+            {
+                order = lhs.Row.Entry.Cost.CompareTo(rhs.Row.Entry.Cost);
+            }
 
-                break;
+            break;
         }
 
         return order != 0 ? order : lhs.Index.CompareTo(rhs.Index);

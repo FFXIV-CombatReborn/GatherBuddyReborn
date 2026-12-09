@@ -156,11 +156,11 @@ public sealed partial class VendorBuyListWindow : M3PanelWindow
         switch (index)
         {
             case 0:
-                GatherBuddy.VulcanWindow?.OpenToVendors();
-                break;
+            GatherBuddy.VulcanWindow?.OpenToVendors();
+            break;
             case 1:
-                GatherBuddy.CollectablesWindow?.Open();
-                break;
+            GatherBuddy.CollectablesWindow?.Open();
+            break;
         }
     }
 

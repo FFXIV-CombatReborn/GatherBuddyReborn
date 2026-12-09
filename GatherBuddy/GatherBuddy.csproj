@@ -22,7 +22,7 @@
     <Platforms>x64</Platforms>
     <Name>GatherBuddy Reborn</Name>
     <Author>The Combat Reborn Team</Author>
-    <Description>Adds commands to simplify gathering by finding nodes and fish and their locations via item name and a UI to keep track of special uptime and weather conditions. Also automatically gathers items based on these conditions using lists that you specify. Automated gathering requires vnavmesh.</Description>
+    <Description>Adds commands to simplify gathering by finding nodes and fish and their locations via item name and a UI to keep track of special uptime and weather conditions. Also automatically gathers items based on these conditions using lists that you specify. Automated gathering requires NavReborn or vnavmesh.</Description>
     <Punchline>Simplify Gathering and Fishing to the extreme.</Punchline>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
 	</PropertyGroup>

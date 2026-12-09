@@ -1,6 +1,5 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using GatherBuddy.AutoGather.Extensions;
 using GatherBuddy.AutoGather.Helpers;
 using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Classes;
@@ -15,7 +14,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -25,11 +23,6 @@ namespace GatherBuddy.Gui;
 
 public partial class Interface
 {
-    private record class AutoGatherListsDragDropData(AutoGatherList List, IGatherable Item, int ItemIdx)
-    {
-        public static string Label => "AutoGatherListItem";
-    }
-
     private class AutoGatherListsCache : IDisposable
     {
         public AutoGatherListsCache()
@@ -148,7 +141,8 @@ public partial class Interface
         public int NewGatherableIdx;
         public string ItemFilter = string.Empty;
         public AutoGatherList? ItemFilterList;
-        public uint ActiveQuantityInputId;
+        public AutoGatherList? ExcludedList;
+        public int ExcludedListCount = -1;
     }
 
     private readonly AutoGatherListsCache _autoGatherListsCache;
@@ -156,10 +150,11 @@ public partial class Interface
     public AutoGatherList? CurrentAutoGatherList
         => _autoGatherListsCache.Selector.Selected;
 
+    public void SelectAutoGatherList(AutoGatherList? list)
+        => _autoGatherListsCache.Selector.Select(list);
+
     public static CraftingListDefinition? CurrentCraftingList
         => _plugin._vulcanWindow?.CurrentCraftingList;
-
-    private static readonly string[] AutoGatherItemColumns = ["##drag", "##delete", "On", "Item", "Have", "Want", "Location"];
 
     private void DrawAutoGatherListsLine()
     {
@@ -222,6 +217,8 @@ public partial class Interface
         {
             OpenDiscord();
         }
+
+        GatherBuddy.VulcanGatherPanel?.DrawQuickSettingsButton();
     }
 
     private static void ImportTeamCraftList(AutoGatherList list)
@@ -318,6 +315,10 @@ public partial class Interface
 
             M3Snackbar.Show(added == 0 ? "No gatherable items were found in your clipboard." : $"Added {added} items from TeamCraft.",
                 severity: added == 0 ? M3Severity.Warning : M3Severity.Neutral);
+            if (added > 0)
+            {
+                GatherBuddy.VulcanGatherPanel?.InvalidateCache();
+            }
         }
         catch (Exception e)
         {
@@ -371,11 +372,13 @@ public partial class Interface
             "Remove enabled items from this list once your inventory reaches their quantity.",
             list.RemoveCompletedItems, v => _plugin.AutoGatherListsManager.SetRemoveCompletedItems(list, v));
 
+        ImGui.Dummy(new Vector2(0, M3.Space1));
+        GatherBuddy.VulcanGatherPanel?.DrawRequirementsStrip(list.Items);
+
         if (!ReferenceEquals(_autoGatherListsCache.ItemFilterList, list))
         {
             _autoGatherListsCache.ItemFilterList = list;
             _autoGatherListsCache.ItemFilter = string.Empty;
-            _autoGatherListsCache.ActiveQuantityInputId = 0;
         }
 
         ImGui.Dummy(new Vector2(0, M3.Space1));
@@ -387,19 +390,28 @@ public partial class Interface
 
         M3Tooltip.Hovered("Filter items by name. Reordering is off while a search is active.");
 
-        var filterKeywords = _autoGatherListsCache.ItemFilter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var filteringItems = filterKeywords.Length > 0;
+        var filteringItems = !string.IsNullOrWhiteSpace(_autoGatherListsCache.ItemFilter);
         var visibleItemIndices = new List<int>(list.Items.Count);
-        for (var i = 0; i < list.Items.Count; ++i)
+        if (!filteringItems)
         {
-            var itemName = list.Items[i].Name[GatherBuddy.Language].ToString();
-            if (Array.TrueForAll(filterKeywords, keyword => itemName.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+            for (var i = 0; i < list.Items.Count; ++i)
             {
                 visibleItemIndices.Add(i);
             }
         }
+        else
+        {
+            var filterKeywords = _autoGatherListsCache.ItemFilter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            for (var i = 0; i < list.Items.Count; ++i)
+            {
+                var itemName = list.Items[i].Name[GatherBuddy.Language].ToString();
+                if (Array.TrueForAll(filterKeywords, keyword => itemName.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+                {
+                    visibleItemIndices.Add(i);
+                }
+            }
+        }
 
-        var visibleItems = visibleItemIndices.ConvertAll(index => list.Items[index]);
         var rowTop = ImGui.GetItemRectMin().Y;
         var rowHeight = ImGui.GetItemRectSize().Y;
 
@@ -410,257 +422,78 @@ public partial class Interface
         }
 
         SameRow(M3Widgets.IconButtonSize);
-        if (M3Widgets.IconButton("##enableVisible", FontAwesomeIcon.Check, "Enable the items shown", enabled: visibleItems.Count > 0))
+        if (M3Widgets.IconButton("##enableVisible", FontAwesomeIcon.Check, "Enable the items shown", enabled: visibleItemIndices.Count > 0))
         {
+            var visibleItems = visibleItemIndices.ConvertAll(index => list.Items[index]);
             _plugin.AutoGatherListsManager.ChangeEnabled(list, visibleItems, true);
+            GatherBuddy.VulcanGatherPanel?.InvalidateCache();
         }
 
         SameRow(M3Widgets.IconButtonSize);
-        if (M3Widgets.IconButton("##disableVisible", FontAwesomeIcon.Ban, "Disable the items shown", enabled: visibleItems.Count > 0))
+        if (M3Widgets.IconButton("##disableVisible", FontAwesomeIcon.Ban, "Disable the items shown", enabled: visibleItemIndices.Count > 0))
         {
+            var visibleItems = visibleItemIndices.ConvertAll(index => list.Items[index]);
             _plugin.AutoGatherListsManager.ChangeEnabled(list, visibleItems, false);
+            GatherBuddy.VulcanGatherPanel?.InvalidateCache();
         }
 
         SameRow(ImGui.GetTextLineHeight());
-        M3Text.Draw(filteringItems ? $"{visibleItems.Count} of {list.Items.Count} items" : $"{list.Items.Count} items", M3TextStyle.Muted);
+        M3Text.Draw(filteringItems ? $"{visibleItemIndices.Count} of {list.Items.Count} items" : $"{list.Items.Count} items", M3TextStyle.Muted);
 
-        var excludedGatherables = new List<IGatherable>(list.Items.Count);
-        foreach (var listItem in list.Items)
+        if (!ReferenceEquals(_autoGatherListsCache.ExcludedList, list) || _autoGatherListsCache.ExcludedListCount != list.Items.Count)
         {
-            if (listItem is Gatherable)
+            var excludedGatherables = new List<IGatherable>(list.Items.Count);
+            foreach (var listItem in list.Items)
             {
-                excludedGatherables.Add(listItem);
+                if (listItem is Gatherable)
+                {
+                    excludedGatherables.Add(listItem);
+                }
             }
+
+            _autoGatherListsCache.SetExcludedGatherbales(excludedGatherables);
+            _autoGatherListsCache.ExcludedList = list;
+            _autoGatherListsCache.ExcludedListCount = list.Items.Count;
         }
 
-        _autoGatherListsCache.SetExcludedGatherbales(excludedGatherables);
-        DrawAutoGatherItemTable(list, visibleItemIndices, filteringItems);
+        var gatherables = _autoGatherListsCache.FilteredGatherables;
+        var addRow = new Ui.Row(M3Widgets.ComboHeight);
+        addRow.Place(ImGui.GetFrameHeight());
+        if (M3Widgets.IconButton("##add", FontAwesomeIcon.Plus, "Add the chosen item at the end of the list", M3ButtonStyle.Tonal,
+                diameter: ImGui.GetFrameHeight(), enabled: _autoGatherListsCache.NewGatherableIdx < gatherables.Count))
+        {
+            _plugin.AutoGatherListsManager.AddItem(list, gatherables[_autoGatherListsCache.NewGatherableIdx]);
+            GatherBuddy.VulcanGatherPanel?.InvalidateCache();
+        }
+
+        addRow.Next(M3Widgets.ComboHeight, M3.Space1);
+        var idx = _autoGatherListsCache.NewGatherableIdx;
+        if (DrawFilteredGatherableCombo("##newItem", ref idx, "Add an item", SetInputWidth * 1.25f))
+        {
+            _autoGatherListsCache.NewGatherableIdx = idx;
+            _plugin.AutoGatherListsManager.AddItem(list, gatherables[idx]);
+            GatherBuddy.VulcanGatherPanel?.InvalidateCache();
+        }
+
+        var sortByRegion = GatherBuddy.Config.AutoGatherConfig.SortByRegion;
+        addRow.Next(M3Widgets.ButtonHeight, M3.Space2);
+        if (M3Widgets.Button("##sortByRegion", "Sort by region",
+                sortByRegion ? M3ButtonStyle.Tonal : M3ButtonStyle.Outlined, FontAwesomeIcon.MapMarkedAlt,
+                tooltip: "Group items into collapsible region/zone sections. When off, shows all items together."))
+        {
+            GatherBuddy.Config.AutoGatherConfig.SortByRegion = !sortByRegion;
+            GatherBuddy.Config.Save();
+            GatherBuddy.VulcanGatherPanel?.InvalidateCache();
+        }
+
+        ImGui.Dummy(new Vector2(0, M3.Space1));
+        GatherBuddy.VulcanGatherPanel?.DrawDetailedItemTable(list, visibleItemIndices, _autoGatherListsCache.ItemFilter);
     }
 
     private bool DrawFilteredGatherableCombo(string id, ref int index, string emptyText, float width)
     {
         var gatherables = _autoGatherListsCache.FilteredGatherables;
         return M3Widgets.Combo(id, ref index, gatherables.Count, i => gatherables[i].Name[GatherBuddy.Language], width, emptyText, true);
-    }
-
-    private void DrawAutoGatherItemTable(AutoGatherList list, List<int> visibleItemIndices, bool filteringItems)
-    {
-        var gatherables = _autoGatherListsCache.FilteredGatherables;
-        int changeIndex = -1, changeItemIndex = -1, deleteIndex = -1;
-        var comboWidth = SetInputWidth * 1.25f;
-        var rowHeight = M3Widgets.NumberFieldHeight;
-
-        using (var style = M3Table.PushStyle())
-        {
-            var haveWidth = MathF.Ceiling(M3Text.Measure("Have", M3TextStyle.Label).X);
-            var wantWidth = MathF.Max(MathF.Ceiling(M3Text.Measure("Want", M3TextStyle.Label).X), M3Widgets.NumberFieldWidth(true));
-            var haveTexts = new string[visibleItemIndices.Count];
-            var quantities = new int[visibleItemIndices.Count];
-            for (var rowIdx = 0; rowIdx < visibleItemIndices.Count; ++rowIdx)
-            {
-                var rowItem = list.Items[visibleItemIndices[rowIdx]];
-                var haveText = rowItem.GetTotalCount(list.UsesRetainerInventory).ToString("N0");
-                haveTexts[rowIdx] = haveText;
-                haveWidth = MathF.Max(haveWidth, MathF.Ceiling(ImGui.CalcTextSize(haveText).X));
-
-                var rowQuantity = list.Quantities.TryGetValue(rowItem, out var q) ? (int)q : 1;
-                quantities[rowIdx] = rowQuantity;
-                wantWidth = MathF.Max(wantWidth, M3Widgets.NumberFieldWidth(rowQuantity.ToString(CultureInfo.InvariantCulture), true));
-            }
-
-            wantWidth = MathF.Ceiling(Ui.ActiveNumberFieldWidth(ref _autoGatherListsCache.ActiveQuantityInputId, wantWidth, true));
-
-            using (var table = ImRaii.Table("##autoGatherItems", AutoGatherItemColumns.Length,
-                       ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.PadOuterX | ImGuiTableFlags.ScrollX))
-            {
-                if (table)
-                {
-                    foreach (var column in AutoGatherItemColumns)
-                    {
-                        ImGui.TableSetupColumn(column);
-                    }
-
-                    var headerHeight = list.Items.Count > 0 ? M3Widgets.CheckboxHitSize().Y : 0f;
-                    ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
-                    foreach (var column in AutoGatherItemColumns)
-                    {
-                        ImGui.TableNextColumn();
-                        if (column == "On" && list.Items.Count > 0)
-                        {
-                            var allEnabled = true;
-                            var anyEnabled = false;
-                            foreach (var listItem in list.Items)
-                            {
-                                if (list.EnabledItems[listItem])
-                                {
-                                    anyEnabled = true;
-                                }
-                                else
-                                {
-                                    allEnabled = false;
-                                }
-                            }
-
-                            if (M3Widgets.Checkbox("##allEnabled", ref allEnabled, mixed: !allEnabled && anyEnabled))
-                            {
-                                _plugin.AutoGatherListsManager.ChangeEnabled(list, [.. list.Items], allEnabled);
-                            }
-
-                            M3Tooltip.Hovered((allEnabled ? "Disable" : "Enable") + " all items in the list");
-                        }
-                        else if (!column.StartsWith("##"))
-                        {
-                            Ui.TableHeader(column, headerHeight);
-                        }
-                    }
-
-                    for (var rowIdx = 0; rowIdx < visibleItemIndices.Count; ++rowIdx)
-                    {
-                        var i = visibleItemIndices[rowIdx];
-                        var item = list.Items[i];
-                        using var id = ImRaii.PushId((int)item.ItemId);
-
-                        ImGui.TableNextColumn();
-                        DrawAutoGatherItemHandle(list, item, i, filteringItems, rowHeight);
-
-                        ImGui.TableNextColumn();
-                        Ui.CenterInRow(rowHeight, ImGui.GetFrameHeight());
-                        if (M3Widgets.IconButton("##delete", FontAwesomeIcon.Trash, "Remove this item from the list", diameter: ImGui.GetFrameHeight()))
-                        {
-                            deleteIndex = i;
-                        }
-
-                        ImGui.TableNextColumn();
-                        Ui.CenterInRow(rowHeight, M3Widgets.CheckboxHitSize().Y);
-                        var enabled = list.EnabledItems[item];
-                        if (M3Widgets.Checkbox("##enabled", ref enabled))
-                        {
-                            _plugin.AutoGatherListsManager.ChangeEnabled(list, item, enabled);
-                        }
-
-                        ImGui.TableNextColumn();
-                        Ui.CenterInRow(rowHeight, M3Widgets.ComboHeight);
-                        var newIdx = -1;
-                        if (DrawFilteredGatherableCombo("##item", ref newIdx, item.Name[GatherBuddy.Language], comboWidth) && newIdx >= 0)
-                        {
-                            changeIndex = i;
-                            changeItemIndex = newIdx;
-                        }
-
-                        ImGui.TableNextColumn();
-                        Ui.RightAlignedFixed(haveTexts[rowIdx], haveWidth, rowHeight);
-                        M3Tooltip.Hovered(list.UsesRetainerInventory ? "In your inventory and retainers" : "In your inventory");
-
-                        ImGui.TableNextColumn();
-                        var quantity = quantities[rowIdx];
-                        var prevActiveId = ImGuiP.GetActiveID();
-                        if (M3Widgets.NumberField("##quantity", ref quantity, wantWidth, 1, 1, int.MaxValue))
-                        {
-                            _plugin.AutoGatherListsManager.ChangeQuantity(list, item, (uint)Math.Max(1, quantity));
-                        }
-
-                        Ui.TrackActiveInput(ref _autoGatherListsCache.ActiveQuantityInputId, prevActiveId);
-
-                        ImGui.TableNextColumn();
-                        Ui.CenterInRow(rowHeight, M3Widgets.ComboHeight);
-                        if (DrawLocationInput(item, list.PreferredLocations.GetValueOrDefault(item), out var newLoc))
-                        {
-                            _plugin.AutoGatherListsManager.ChangePreferredLocation(list, item, newLoc);
-                        }
-                    }
-
-                    using var addId = ImRaii.PushId(-1);
-                    ImGui.TableNextColumn();
-                    ImGui.TableNextColumn();
-                    Ui.CenterInRow(M3Widgets.ComboHeight, ImGui.GetFrameHeight());
-                    if (M3Widgets.IconButton("##add", FontAwesomeIcon.Plus, "Add the chosen item at the end of the list", M3ButtonStyle.Tonal,
-                            diameter: ImGui.GetFrameHeight(), enabled: _autoGatherListsCache.NewGatherableIdx < gatherables.Count))
-                    {
-                        _plugin.AutoGatherListsManager.AddItem(list, gatherables[_autoGatherListsCache.NewGatherableIdx]);
-                    }
-
-                    ImGui.TableNextColumn();
-                    ImGui.TableNextColumn();
-                    var idx = _autoGatherListsCache.NewGatherableIdx;
-                    if (DrawFilteredGatherableCombo("##newItem", ref idx, "Add an item", comboWidth))
-                    {
-                        _autoGatherListsCache.NewGatherableIdx = idx;
-                        _plugin.AutoGatherListsManager.AddItem(list, gatherables[idx]);
-                    }
-
-                    ImGui.TableNextColumn();
-                    ImGui.Dummy(new Vector2(haveWidth, 0f));
-
-                    ImGui.TableNextColumn();
-                    ImGui.Dummy(new Vector2(wantWidth, 0f));
-                }
-            }
-        }
-
-        if (visibleItemIndices.Count == 0 && list.Items.Count > 0)
-        {
-            M3Text.Draw("No items match the search.", M3TextStyle.Faint);
-        }
-
-        if (deleteIndex >= 0)
-        {
-            _plugin.AutoGatherListsManager.RemoveItem(list, deleteIndex);
-        }
-
-        if (changeIndex >= 0)
-        {
-            _plugin.AutoGatherListsManager.ChangeItem(list, gatherables[changeItemIndex], changeIndex);
-        }
-    }
-
-    private void DrawAutoGatherItemHandle(AutoGatherList list, IGatherable item, int index, bool filteringItems, float height)
-    {
-        var size = new Vector2(M3Draw.MeasureIcon(FontAwesomeIcon.GripVertical).X + M3.Space2, height);
-        var min = ImGui.GetCursorScreenPos();
-        ImGui.InvisibleButton("##handle", size);
-        var hovered = ImGui.IsItemHovered();
-        M3Draw.IconCentered(ImGui.GetWindowDrawList(), FontAwesomeIcon.GripVertical, min, min + size,
-            filteringItems ? M3Text.ColorOf(M3TextStyle.Faint) : hovered ? M3.Scheme.OnSurface : M3.Scheme.OnSurfaceVariant);
-        if (filteringItems)
-        {
-            M3Tooltip.Hovered("Clear the search to reorder items.");
-            return;
-        }
-
-        if (hovered)
-        {
-            ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNs);
-        }
-
-        using (var source = ImRaii.DragDropSource())
-        {
-            if (source.Success)
-            {
-                _autoGatherListsCache.Selector.DragDropItem = new AutoGatherListsDragDropData(list, item, index);
-                ImGui.SetDragDropPayload(AutoGatherListsDragDropData.Label, []);
-                ImGui.TextUnformatted(item.Name[GatherBuddy.Language]);
-            }
-        }
-
-        using var target = ImRaii.DragDropTarget();
-        var dragDropData = _autoGatherListsCache.Selector.DragDropItem;
-        if (target.Success && !ImGui.AcceptDragDropPayload(AutoGatherListsDragDropData.Label).IsNull && dragDropData != null)
-        {
-            _plugin.AutoGatherListsManager.MoveItem(dragDropData.List, dragDropData.ItemIdx, index);
-            _autoGatherListsCache.Selector.DragDropItem = null;
-        }
-    }
-
-    private static void DrawAutoGatherStatus()
-    {
-        var enabled = GatherBuddy.AutoGather.Enabled;
-        var status = GatherBuddy.AutoGather.AutoStatus;
-        var compact = GatherBuddy.Config.UiDescriptionTooltips;
-        if (M3Widgets.RowSwitch(compact ? $"Auto-Gather: {status}###auto_gather_enabled" : "Auto-Gather###auto_gather_enabled", ref enabled,
-                compact ? null : $"Status: {status}"))
-        {
-            GatherBuddy.AutoGather.Enabled = enabled;
-        }
     }
 
     private static bool DrawSplitter(string id)
@@ -687,7 +520,7 @@ public partial class Interface
     private void DrawAutoGatherPage()
     {
         using var id = ImRaii.PushId("AutoGatherLists");
-        DrawAutoGatherStatus();
+        GatherBuddy.VulcanGatherPanel?.DrawAutoGatherControls();
 
         var selectorWidth = AutoGatherListSelector.SelectorWidth;
         using (var child = ImRaii.Child("AutoGatherListSelector", new Vector2(selectorWidth, -1), false))

@@ -21,10 +21,13 @@ namespace GatherBuddy.Gui;
 
 public partial class Interface
 {
+    internal static float LocationInputWidth
+        => SetInputWidth * 0.85f;
+
     internal static bool DrawLocationInput(IGatherable item, ILocation? current, out ILocation? ret)
     {
         const string noPreferred = "No preferred location";
-        var width = SetInputWidth * 0.85f;
+        var width = LocationInputWidth;
         ret = current;
         if (item.Locations.Count == 1)
         {

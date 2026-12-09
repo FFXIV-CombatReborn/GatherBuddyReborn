@@ -231,11 +231,11 @@ public sealed class FileSystem<T> : IEnumerable<KeyValuePair<T, FileSystem<T>.Le
         switch (path)
         {
             case Leaf leaf:
-                _leaves.Remove(leaf.Value);
-                break;
+            _leaves.Remove(leaf.Value);
+            break;
             case Folder folder:
-                RemoveLeaves(folder);
-                break;
+            RemoveLeaves(folder);
+            break;
         }
 
         Changed?.Invoke(FileSystemChangeType.ObjectRemoved, path, parent, null);
@@ -263,11 +263,11 @@ public sealed class FileSystem<T> : IEnumerable<KeyValuePair<T, FileSystem<T>.Le
         switch (path)
         {
             case Leaf leaf:
-                leaf.Name = newName;
-                break;
+            leaf.Name = newName;
+            break;
             case Folder folder:
-                folder.Name = newName;
-                break;
+            folder.Name = newName;
+            break;
         }
 
         Changed?.Invoke(FileSystemChangeType.ObjectRenamed, path, path.Parent, path.Parent);
@@ -301,11 +301,11 @@ public sealed class FileSystem<T> : IEnumerable<KeyValuePair<T, FileSystem<T>.Le
         switch (path)
         {
             case Leaf leaf:
-                leaf.Parent = newParent;
-                break;
+            leaf.Parent = newParent;
+            break;
             case Folder sub:
-                sub.Parent = newParent;
-                break;
+            sub.Parent = newParent;
+            break;
         }
 
         Changed?.Invoke(FileSystemChangeType.ObjectMoved, path, oldParent, newParent);
@@ -337,11 +337,11 @@ public sealed class FileSystem<T> : IEnumerable<KeyValuePair<T, FileSystem<T>.Le
             switch (child)
             {
                 case Leaf leaf:
-                    _leaves.Remove(leaf.Value);
-                    break;
+                _leaves.Remove(leaf.Value);
+                break;
                 case Folder subFolder:
-                    RemoveLeaves(subFolder);
-                    break;
+                RemoveLeaves(subFolder);
+                break;
             }
         }
     }

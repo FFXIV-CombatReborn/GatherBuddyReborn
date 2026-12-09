@@ -1430,11 +1430,11 @@ public sealed partial class VendorBuyListManager : IDisposable
         switch (resolutionResult)
         {
             case PurchaseContextResolutionResult.RetryableFailure:
-                FailCurrentRun(errorMessage);
-                break;
+            FailCurrentRun(errorMessage);
+            break;
             case PurchaseContextResolutionResult.SkippableFailure:
-                SkipEntryForCurrentRun(entry, $"{errorMessage} Skipping it for the current run.", true);
-                break;
+            SkipEntryForCurrentRun(entry, $"{errorMessage} Skipping it for the current run.", true);
+            break;
         }
     }
 
@@ -1598,89 +1598,89 @@ public sealed partial class VendorBuyListManager : IDisposable
         switch (result.State)
         {
             case VendorPurchaseManager.CompletionState.Completed:
-                _activeEntryId = null;
+            _activeEntryId = null;
+            switch (TryContinueWithCurrentVendor(new VendorExecutionGroup(result.Vendor.NpcId, result.Vendor.MenuShopType, result.Vendor.ShopId)))
+            {
+                case SameVendorContinuationResult.Started:
+                return;
+                case SameVendorContinuationResult.Failed:
+                BeginShopCloseTransition(_statusText);
+                return;
+            }
+            BeginShopCloseTransition($"Leaving {result.Vendor.Name}.");
+            break;
+            case VendorPurchaseManager.CompletionState.PartiallyCompleted:
+            if (_activeEntryId is { } partiallyFulfilledEntryId
+             && TryFindEntry(partiallyFulfilledEntryId, out _, out var partiallyFulfilledEntry)
+             && partiallyFulfilledEntry != null)
+            {
+                MarkEntryPartiallyFulfilledForCurrentRun(partiallyFulfilledEntry, result.Message);
+            }
+
+            _activeEntryId = null;
+
+            if (!VendorInteractionHelper.IsReadyToLeaveVendor())
+            {
                 switch (TryContinueWithCurrentVendor(new VendorExecutionGroup(result.Vendor.NpcId, result.Vendor.MenuShopType, result.Vendor.ShopId)))
                 {
                     case SameVendorContinuationResult.Started:
-                        return;
+                    return;
                     case SameVendorContinuationResult.Failed:
-                        BeginShopCloseTransition(_statusText);
-                        return;
+                    BeginShopCloseTransition(_statusText);
+                    return;
                 }
-                BeginShopCloseTransition($"Leaving {result.Vendor.Name}.");
-                break;
-            case VendorPurchaseManager.CompletionState.PartiallyCompleted:
-                if (_activeEntryId is { } partiallyFulfilledEntryId
-                 && TryFindEntry(partiallyFulfilledEntryId, out _, out var partiallyFulfilledEntry)
-                 && partiallyFulfilledEntry != null)
-                {
-                    MarkEntryPartiallyFulfilledForCurrentRun(partiallyFulfilledEntry, result.Message);
-                }
+            }
 
-                _activeEntryId = null;
-
-                if (!VendorInteractionHelper.IsReadyToLeaveVendor())
-                {
-                    switch (TryContinueWithCurrentVendor(new VendorExecutionGroup(result.Vendor.NpcId, result.Vendor.MenuShopType, result.Vendor.ShopId)))
-                    {
-                        case SameVendorContinuationResult.Started:
-                            return;
-                        case SameVendorContinuationResult.Failed:
-                            BeginShopCloseTransition(_statusText);
-                            return;
-                    }
-                }
-
-                BeginShopCloseTransition($"Continuing the vendor list after partially purchasing {result.ItemName}.");
-                break;
+            BeginShopCloseTransition($"Continuing the vendor list after partially purchasing {result.ItemName}.");
+            break;
             case VendorPurchaseManager.CompletionState.Skipped:
-                if (_activeEntryId is { } skippedEntryId && TryFindEntry(skippedEntryId, out _, out var skippedEntry) && skippedEntry != null)
+            if (_activeEntryId is { } skippedEntryId && TryFindEntry(skippedEntryId, out _, out var skippedEntry) && skippedEntry != null)
+            {
+                SkipEntryForCurrentRun(skippedEntry, result.Message, false);
+            }
+
+            _activeEntryId = null;
+
+            if (!VendorInteractionHelper.IsReadyToLeaveVendor())
+            {
+                switch (TryContinueWithCurrentVendor(new VendorExecutionGroup(result.Vendor.NpcId, result.Vendor.MenuShopType, result.Vendor.ShopId)))
                 {
-                    SkipEntryForCurrentRun(skippedEntry, result.Message, false);
+                    case SameVendorContinuationResult.Started:
+                    return;
+                    case SameVendorContinuationResult.Failed:
+                    BeginShopCloseTransition(_statusText);
+                    return;
                 }
+            }
 
-                _activeEntryId = null;
-
-                if (!VendorInteractionHelper.IsReadyToLeaveVendor())
-                {
-                    switch (TryContinueWithCurrentVendor(new VendorExecutionGroup(result.Vendor.NpcId, result.Vendor.MenuShopType, result.Vendor.ShopId)))
-                    {
-                        case SameVendorContinuationResult.Started:
-                            return;
-                        case SameVendorContinuationResult.Failed:
-                            BeginShopCloseTransition(_statusText);
-                            return;
-                    }
-                }
-
-                BeginShopCloseTransition($"Skipping {result.ItemName} and continuing the vendor list.");
-                break;
+            BeginShopCloseTransition($"Skipping {result.ItemName} and continuing the vendor list.");
+            break;
             case VendorPurchaseManager.CompletionState.Cancelled:
-                ResetExecutionState();
-                BeginShopCloseTransition("Leaving vendor interaction.");
-                break;
+            ResetExecutionState();
+            BeginShopCloseTransition("Leaving vendor interaction.");
+            break;
             case VendorPurchaseManager.CompletionState.Failed:
-                if (_activeEntryId is { } activeEntryId && TryFindEntry(activeEntryId, out _, out var failedEntry) && failedEntry != null)
+            if (_activeEntryId is { } activeEntryId && TryFindEntry(activeEntryId, out _, out var failedEntry) && failedEntry != null)
+            {
+                SkipEntryForCurrentRun(failedEntry, $"{result.Message} Skipping it for the current run.", false);
+            }
+
+            _activeEntryId = null;
+
+            if (!VendorInteractionHelper.IsReadyToLeaveVendor())
+            {
+                switch (TryContinueWithCurrentVendor(new VendorExecutionGroup(result.Vendor.NpcId, result.Vendor.MenuShopType, result.Vendor.ShopId)))
                 {
-                    SkipEntryForCurrentRun(failedEntry, $"{result.Message} Skipping it for the current run.", false);
+                    case SameVendorContinuationResult.Started:
+                    return;
+                    case SameVendorContinuationResult.Failed:
+                    BeginShopCloseTransition(_statusText);
+                    return;
                 }
+            }
 
-                _activeEntryId = null;
-
-                if (!VendorInteractionHelper.IsReadyToLeaveVendor())
-                {
-                    switch (TryContinueWithCurrentVendor(new VendorExecutionGroup(result.Vendor.NpcId, result.Vendor.MenuShopType, result.Vendor.ShopId)))
-                    {
-                        case SameVendorContinuationResult.Started:
-                            return;
-                        case SameVendorContinuationResult.Failed:
-                            BeginShopCloseTransition(_statusText);
-                            return;
-                    }
-                }
-
-                BeginShopCloseTransition($"Skipping {result.ItemName} and continuing the vendor list.");
-                break;
+            BeginShopCloseTransition($"Skipping {result.ItemName} and continuing the vendor list.");
+            break;
         }
     }
 
