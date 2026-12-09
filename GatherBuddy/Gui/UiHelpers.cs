@@ -24,10 +24,10 @@ public partial class Interface
     internal static float LocationInputWidth
         => SetInputWidth * 0.85f;
 
-    internal static bool DrawLocationInput(IGatherable item, ILocation? current, out ILocation? ret)
+    internal static bool DrawLocationInput(IGatherable item, ILocation? current, out ILocation? ret, float? widthOverride = null)
     {
         const string noPreferred = "No preferred location";
-        var width = LocationInputWidth;
+        var width = widthOverride ?? LocationInputWidth;
         ret = current;
         if (item.Locations.Count == 1)
         {

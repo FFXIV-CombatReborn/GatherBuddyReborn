@@ -206,6 +206,7 @@ public partial class GatherBuddy : IDalamudPlugin
             NativeItemTooltipBridge = new Gui.NativeItemTooltipBridge();
             WindowSystem.AddWindow(Interface);
             WindowSystem.AddWindow(new GatherWindow(this));
+            WindowSystem.AddWindow(new GatherWindowMinimal(this));
             WindowSystem.AddWindow(new FishTimerWindow(FishRecorder));
             WindowSystem.AddWindow(new SpearfishingHelper(GameData));
             WindowSystem.AddWindow(_vulcanWindow);
@@ -249,7 +250,7 @@ public partial class GatherBuddy : IDalamudPlugin
         NativeItemTooltipBridge?.BeginImGuiFrame();
         try
         {
-            RebornUI.WindowPresetReset.Apply(WindowSystem);
+            M3WindowPresetReset.Apply(WindowSystem);
             WindowSystem.Draw();
             GcSupplyOverlay?.Draw();
             NodeMarkerOverlay?.Draw();
@@ -344,11 +345,11 @@ public partial class GatherBuddy : IDalamudPlugin
 
     void IDisposable.Dispose()
     {
-        if (Crafting.CraftingGatherBridge.IsGatherOnlySessionActive)
+        if (CraftingGatherBridge.IsGatherOnlySessionActive)
         {
             try
             {
-                Crafting.CraftingGatherBridge.DisableGatherOnly();
+                CraftingGatherBridge.DisableGatherOnly();
                 Config?.Save();
             }
             catch (Exception e)
@@ -361,6 +362,7 @@ public partial class GatherBuddy : IDalamudPlugin
         MarketboardService?.Dispose();
         RaphaelSolveCoordinator?.Save();
         AutomationIpc?.Dispose();
+        Ipc?.Dispose();
         Dalamud.Framework?.Update -= Update;
 
         if (WindowSystem != null)
@@ -381,7 +383,6 @@ public partial class GatherBuddy : IDalamudPlugin
         CollectableManager?.Dispose();
         VendorBuyListManager?.Dispose();
         VendorPurchaseManager?.Dispose();
-        Ipc?.Dispose();
         NativeItemTooltipBridge?.Dispose();
         NativeItemTooltipBridge = null;
         GcSupplyOverlay?.Dispose();
@@ -404,7 +405,7 @@ public partial class GatherBuddy : IDalamudPlugin
     }
 
     // Collect all relevant files for GatherBuddy configuration
-    private static IReadOnlyList<FileInfo> GatherBuddyBackupFiles()
+    private static List<FileInfo> GatherBuddyBackupFiles()
     {
         var list = Directory.Exists(Dalamud.PluginInterface.GetPluginConfigDirectory())
             ? new List<FileInfo>(Dalamud.PluginInterface.ConfigDirectory.EnumerateFiles("*.*"))

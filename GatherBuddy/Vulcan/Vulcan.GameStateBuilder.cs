@@ -145,7 +145,7 @@ public static class GameStateBuilder
     {
         if ((flags & ConditionFlags.Normal) == 0)
         {
-            return new[] { 1f };
+            return [1f];
         }
 
         var probs = new float[10];

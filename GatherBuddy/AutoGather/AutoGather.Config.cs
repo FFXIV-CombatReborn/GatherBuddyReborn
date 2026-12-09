@@ -86,7 +86,14 @@ namespace GatherBuddy.AutoGather
         public bool ChumGPAbove { get; set; } = true;
         public bool DisableRandomLandingPositions { get; set; } = false;
 
-        public bool SortByRegion { get; set; } = false;
+        public AutoGatherListSortMode AutoGatherListSort { get; set; } = AutoGatherListSortMode.Default;
+
+        public enum AutoGatherListSortMode
+        {
+            Default = 0,
+            Region = 1,
+            Uptime = 2,
+        }
 
         public bool HighlightNextNode { get; set; } = false;
 

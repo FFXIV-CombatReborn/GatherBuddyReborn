@@ -36,7 +36,7 @@ public class MacroParser
         }
 
         var actions = new List<uint>();
-        var lines = macroText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        var lines = macroText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
         foreach (var line in lines)
         {
@@ -156,7 +156,7 @@ public class MacroParser
 
     private static string? ExtractActionName(string line)
     {
-        var firstWhitespace = line.IndexOfAny(new[] { ' ', '\t' });
+        var firstWhitespace = line.IndexOfAny([' ', '\t']);
         var firstToken = firstWhitespace >= 0 ? line[..firstWhitespace] : line;
         var remaining = line;
 

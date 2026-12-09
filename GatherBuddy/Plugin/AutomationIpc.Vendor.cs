@@ -9,14 +9,12 @@ public sealed partial class AutomationIpc
     private const uint GilItemId = 1;
 
     private VendorRun? _vendorRun;
-    private readonly Dictionary<string, string> _vendorResults = new();
-    private readonly List<string> _vendorResultOrder = new();
+    private readonly Dictionary<string, string> _vendorResults = [];
+    private readonly List<string> _vendorResultOrder = [];
 
     /// <summary> Raised once per IPC vendor run with the run's result JSON (same shape as <see cref="VendorGetResult"/>). </summary>
     [EzIPCEvent("Vendor.RunFinished")]
     public Action<string> VendorRunFinished = null!;
-
-#pragma warning disable CA1822 // Mark members as static
 
     /// <summary> True when Vulcan's vendor automation can buy the item from an NPC (any currency). </summary>
     [EzIPC("Vendor.CanBuy")]
@@ -53,11 +51,9 @@ public sealed partial class AutomationIpc
             }
 
             run.StopRequested = true;
-            GatherBuddy.VendorBuyListManager.Stop();
+            GatherBuddy.VendorBuyListManager?.Stop();
             return true;
         }, false);
-
-#pragma warning restore CA1822
 
     private string StartVendorRun(string requestJson)
     {
@@ -89,6 +85,11 @@ public sealed partial class AutomationIpc
         }
 
         var manager = GatherBuddy.VendorBuyListManager;
+        if (manager == null)
+        {
+            return Error("Vendor manager is unavailable.");
+        }
+
         var targets = new List<VendorBuyListManager.VendorTargetRequest>();
         var rejected = new List<object>();
         var rejectedIds = new HashSet<uint>();
@@ -180,7 +181,7 @@ public sealed partial class AutomationIpc
     private void UpdateVendorRun()
     {
         var run = _vendorRun;
-        if (run == null || GatherBuddy.VendorBuyListManager.IsBusy)
+        if (run == null || GatherBuddy.VendorBuyListManager == null || GatherBuddy.VendorBuyListManager.IsBusy)
         {
             return;
         }
@@ -301,7 +302,7 @@ public sealed partial class AutomationIpc
         var list = GetVendorList(run);
         if (manager == null || list == null)
         {
-            return new List<object>();
+            return [];
         }
 
         var items = new List<object>(list.Entries.Count);

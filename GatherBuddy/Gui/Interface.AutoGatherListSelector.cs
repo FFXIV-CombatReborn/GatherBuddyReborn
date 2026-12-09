@@ -236,6 +236,14 @@ public partial class Interface
                 return;
             }
 
+            if (IsDropping(GatherRouteTable.DragDropPayloadLabel) && GatherRouteTable.ActiveDragDropItem is { } dragDropItem)
+            {
+                Manager.MoveItem(dragDropItem.List, target.Value, dragDropItem.ItemIdx);
+                GatherRouteTable.ActiveDragDropItem = null;
+                GatherBuddy.VulcanGatherPanel?.InvalidateCache();
+                return;
+            }
+
             if (!IsDropping(TreeDragDropLabel) || _dragged == null)
             {
                 return;

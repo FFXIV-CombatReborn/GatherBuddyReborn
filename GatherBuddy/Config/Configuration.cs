@@ -14,6 +14,12 @@ using System.Threading.Tasks;
 
 namespace GatherBuddy.Config;
 
+public enum GatherWindowDisplayMode
+{
+    Minimal = 0,
+    Full = 1,
+}
+
 public partial class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 18;
@@ -68,6 +74,7 @@ public partial class Configuration : IPluginConfiguration
     // AutoGather Config
     public AutoGatherConfig AutoGatherConfig { get; set; } = new();
     public float AutoGatherListSelectorWidth { get; set; } = 225f;
+    public Dictionary<string, HashSet<string>> HiddenTableColumns { get; set; } = new(StringComparer.Ordinal);
 
     // Collectable Config
     public CollectableConfig CollectableConfig { get; set; } = new();
@@ -172,7 +179,9 @@ public partial class Configuration : IPluginConfiguration
     public bool HideGatherWindowInDuty { get; set; } = true;
     public bool OnlyShowGatherWindowHoldingKey { get; set; } = false;
     public bool LockGatherWindow { get; set; } = false;
-    public bool GatherWindowBottomAnchor { get; set; } = false;
+    public bool AutoSizeGatherWindow { get; set; } = false;
+    public GatherWindowDisplayMode GatherWindowMode { get; set; } = GatherWindowDisplayMode.Minimal;
+    public int GatherWindowTransparencyPercent { get; set; } = 6;
     public ModifiableHotkey GatherWindowHotkey { get; set; } = new(VirtualKey.G, VirtualKey.CONTROL);
     public ModifierHotkey GatherWindowDeleteModifier { get; set; } = VirtualKey.CONTROL;
     public VirtualKey GatherWindowHoldKey { get; set; } = VirtualKey.MENU;

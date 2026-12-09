@@ -3,6 +3,7 @@ using Dalamud.Plugin.Ipc;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 
 namespace GatherBuddy.Plugin;
 
@@ -12,77 +13,83 @@ internal enum SafeWrapper
     IPCException
 }
 
-internal class EzIPCDisposalToken
+internal sealed class EzIPCDisposalToken(Action disposeAction) : IDisposable
 {
+    private int _disposed;
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        disposeAction();
+    }
 }
 
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Field | AttributeTargets.Property)]
-internal class EzIPCAttribute : Attribute
+internal class EzIPCAttribute(string? ipcName = null, bool applyPrefix = true) : Attribute
 {
-    public string? IPCName { get; }
-    public bool ApplyPrefix { get; }
-
-    public EzIPCAttribute(string? ipcName = null, bool applyPrefix = true)
-    {
-        IPCName = ipcName;
-        ApplyPrefix = applyPrefix;
-    }
+    public string? IPCName { get; } = ipcName;
+    public bool ApplyPrefix { get; } = applyPrefix;
 }
 
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
-internal class EzIPCEventAttribute : Attribute
+internal class EzIPCEventAttribute(string? ipcName = null, bool applyPrefix = true) : Attribute
 {
-    public string? IPCName { get; }
-    public bool ApplyPrefix { get; }
-
-    public EzIPCEventAttribute(string? ipcName = null, bool applyPrefix = true)
-    {
-        IPCName = ipcName;
-        ApplyPrefix = applyPrefix;
-    }
+    public string? IPCName { get; } = ipcName;
+    public bool ApplyPrefix { get; } = applyPrefix;
 }
 
 internal static class EzIPC
 {
-    private static readonly List<Action> DisposalActions = [];
+    private static readonly Lock DisposalLock = new();
+    private static readonly List<EzIPCDisposalToken> DisposalTokens = [];
+    private static int _disposed;
 
     public static EzIPCDisposalToken[] Init(object instance, string prefix, SafeWrapper safeWrapper = SafeWrapper.None)
     {
         var type = instance.GetType();
-        InitType(instance, type, prefix, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        return [];
+        return InitType(instance, type, prefix, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
     }
 
     public static EzIPCDisposalToken[] Init(Type staticType, string prefix, SafeWrapper safeWrapper = SafeWrapper.None)
-    {
-        InitType(null, staticType, prefix, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-        return [];
-    }
+        => InitType(null, staticType, prefix, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
 
     public static void Dispose()
     {
-        foreach (var action in DisposalActions)
+        Interlocked.Exchange(ref _disposed, 1);
+        EzIPCDisposalToken[] tokens;
+        lock (DisposalLock)
+        {
+            tokens = [.. DisposalTokens];
+            DisposalTokens.Clear();
+        }
+
+        foreach (var token in tokens)
         {
             try
             {
-                action();
+                token.Dispose();
             }
             catch (Exception e)
             {
-                GatherBuddy.Log.Error($"Error during IPC disposal: {e.Message}\n{e.StackTrace}");
+                GatherBuddy.Log?.Error($"Error during IPC disposal: {e.Message}\n{e.StackTrace}");
             }
         }
-        DisposalActions.Clear();
     }
 
-    private static void InitType(object? instance, Type type, string prefix, BindingFlags flags)
+    private static EzIPCDisposalToken[] InitType(object? instance, Type type, string prefix, BindingFlags flags)
     {
-        InitProviders(instance, type, prefix, flags);
+        var tokens = new List<EzIPCDisposalToken>();
+        InitProviders(instance, type, prefix, flags, tokens);
         InitSubscribers(instance, type, prefix, flags);
         InitEvents(instance, type, prefix, flags);
+        return [.. tokens];
     }
 
-    private static void InitProviders(object? instance, Type type, string prefix, BindingFlags flags)
+    private static void InitProviders(object? instance, Type type, string prefix, BindingFlags flags, List<EzIPCDisposalToken> tokens)
     {
         foreach (var method in type.GetMethods(flags))
         {
@@ -97,11 +104,14 @@ internal static class EzIPC
 
             try
             {
-                RegisterProvider(fullName, method, instance);
+                if (RegisterProvider(fullName, method, instance) is { } token)
+                {
+                    tokens.Add(token);
+                }
             }
             catch (Exception e)
             {
-                GatherBuddy.Log.Error($"Failed to register IPC provider {fullName}: {e.Message}");
+                GatherBuddy.Log?.Error($"Failed to register IPC provider {fullName}: {e.Message}");
             }
         }
     }
@@ -175,8 +185,13 @@ internal static class EzIPC
         }
     }
 
-    private static void RegisterProvider(string name, MethodInfo method, object? instance)
+    private static EzIPCDisposalToken? RegisterProvider(string name, MethodInfo method, object? instance)
     {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return null;
+        }
+
         var isAction = method.ReturnType == typeof(void);
         var parameters = Array.ConvertAll(method.GetParameters(), parameter => parameter.ParameterType);
         Type[] types = [.. parameters, isAction ? typeof(object) : method.ReturnType];
@@ -186,7 +201,19 @@ internal static class EzIPC
         var register = factory.ReturnType.GetMethod(isAction ? "RegisterAction" : "RegisterFunc")!;
         var callback = method.CreateDelegate(register.GetParameters()[0].ParameterType, instance);
         register.Invoke(provider, [callback]);
-        DisposalActions.Add(isAction ? provider.UnregisterAction : provider.UnregisterFunc);
+        var token = new EzIPCDisposalToken(isAction ? provider.UnregisterAction : provider.UnregisterFunc);
+        lock (DisposalLock)
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                token.Dispose();
+                return null;
+            }
+
+            DisposalTokens.Add(token);
+        }
+
+        return token;
     }
 
     private static MethodInfo FindPluginInterfaceMethod(string name, int genericArity)
@@ -224,7 +251,7 @@ internal static class EzIPC
             var providerType = typeof(ICallGateSubscriber<,>).MakeGenericType(t1, typeof(object));
             var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 2)
                 .MakeGenericMethod(t1, typeof(object));
-            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
+            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, [name]);
             var invokeMethod = providerType.GetMethod("InvokeAction");
             return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
         }
@@ -235,7 +262,7 @@ internal static class EzIPC
             var providerType = typeof(ICallGateSubscriber<,,>).MakeGenericType(types);
             var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", types.Length)
                 .MakeGenericMethod(types);
-            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
+            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, [name]);
             var invokeMethod = providerType.GetMethod("InvokeAction");
             return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
         }
@@ -246,7 +273,7 @@ internal static class EzIPC
             var providerType = typeof(ICallGateSubscriber<>).MakeGenericType(tRet);
             var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 1)
                 .MakeGenericMethod(tRet);
-            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
+            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, [name]);
             var invokeMethod = providerType.GetMethod("InvokeFunc");
             return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
         }
@@ -258,7 +285,7 @@ internal static class EzIPC
             var providerType = typeof(ICallGateSubscriber<,>).MakeGenericType(t1, tRet);
             var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 2)
                 .MakeGenericMethod(t1, tRet);
-            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
+            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, [name]);
             var invokeMethod = providerType.GetMethod("InvokeFunc");
             return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
         }
@@ -271,7 +298,7 @@ internal static class EzIPC
             var providerType = typeof(ICallGateSubscriber<,,>).MakeGenericType(t1, t2, tRet);
             var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 3)
                 .MakeGenericMethod(t1, t2, tRet);
-            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
+            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, [name]);
             var invokeMethod = providerType.GetMethod("InvokeFunc");
             return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
         }
@@ -285,7 +312,7 @@ internal static class EzIPC
             var providerType = typeof(ICallGateSubscriber<,,,>).MakeGenericType(t1, t2, t3, tRet);
             var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 4)
                 .MakeGenericMethod(t1, t2, t3, tRet);
-            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
+            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, [name]);
             var invokeMethod = providerType.GetMethod("InvokeFunc");
             return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
         }
@@ -300,7 +327,7 @@ internal static class EzIPC
             var providerType = typeof(ICallGateSubscriber<,,,,>).MakeGenericType(t1, t2, t3, t4, tRet);
             var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", 5)
                 .MakeGenericMethod(t1, t2, t3, t4, tRet);
-            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
+            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, [name]);
             var invokeMethod = providerType.GetMethod("InvokeFunc");
             return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
         }
@@ -330,7 +357,7 @@ internal static class EzIPC
             var providerType = typeof(ICallGateProvider<,>).MakeGenericType(t1, typeof(object));
             var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", 2)
                 .MakeGenericMethod(t1, typeof(object));
-            var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
+            var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, [name]);
             var sendMessageMethod = providerType.GetMethod("SendMessage");
             return Delegate.CreateDelegate(delegateType, provider, sendMessageMethod!);
         }

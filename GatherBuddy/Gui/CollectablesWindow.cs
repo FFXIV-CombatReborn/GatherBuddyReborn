@@ -32,7 +32,7 @@ public sealed class CollectablesWindow : M3PanelWindow
     ];
 
     private static readonly Vector2 DefaultSize = new(760f, 680f);
-    private static readonly WindowSizeConstraints DefaultConstraints = new()
+    private new static readonly WindowSizeConstraints DefaultConstraints = new()
     {
         MinimumSize = new Vector2(420f, 320f),
         MaximumSize = new Vector2(5000f, 5000f),

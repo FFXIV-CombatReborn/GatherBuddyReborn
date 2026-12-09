@@ -10,7 +10,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
 using Functions = GatherBuddy.Plugin.Functions;
-using ImRaii = Dalamud.Interface.Utility.Raii.ImRaii;
 
 namespace GatherBuddy.Gui;
 
@@ -31,7 +30,7 @@ public partial class Interface : M3ShellWindow, IDisposable
     public const string ConfigPresetsPageId = "config_presets";
 
     private static readonly Vector2 DefaultSize = new(1040f, 720f);
-    private static readonly WindowSizeConstraints DefaultConstraints = new()
+    private new static readonly WindowSizeConstraints DefaultConstraints = new()
     {
         MinimumSize = new Vector2(480f, 360f),
         MaximumSize = new Vector2(6000f, 6000f),
@@ -47,7 +46,6 @@ public partial class Interface : M3ShellWindow, IDisposable
     private static GatherBuddy _plugin = null!;
     private TimeStamp _earliestKeyboardToggle = TimeStamp.Epoch;
     private readonly GatherBuddySettings _settings;
-    private Vector2 _normalItemSpacing;
 
     private static List<ExtendedFish>? _extendedFishList;
 
@@ -109,58 +107,44 @@ public partial class Interface : M3ShellWindow, IDisposable
     private void BuildPages()
     {
         AddPage(new M3Page(ItemsPageId, "Gatherables", FontAwesomeIcon.Seedling, SectionBrowse,
-            "Every item miners and botanists can gather, with where and when to find it", WithNormalSpacing(Panels(DrawItemPage)), false,
+            "Every item miners and botanists can gather, with where and when to find it", Panels(DrawItemPage), false,
             tooltip: "Breaking rocks with a pickaxe or felling trees counts as gathering, why do you ask?"));
         AddPage(new M3Page(FishPageId, "Fish", FontAwesomeIcon.Fish, SectionBrowse,
-            "Every fish, with its bait, conditions and uptimes", WithNormalSpacing(Panels(DrawFishPage)), false,
+            "Every fish, with its bait, conditions and uptimes", Panels(DrawFishPage), false,
             tooltip: "There are plenty of fish in the sea. And the air. And the sand. And the lava. And space, for some reason."));
         AddPage(new M3Page("weather", "Weather", FontAwesomeIcon.CloudSun, SectionBrowse,
-            "The weather forecast in every zone for the coming days, and the last weather", WithNormalSpacing(Panels(DrawWeatherPage)), false,
+            "The weather forecast in every zone for the coming days, and the last weather", Panels(DrawWeatherPage), false,
             tooltip: "Yes, 'Gloom' is weather."));
         AddPage(new M3Page("locations", "Locations", FontAwesomeIcon.MapMarkedAlt, SectionBrowse,
-            "Custom aetherytes and map marker locations for specific nodes", WithNormalSpacing(Panels(DrawLocationsPage)), false));
+            "Custom aetherytes and map marker locations for specific nodes", Panels(DrawLocationsPage), false));
 
         AddPage(new M3Page(AutoGatherPageId, "Auto-Gather", FontAwesomeIcon.Robot, SectionPlan,
-            "Lists of items for auto-gather to collect", WithNormalSpacing(Panels(DrawAutoGatherPage)), false,
+            "Lists of items for auto-gather to collect", Panels(DrawAutoGatherPage), false,
             tooltip: "You read that right! Auto-gather!"));
         AddPage(new M3Page("alarms", "Alarms", FontAwesomeIcon.Bell, SectionPlan,
-            "Alarms that tell you when nodes and fish come up", WithNormalSpacing(Panels(DrawAlarmPage)), false,
+            "Alarms that tell you when nodes and fish come up", Panels(DrawAlarmPage), false,
             tooltip: "Do you often find yourself late for a very important date? Set up your very own alarm clock."));
         AddPage(new M3Page("gather_groups", "Gather Groups", FontAwesomeIcon.LayerGroup, SectionPlan,
-            "Gather different things depending on the time of day, and share them with others", WithNormalSpacing(Panels(DrawGatherGroupPage)), false));
+            "Gather different things depending on the time of day, and share them with others", Panels(DrawGatherGroupPage), false));
         AddPage(new M3Page("gather_window", "Gather Window", FontAwesomeIcon.ListUl, SectionPlan,
-            "Presets for the small window that shows only the items you care about", WithNormalSpacing(Panels(DrawGatherWindowPage)), false));
+            "Presets for the small window that shows only the items you care about", Panels(DrawGatherWindowPage), false));
 
         AddPage(new M3Page("fish_records", "Fish Records", FontAwesomeIcon.Book, SectionFishing,
-            "Find, clean up and share the fishing data you have collected", WithNormalSpacing(Panels(DrawRecordPage)), false));
+            "Find, clean up and share the fishing data you have collected", Panels(DrawRecordPage), false));
         AddPage(new M3Page("fish_stats", "Fishing Spot Stats", FontAwesomeIcon.ChartBar, SectionFishing,
-            "Your fish records summed up per fishing spot", WithNormalSpacing(Panels(DrawStatsPage)), false, () => GatherBuddy.Config.EnableFishStats));
+            "Your fish records summed up per fishing spot", Panels(DrawStatsPage), false, () => GatherBuddy.Config.EnableFishStats));
 
         foreach (var page in _settings.Pages)
         {
-            AddPage(new M3Page(page.Id, page.Label, page.Icon, SectionSettings, page.Description, WithNormalSpacing(page.Draw)));
+            AddPage(new M3Page(page.Id, page.Label, page.Icon, SectionSettings, page.Description, page.Draw));
         }
 
         AddPage(new M3Page(ConfigPresetsPageId, "Config Presets", FontAwesomeIcon.SlidersH, SectionSettings,
-            "Which actions and consumables auto-gather uses, for which items", WithNormalSpacing(DrawConfigPresetsPage), false));
+            "Which actions and consumables auto-gather uses, for which items", DrawConfigPresetsPage, false));
 
         AddPage(new M3Page("debug", "Debug", FontAwesomeIcon.Bug, SectionTools,
-            "Internal data, for troubleshooting", WithNormalSpacing(Panels(DrawDebugPage)), false, tool: true,
+            "Internal data, for troubleshooting", Panels(DrawDebugPage), false, tool: true,
             tooltip: "I really hope there is a good reason for you seeing this."));
-    }
-
-    private Action WithNormalSpacing(Action draw)
-        => () =>
-        {
-            using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, _normalItemSpacing);
-            draw();
-        };
-
-    protected override void DrawOpen()
-    {
-        _normalItemSpacing = ImGui.GetStyle().ItemSpacing;
-        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, _normalItemSpacing with { X = _normalItemSpacing.X + 14f * Scale });
-        base.DrawOpen();
     }
 
     private static Action Panels(Action draw)
@@ -277,7 +261,6 @@ public partial class Interface : M3ShellWindow, IDisposable
 
     protected override void DrawSearchResults(string text)
     {
-        using var spacing = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, _normalItemSpacing);
         if (_settings.DrawSearch(text) is { } page)
         {
             ShowPage(page.Id);

@@ -116,7 +116,7 @@ public static class CollectableInventoryHelper
     }
 
 
-    public static unsafe CollectableTurnInThresholdState GetThresholdState(CollectableConfig config)
+    public static CollectableTurnInThresholdState GetThresholdState(CollectableConfig config)
     {
         if (!config.AutoTurnInCollectables)
         {

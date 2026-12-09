@@ -922,7 +922,7 @@ public class RaphaelSolveCoordinator
         try
         {
             var cleaned = output.Replace("[", "").Replace("]", "").Replace("\"", "").Trim();
-            var parts = cleaned.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries);
+            var parts = cleaned.Split([','], System.StringSplitOptions.RemoveEmptyEntries);
 
             foreach (var part in parts)
             {

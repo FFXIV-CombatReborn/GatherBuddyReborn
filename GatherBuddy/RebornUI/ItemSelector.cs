@@ -80,7 +80,7 @@ public class ItemSelector<T>
 
     public unsafe void CreateDropSource<TData>(TData data, string tooltip)
     {
-        using var source = ImRaii.DragDropSource();
+        using var source = ImRaii.DragDropSource(ImGuiDragDropFlags.SourceAllowNullId);
         if (!source)
         {
             return;

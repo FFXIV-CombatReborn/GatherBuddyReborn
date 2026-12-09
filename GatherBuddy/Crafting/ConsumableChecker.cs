@@ -120,7 +120,7 @@ public static class ConsumableChecker
             return false;
         }
 
-        uint[] squadronBuffs = { 1082, 1083, 1084, 1085 };
+        uint[] squadronBuffs = [1082, 1083, 1084, 1085];
         foreach (var s in player.StatusList)
         {
             if (Array.IndexOf(squadronBuffs, s.StatusId) >= 0)
