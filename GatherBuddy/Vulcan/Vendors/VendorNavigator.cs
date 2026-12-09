@@ -217,8 +217,40 @@ public class VendorNavigator
 
         if (Lifestream.ActiveAetheryteId != FirmamentAetheryteId)
         {
+            if (TryGetNearestHousingEntryAetheryte(out var aetheryte, out var horizontalDistance, out var distance)
+             && aetheryte != null
+             && horizontalDistance > AetheryteSourceStopApproachDistance)
+            {
+                if (VNavmesh.Path.IsRunning() || VNavmesh.SimpleMove.PathfindInProgress())
+                {
+                    return true;
+                }
+
+                if (!VNavmesh.Nav.IsReady())
+                {
+                    return true;
+                }
+
+                if (!VNavmesh.SimpleMove.PathfindAndMoveTo(aetheryte.Position, false))
+                {
+                    LogHousingEntryStatus($"[VendorNavigator] Failed to start movement toward Foundation aetheryte '{aetheryte.Name.TextValue}' before Firmament entry ({distance:F1}m)");
+                }
+
+                return true;
+            }
+
+            if (VNavmesh.Path.IsRunning())
+            {
+                VNavmesh.Path.Stop();
+            }
+
             LogHousingEntryStatus($"[VendorNavigator] Waiting to reach Foundation aetheryte {FirmamentAetheryteId} before entering the Firmament (active={Lifestream.ActiveAetheryteId})");
             return true;
+        }
+
+        if (VNavmesh.Path.IsRunning())
+        {
+            VNavmesh.Path.Stop();
         }
 
         if (Lifestream.TryEnterFirmament())
@@ -534,8 +566,9 @@ public class VendorNavigator
 
     private const float LiveNpcInteractionDistance = 5.0f;
     private const float CachedInteractionDistance = 5.0f;
-    private const float AetheryteSourceInteractionDistance = 15.0f;
-    private const float AetheryteSourceHorizontalInteractionDistance = 11.0f;
+    private const float AetheryteSourceInteractionDistance = 12.0f;
+    private const float AetheryteSourceHorizontalInteractionDistance = 9.0f;
+    private const float AetheryteSourceStopApproachDistance = 4.5f;
     private const float AethernetShardInteractionDistance = 4.6f;
     private const float LocalAethernetDestinationProximityThreshold = 10.0f;
     private const float LocalAethernetEstimatedInteractionCost = 10.0f;
@@ -906,7 +939,7 @@ public class VendorNavigator
         {
             _teleportAttempted = true;
             _pendingAethernetName = aethernetName;
-            _pendingAethernetNeedsSourceApproach = false;
+            _pendingAethernetNeedsSourceApproach = aethernetName != null;
             _pendingHousingEntry = requiresHousingEntry;
             _pendingFirmamentEntry = requiresFirmamentEntry;
             _pendingAethernetParentTerritoryId = parentTerritoryId;
@@ -1139,14 +1172,17 @@ public class VendorNavigator
 
         var interactionDistance = GetAethernetSourceInteractionDistance(sourceAetheryte);
         var horizontalInteractionDistance = GetAethernetSourceHorizontalInteractionDistance(sourceAetheryte);
-        if (!IsWithinAethernetSourceInteractionRange(sourceAetheryte, sourceHorizontalDistance, sourceDistance))
+        var sourceReady = IsLifestreamAethernetSourceReady(sourceAetheryte, out var housingShardSourceState);
+        var needsApproach = !IsWithinAethernetSourceInteractionRange(sourceAetheryte, sourceHorizontalDistance, sourceDistance)
+                         || (!sourceReady && sourceHorizontalDistance > AetheryteSourceStopApproachDistance);
+        if (needsApproach)
         {
             if (VNavmesh.Path.IsRunning() || VNavmesh.SimpleMove.PathfindInProgress())
             {
                 return true;
             }
 
-            if (!CanIssueHousingEntryAction())
+            if (!VNavmesh.Nav.IsReady() || !CanIssueHousingEntryAction())
             {
                 return true;
             }
@@ -1172,7 +1208,7 @@ public class VendorNavigator
             return true;
         }
 
-        if (!IsLifestreamAethernetSourceReady(sourceAetheryte, out var housingShardSourceState))
+        if (!sourceReady)
         {
             LogHousingEntryStatus($"[VendorNavigator] Waiting for Lifestream to recognize source '{sourceAetheryte.Name.TextValue}' before housing shard '{_pendingHousingShardTeleportName}' ({housingShardSourceState}, distance {sourceDistance:F1}m)");
             return true;
@@ -1220,14 +1256,17 @@ public class VendorNavigator
 
         var interactionDistance = GetAethernetSourceInteractionDistance(sourceAetheryte);
         var horizontalInteractionDistance = GetAethernetSourceHorizontalInteractionDistance(sourceAetheryte);
-        if (!IsWithinAethernetSourceInteractionRange(sourceAetheryte, sourceHorizontalDistance, sourceDistance))
+        var sourceReady = IsLifestreamAethernetSourceReady(sourceAetheryte, out var localAethernetSourceState);
+        var needsApproach = !IsWithinAethernetSourceInteractionRange(sourceAetheryte, sourceHorizontalDistance, sourceDistance)
+                         || (!sourceReady && sourceHorizontalDistance > AetheryteSourceStopApproachDistance);
+        if (needsApproach)
         {
             if (VNavmesh.Path.IsRunning() || VNavmesh.SimpleMove.PathfindInProgress())
             {
                 return true;
             }
 
-            if (!CanIssueTeleportRequest())
+            if (!VNavmesh.Nav.IsReady() || !CanIssueTeleportRequest())
             {
                 return true;
             }
@@ -1252,7 +1291,7 @@ public class VendorNavigator
             return true;
         }
 
-        if (!IsLifestreamAethernetSourceReady(sourceAetheryte, out var localAethernetSourceState))
+        if (!sourceReady)
         {
             LogHousingEntryStatus($"[VendorNavigator] Waiting for Lifestream to recognize source '{sourceAetheryte.Name.TextValue}' before aethernet to '{_pendingAethernetName}' ({localAethernetSourceState}, distance {sourceDistance:F1}m)");
             return true;

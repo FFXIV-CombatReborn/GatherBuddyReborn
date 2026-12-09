@@ -361,6 +361,7 @@ public partial class GatherBuddy : IDalamudPlugin
         Config?.SaveIfDirty(force: true);
         MarketboardService?.Dispose();
         RaphaelSolveCoordinator?.Save();
+        AutoGather?.Dispose();
         AutomationIpc?.Dispose();
         Ipc?.Dispose();
         Dalamud.Framework?.Update -= Update;
@@ -375,7 +376,6 @@ public partial class GatherBuddy : IDalamudPlugin
             Dalamud.PluginInterface.UiBuilder.OpenConfigUi -= Interface.OpenSettings;
             Dalamud.PluginInterface.UiBuilder.OpenMainUi -= Interface.Toggle;
         }
-        AutoGather?.Dispose();
         CraftingGameInterop.Dispose();
         FishRecorder?.Dispose();
         ContextMenu?.Dispose();
