@@ -282,9 +282,7 @@ namespace GatherBuddy.AutoGather
             }
 
             //Check if we should and can abandon the node
-            var targetMissingButNeeded = gatherTarget != default && target == null
-             && gatherTarget.Item.GetTotalCount(_plugin.AutoGatherListsManager.UsesRetainerInventory(gatherTarget.Item)) < gatherTarget.Quantity;
-            if (GatherBuddy.Config.AutoGatherConfig.AbandonNodes && !targetMissingButNeeded)
+            if (GatherBuddy.Config.AutoGatherConfig.AbandonNodes)
             {
                 throw new NoGatherableItemsInNodeException();
             }
