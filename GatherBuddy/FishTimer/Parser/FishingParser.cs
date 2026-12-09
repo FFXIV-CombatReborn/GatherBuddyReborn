@@ -95,23 +95,23 @@ public unsafe partial class FishingParser : IDisposable
             switch (actionId)
             {
                 case 296:
-                    HookedIn?.Invoke(HookSet.Hook);
-                    break;
+                HookedIn?.Invoke(HookSet.Hook);
+                break;
                 case 269:
-                    HookedIn?.Invoke(HookSet.DoubleHook);
-                    break;
+                HookedIn?.Invoke(HookSet.DoubleHook);
+                break;
                 case 4103:
-                    HookedIn?.Invoke(HookSet.Powerful);
-                    break;
+                HookedIn?.Invoke(HookSet.Powerful);
+                break;
                 case 4179:
-                    HookedIn?.Invoke(HookSet.Precise);
-                    break;
+                HookedIn?.Invoke(HookSet.Precise);
+                break;
                 case 27523:
-                    HookedIn?.Invoke(HookSet.TripleHook);
-                    break;
+                HookedIn?.Invoke(HookSet.TripleHook);
+                break;
                 case 41278:
-                    HookedIn?.Invoke(HookSet.Stellar);
-                    break;
+                HookedIn?.Invoke(HookSet.Stellar);
+                break;
             }
         }
 

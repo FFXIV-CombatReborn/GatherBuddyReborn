@@ -97,17 +97,17 @@ public partial class VulcanWindow
         switch (_sortColumn)
         {
             case SortColumn.Name:
-                StableSortRecipes(filtered, static r => r.Name, descending);
-                break;
+            StableSortRecipes(filtered, static r => r.Name, descending);
+            break;
             case SortColumn.Job:
-                StableSortRecipes(filtered, static r => r.JobId, descending);
-                break;
+            StableSortRecipes(filtered, static r => r.JobId, descending);
+            break;
             case SortColumn.Level:
-                StableSortRecipes(filtered, static r => _filterByEquipLevel ? r.ItemEquipLevel : r.Level, descending);
-                break;
+            StableSortRecipes(filtered, static r => _filterByEquipLevel ? r.ItemEquipLevel : r.Level, descending);
+            break;
             case SortColumn.Crafted:
-                StableSortRecipes(filtered, static r => r.IsCrafted, descending);
-                break;
+            StableSortRecipes(filtered, static r => r.IsCrafted, descending);
+            break;
         }
 
         var uncraftedCount = 0;

@@ -120,41 +120,41 @@ public static unsafe class SynthesisReader
             switch (status.StatusId)
             {
                 case 251:
-                    step.IQStacks = status.Param;
-                    break;
+                step.IQStacks = status.Param;
+                break;
                 case 252:
-                    step.WasteNotLeft = status.Param;
-                    break;
+                step.WasteNotLeft = status.Param;
+                break;
                 case 257:
-                    step.WasteNotLeft = status.Param;
-                    break;
+                step.WasteNotLeft = status.Param;
+                break;
                 case 1164:
-                    step.ManipulationLeft = status.Param;
-                    break;
+                step.ManipulationLeft = status.Param;
+                break;
                 case 254:
-                    step.GreatStridesLeft = status.Param;
-                    break;
+                step.GreatStridesLeft = status.Param;
+                break;
                 case 2189:
-                    step.InnovationLeft = status.Param;
-                    break;
+                step.InnovationLeft = status.Param;
+                break;
                 case 2226:
-                    step.VenerationLeft = status.Param;
-                    break;
+                step.VenerationLeft = status.Param;
+                break;
                 case 2191:
-                    step.MuscleMemoryLeft = status.Param;
-                    break;
+                step.MuscleMemoryLeft = status.Param;
+                break;
                 case 2190:
-                    step.FinalAppraisalLeft = status.Param;
-                    break;
+                step.FinalAppraisalLeft = status.Param;
+                break;
                 case 2665:
-                    step.HeartAndSoulActive = true;
-                    break;
+                step.HeartAndSoulActive = true;
+                break;
                 case 3813:
-                    step.TrainedPerfectionActive = true;
-                    break;
+                step.TrainedPerfectionActive = true;
+                break;
                 case 3812:
-                    step.ExpedienceLeft = status.Param;
-                    break;
+                step.ExpedienceLeft = status.Param;
+                break;
             }
         }
     }

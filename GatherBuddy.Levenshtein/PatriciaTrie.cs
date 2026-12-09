@@ -152,7 +152,7 @@ public partial class PatriciaTrie<T> : IEnumerable<(StringView, T)>
 
         var node = Root;
         var w = new StringView(word);
-    outer:
+        outer:
         while (true)
         {
             if (node.Children.Count == 0)

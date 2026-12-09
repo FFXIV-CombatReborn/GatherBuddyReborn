@@ -90,15 +90,15 @@ public class Executor
         switch (_identifyType)
         {
             case IdentifyType.None:
-                return;
+            return;
             case IdentifyType.Item:
-                _item = _plugin.AlarmManager.LastItemAlarm?.Item1.Item;
-                return;
+            _item = _plugin.AlarmManager.LastItemAlarm?.Item1.Item;
+            return;
             case IdentifyType.Fish:
-                _item = _plugin.AlarmManager.LastFishAlarm?.Item1.Item;
-                return;
+            _item = _plugin.AlarmManager.LastFishAlarm?.Item1.Item;
+            return;
             default:
-                throw new ArgumentOutOfRangeException();
+            throw new ArgumentOutOfRangeException();
         }
     }
 
@@ -128,25 +128,25 @@ public class Executor
         switch (_name)
         {
             case "alarm":
-                HandleAlarm();
-                return;
+            HandleAlarm();
+            return;
             case "next":
-                HandleNext();
-                return;
+            HandleNext();
+            return;
         }
 
         switch (_identifyType)
         {
             case IdentifyType.None:
-                return;
+            return;
             case IdentifyType.Item:
-                FindGatherableLogged(_name);
-                return;
+            FindGatherableLogged(_name);
+            return;
             case IdentifyType.Fish:
-                FindFishLogged(_name);
-                return;
+            FindFishLogged(_name);
+            return;
             default:
-                throw new ArgumentOutOfRangeException();
+            throw new ArgumentOutOfRangeException();
         }
     }
 
@@ -379,39 +379,39 @@ public class Executor
         switch (argument)
         {
             case GatherBuddy.IdentifyCommand:
-                DoIdentify();
-                FindClosestLocation();
-                CheckVisitedLocations();
-                return true;
+            DoIdentify();
+            FindClosestLocation();
+            CheckVisitedLocations();
+            return true;
             case GatherBuddy.MapMarkerCommand:
-                DoMapFlag();
-                return true;
+            DoMapFlag();
+            return true;
             case GatherBuddy.GearChangeCommand:
-                DoGearChange();
-                return true;
+            DoGearChange();
+            return true;
             case GatherBuddy.TeleportCommand:
-                DoTeleport();
-                return true;
+            DoTeleport();
+            return true;
             case GatherBuddy.AdditionalInfoCommand:
-                DoAdditionalInfo();
-                return true;
+            DoAdditionalInfo();
+            return true;
             case GatherBuddy.SetWaymarksCommand:
-                DoWaymarks();
-                return true;
+            DoWaymarks();
+            return true;
             case GatherBuddy.AutoCommand:
-                GatherBuddy.AutoGather.Enabled = !GatherBuddy.AutoGather.Enabled;
-                Communicator.Print(GatherBuddy.AutoGather.Enabled ? "Auto-gathering enabled." : "Auto-gathering disabled.");
-                return true;
+            GatherBuddy.AutoGather.Enabled = !GatherBuddy.AutoGather.Enabled;
+            Communicator.Print(GatherBuddy.AutoGather.Enabled ? "Auto-gathering enabled." : "Auto-gathering disabled.");
+            return true;
             case GatherBuddy.AutoOnCommand:
-                GatherBuddy.AutoGather.Enabled = true;
-                Communicator.Print("Auto-gathering enabled.");
-                return true;
+            GatherBuddy.AutoGather.Enabled = true;
+            Communicator.Print("Auto-gathering enabled.");
+            return true;
             case GatherBuddy.AutoOffCommand:
-                GatherBuddy.AutoGather.Enabled = false;
-                Communicator.Print("Auto-gathering disabled.");
-                return true;
+            GatherBuddy.AutoGather.Enabled = false;
+            Communicator.Print("Auto-gathering disabled.");
+            return true;
             default:
-                return false;
+            return false;
         }
     }
 

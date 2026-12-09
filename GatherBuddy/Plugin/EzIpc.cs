@@ -97,18 +97,7 @@ internal static class EzIPC
 
             try
             {
-                var parameters = method.GetParameters();
-                var returnType = method.ReturnType;
-                var isAction = returnType == typeof(void);
-
-                if (isAction)
-                {
-                    RegisterActionProvider(fullName, method, instance, parameters.Length);
-                }
-                else
-                {
-                    RegisterFuncProvider(fullName, method, instance, parameters, returnType);
-                }
+                RegisterProvider(fullName, method, instance);
             }
             catch (Exception e)
             {
@@ -186,78 +175,18 @@ internal static class EzIPC
         }
     }
 
-    private static void RegisterActionProvider(string name, MethodInfo method, object? instance, int paramCount)
+    private static void RegisterProvider(string name, MethodInfo method, object? instance)
     {
-        switch (paramCount)
-        {
-            case 0:
-                {
-                    var provider = Dalamud.PluginInterface.GetIpcProvider<object>(name);
-                    var action = (Action)Delegate.CreateDelegate(typeof(Action), instance, method);
-                    provider.RegisterAction(action);
-                    DisposalActions.Add(() => provider?.UnregisterAction());
-                    break;
-                }
-            case 1:
-                {
-                    var p1Type = method.GetParameters()[0].ParameterType;
-                    var providerType = typeof(ICallGateProvider<,>).MakeGenericType(p1Type, typeof(object));
-                    var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", 2)
-                        .MakeGenericMethod(p1Type, typeof(object));
-                    var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
-
-                    var actionType = typeof(Action<>).MakeGenericType(p1Type);
-                    var action = Delegate.CreateDelegate(actionType, instance, method);
-
-                    providerType.GetMethod("RegisterAction")!.Invoke(provider, new object[] { action });
-                    DisposalActions.Add(() =>
-                    {
-                        if (provider is ICallGateProvider baseProvider)
-                        {
-                            baseProvider.UnregisterAction();
-                        }
-                    });
-                    break;
-                }
-        }
-    }
-
-    private static void RegisterFuncProvider(string name, MethodInfo method, object? instance, ParameterInfo[] parameters, Type returnType)
-    {
-        var paramTypes = Array.ConvertAll(parameters, p => p.ParameterType);
-        Type[] allTypes = [.. paramTypes, returnType];
-
-        Type providerType;
-        Type delegateType;
-
-        if (paramTypes.Length == 0)
-        {
-            providerType = typeof(ICallGateProvider<>).MakeGenericType(returnType);
-            delegateType = typeof(Func<>).MakeGenericType(returnType);
-        }
-        else if (paramTypes.Length == 1)
-        {
-            providerType = typeof(ICallGateProvider<,>).MakeGenericType(allTypes);
-            delegateType = typeof(Func<,>).MakeGenericType(allTypes);
-        }
-        else
-        {
-            return;
-        }
-
-        var getProviderMethod = FindPluginInterfaceMethod("GetIpcProvider", allTypes.Length)
-            .MakeGenericMethod(allTypes);
-        var provider = getProviderMethod.Invoke(Dalamud.PluginInterface, new object[] { name });
-        var func = Delegate.CreateDelegate(delegateType, instance, method);
-
-        providerType.GetMethod("RegisterFunc")!.Invoke(provider, new object[] { func });
-        DisposalActions.Add(() =>
-        {
-            if (provider is ICallGateProvider baseProvider)
-            {
-                baseProvider.UnregisterFunc();
-            }
-        });
+        var isAction = method.ReturnType == typeof(void);
+        var parameters = Array.ConvertAll(method.GetParameters(), parameter => parameter.ParameterType);
+        Type[] types = [.. parameters, isAction ? typeof(object) : method.ReturnType];
+        var factory = FindPluginInterfaceMethod(nameof(IDalamudPluginInterface.GetIpcProvider), types.Length)
+            .MakeGenericMethod(types);
+        var provider = (ICallGateProvider)factory.Invoke(Dalamud.PluginInterface, [name])!;
+        var register = factory.ReturnType.GetMethod(isAction ? "RegisterAction" : "RegisterFunc")!;
+        var callback = method.CreateDelegate(register.GetParameters()[0].ParameterType, instance);
+        register.Invoke(provider, [callback]);
+        DisposalActions.Add(isAction ? provider.UnregisterAction : provider.UnregisterFunc);
     }
 
     private static MethodInfo FindPluginInterfaceMethod(string name, int genericArity)

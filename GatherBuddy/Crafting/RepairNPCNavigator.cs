@@ -75,17 +75,17 @@ public class RepairNPCNavigator
             switch (_state)
             {
                 case NavigationState.Teleporting:
-                    UpdateTeleporting();
-                    break;
+                UpdateTeleporting();
+                break;
                 case NavigationState.WaitingForTeleport:
-                    UpdateWaitingForTeleport();
-                    break;
+                UpdateWaitingForTeleport();
+                break;
                 case NavigationState.WaitingForZoneLoad:
-                    UpdateWaitingForZoneLoad();
-                    break;
+                UpdateWaitingForZoneLoad();
+                break;
                 case NavigationState.Navigating:
-                    UpdateNavigating();
-                    break;
+                UpdateNavigating();
+                break;
             }
         }
         catch (Exception ex)

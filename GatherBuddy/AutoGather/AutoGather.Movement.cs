@@ -393,17 +393,17 @@ namespace GatherBuddy.AutoGather
                     {
                         case PathfindingStage.InitialCombinedPathfinding:
                         case PathfindingStage.RetryCombinedPathfinding:
-                            pathtype = "combined";
-                            _navState.stage = PathfindingStage.Done;
-                            // Extract landing waypoint that is passed at the end of the list by FindCombinedPath()
-                            var landWP = path[^1];
-                            path.RemoveAt(path.Count - 1);
-                            _navState.landWP = path.Count - path.FindLastIndex(x => x == landWP);
-                            break;
+                        pathtype = "combined";
+                        _navState.stage = PathfindingStage.Done;
+                        // Extract landing waypoint that is passed at the end of the list by FindCombinedPath()
+                        var landWP = path[^1];
+                        path.RemoveAt(path.Count - 1);
+                        _navState.landWP = path.Count - path.FindLastIndex(x => x == landWP);
+                        break;
                         case PathfindingStage.FallbackDirectPathfinding:
-                            pathtype = "fallback direct";
-                            _navState.stage++;
-                            break;
+                        pathtype = "fallback direct";
+                        _navState.stage++;
+                        break;
                     }
                 }
 

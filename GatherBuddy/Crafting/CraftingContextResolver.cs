@@ -419,15 +419,15 @@ public static class CraftingContextResolver
         switch (overrideSetting.Mode)
         {
             case ConsumableOverrideMode.Inherit:
-                return;
+            return;
             case ConsumableOverrideMode.None:
-                itemId = null;
-                hq = false;
-                return;
+            itemId = null;
+            hq = false;
+            return;
             case ConsumableOverrideMode.Specific:
-                itemId = overrideSetting.ItemId;
-                hq = overrideSetting.HQ;
-                return;
+            itemId = overrideSetting.ItemId;
+            hq = overrideSetting.HQ;
+            return;
         }
     }
 
@@ -441,13 +441,13 @@ public static class CraftingContextResolver
         switch (overrideSetting.Mode)
         {
             case ConsumableOverrideMode.Inherit:
-                return;
+            return;
             case ConsumableOverrideMode.None:
-                itemId = null;
-                return;
+            itemId = null;
+            return;
             case ConsumableOverrideMode.Specific:
-                itemId = overrideSetting.ItemId;
-                return;
+            itemId = overrideSetting.ItemId;
+            return;
         }
     }
 }

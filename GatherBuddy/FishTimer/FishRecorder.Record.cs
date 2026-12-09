@@ -347,18 +347,18 @@ public partial class FishRecorder
         switch (state)
         {
             case FishingState.Bite:
-                OnBite();
-                break;
+            OnBite();
+            break;
             case FishingState.Hooking:
-                Step |= CatchSteps.FishReeled;
-                break;
+            Step |= CatchSteps.FishReeled;
+            break;
             case FishingState.PoleReady:
             case FishingState.Quitting:
-                OnFishingStop();
-                break;
+            OnFishingStop();
+            break;
             case FishingState.PullingPoleIn:
-                Step |= CatchSteps.NoMoreHook;
-                break;
+            Step |= CatchSteps.NoMoreHook;
+            break;
         }
     }
 

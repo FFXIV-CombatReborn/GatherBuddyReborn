@@ -300,11 +300,11 @@ namespace GatherBuddy.AutoGather
                 {
                     case FishingState.None:
                     case FishingState.PoleReady:
-                        HandleReady(target, state);
-                        break;
+                    HandleReady(target, state);
+                    break;
                     default:
-                        OnAutoHookFishingActive();
-                        break;
+                    OnAutoHookFishingActive();
+                    break;
                 }
             }
         }

@@ -1210,6 +1210,7 @@ public partial class Interface
         ImGui.Text($"IsGathering: {AutoGather.AutoGather.IsGathering}");
         ImGui.Text($"IsPathing: {AutoGather.AutoGather.IsPathing}");
         ImGui.Text($"IsPathGenerating: {GatherBuddy.AutoGather.IsPathGenerating}");
+        ImGui.Text($"NavPlugin: {VNavmesh.ActivePluginName}");
         ImGui.Text($"NavReady: {AutoGather.AutoGather.NavReady}");
         ImGui.Text($"CanAct: {AutoGather.AutoGather.CanAct}");
         ImGui.Text($"BlacklistedNodes: {GatherBuddy.Config.AutoGatherConfig.BlacklistedNodesByTerritoryId.Count}");

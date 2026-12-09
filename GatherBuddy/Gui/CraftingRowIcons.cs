@@ -19,6 +19,11 @@ internal static class CraftingRowIcons
     private static readonly Dictionary<uint, string> _currencyNameCache = [];
     private static readonly Dictionary<uint, string> _classJobNameCache = [];
 
+    private static Dictionary<uint, uint> _currencyByItemId = [];
+    private static IReadOnlyList<VendorShopEntry>? _cachedSpecialShopEntries;
+    private static IReadOnlyList<VendorShopEntry>? _cachedGcShopEntries;
+    private static IReadOnlyList<VendorShopEntry>? _cachedGilShopEntries;
+
     private const uint MinerClassJobId = 16;
     private const uint BotanistClassJobId = 17;
     private const uint FisherClassJobId = 18;
@@ -195,48 +200,51 @@ internal static class CraftingRowIcons
     private static bool TryResolveCurrencyItemId(uint itemId, out uint currencyItemId)
     {
         VendorShopResolver.InitializeAsync();
-        // Cheapest matching SpecialShop entry (covers tomestones, scrips, bicolor, hunt seals, MGP, wolf marks, etc.)
-        currencyItemId = 0;
-        var bestCost = uint.MaxValue;
-        foreach (var entry in VendorShopResolver.SpecialShopEntries)
+        var specialEntries = VendorShopResolver.SpecialShopEntries;
+        var gcEntries = VendorShopResolver.GcShopEntries;
+        var gilEntries = VendorShopResolver.GilShopEntries;
+
+        if (!ReferenceEquals(_cachedSpecialShopEntries, specialEntries)
+         || !ReferenceEquals(_cachedGcShopEntries, gcEntries)
+         || !ReferenceEquals(_cachedGilShopEntries, gilEntries))
         {
-            if (entry.ItemId != itemId || entry.Cost == 0)
+            var map = new Dictionary<uint, uint>();
+
+            foreach (var entry in gilEntries)
             {
-                continue;
+                map.TryAdd(entry.ItemId, VendorShopResolver.GilCurrencyItemId);
             }
 
-            if (entry.Cost < bestCost)
+            foreach (var entry in gcEntries)
             {
-                bestCost = entry.Cost;
-                currencyItemId = entry.CurrencyItemId;
+                if (entry.CurrencyItemId != 0)
+                {
+                    map[entry.ItemId] = entry.CurrencyItemId;
+                }
             }
-        }
-        if (currencyItemId != 0)
-        {
-            return true;
+
+            var bestCosts = new Dictionary<uint, uint>();
+            foreach (var entry in specialEntries)
+            {
+                if (entry.Cost == 0 || entry.CurrencyItemId == 0)
+                {
+                    continue;
+                }
+
+                if (!bestCosts.TryGetValue(entry.ItemId, out var bestCost) || entry.Cost < bestCost)
+                {
+                    bestCosts[entry.ItemId] = entry.Cost;
+                    map[entry.ItemId] = entry.CurrencyItemId;
+                }
+            }
+
+            _currencyByItemId = map;
+            _cachedSpecialShopEntries = specialEntries;
+            _cachedGcShopEntries = gcEntries;
+            _cachedGilShopEntries = gilEntries;
         }
 
-        // Grand Company seal exchange
-        foreach (var entry in VendorShopResolver.GcShopEntries)
-        {
-            if (entry.ItemId == itemId && entry.CurrencyItemId != 0)
-            {
-                currencyItemId = entry.CurrencyItemId;
-                return true;
-            }
-        }
-
-        // Gil shop fallback
-        foreach (var entry in VendorShopResolver.GilShopEntries)
-        {
-            if (entry.ItemId == itemId)
-            {
-                currencyItemId = VendorShopResolver.GilCurrencyItemId;
-                return true;
-            }
-        }
-
-        return false;
+        return _currencyByItemId.TryGetValue(itemId, out currencyItemId);
     }
 
     private static uint GetClassJobIconId(uint classJobId)

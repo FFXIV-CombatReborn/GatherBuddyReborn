@@ -179,8 +179,8 @@ public partial class FishRecorder
                     }
                 }
             default:
-                GatherBuddy.Log.Error($"{name} has no valid record version, skipped.\n");
-                return [];
+            GatherBuddy.Log.Error($"{name} has no valid record version, skipped.\n");
+            return [];
         }
     }
 

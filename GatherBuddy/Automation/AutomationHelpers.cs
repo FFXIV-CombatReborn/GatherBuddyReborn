@@ -52,21 +52,21 @@ public static unsafe class Callback
                 switch (value)
                 {
                     case uint uintValue:
-                        atkValues[i].Type = ValueType.UInt;
-                        atkValues[i].UInt = uintValue;
-                        break;
+                    atkValues[i].Type = ValueType.UInt;
+                    atkValues[i].UInt = uintValue;
+                    break;
                     case int intValue:
-                        atkValues[i].Type = ValueType.Int;
-                        atkValues[i].Int = intValue;
-                        break;
+                    atkValues[i].Type = ValueType.Int;
+                    atkValues[i].Int = intValue;
+                    break;
                     case float floatValue:
-                        atkValues[i].Type = ValueType.Float;
-                        atkValues[i].Float = floatValue;
-                        break;
+                    atkValues[i].Type = ValueType.Float;
+                    atkValues[i].Float = floatValue;
+                    break;
                     case bool boolValue:
-                        atkValues[i].Type = ValueType.Bool;
-                        atkValues[i].Byte = (byte)(boolValue ? 1 : 0);
-                        break;
+                    atkValues[i].Type = ValueType.Bool;
+                    atkValues[i].Byte = (byte)(boolValue ? 1 : 0);
+                    break;
                     case string stringValue:
                         {
                             atkValues[i].Type = ValueType.String;
@@ -78,11 +78,11 @@ public static unsafe class Callback
                             break;
                         }
                     case AtkValue rawValue:
-                        atkValues[i] = rawValue;
-                        break;
+                    atkValues[i] = rawValue;
+                    break;
                     default:
-                        GatherBuddy.Log.Error($"[Callback] Unable to convert type {value?.GetType()} to AtkValue");
-                        throw new ArgumentException($"Unable to convert type {value?.GetType()} to AtkValue");
+                    GatherBuddy.Log.Error($"[Callback] Unable to convert type {value?.GetType()} to AtkValue");
+                    throw new ArgumentException($"Unable to convert type {value?.GetType()} to AtkValue");
                 }
             }
 

@@ -437,24 +437,24 @@ public class VendorNavigator
         {
             case 136:
             case 339:
-                district = HousingDistrict.Mist;
-                return true;
+            district = HousingDistrict.Mist;
+            return true;
             case 340:
-                district = HousingDistrict.LavenderBeds;
-                return true;
+            district = HousingDistrict.LavenderBeds;
+            return true;
             case 341:
-                district = HousingDistrict.Goblet;
-                return true;
+            district = HousingDistrict.Goblet;
+            return true;
             case 649:
             case 979:
-                district = HousingDistrict.Empyreum;
-                return true;
+            district = HousingDistrict.Empyreum;
+            return true;
             case 641:
-                district = HousingDistrict.Shirogane;
-                return true;
+            district = HousingDistrict.Shirogane;
+            return true;
             default:
-                district = default;
-                return false;
+            district = default;
+            return false;
         }
     }
 
@@ -740,17 +740,17 @@ public class VendorNavigator
             switch (_state)
             {
                 case State.Teleporting:
-                    UpdateTeleporting();
-                    break;
+                UpdateTeleporting();
+                break;
                 case State.WaitingForTeleport:
-                    UpdateWaitingForTeleport();
-                    break;
+                UpdateWaitingForTeleport();
+                break;
                 case State.WaitingForZoneLoad:
-                    UpdateWaitingForZoneLoad();
-                    break;
+                UpdateWaitingForZoneLoad();
+                break;
                 case State.Navigating:
-                    UpdateNavigating();
-                    break;
+                UpdateNavigating();
+                break;
             }
         }
         catch (Exception ex)
@@ -2038,6 +2038,7 @@ public class VendorNavigator
         if (!GenericHelpers.TryGetAddonByName<AddonSelectYesno>("SelectYesno", out var addon)
          || !addon->AtkUnitBase.IsVisible
          || addon->YesButton == null
+         || !addon->YesButton->IsEnabled
          || !MatchesAnyText(ReadSelectYesnoPrompt(addon), HousingTravelConfirmationTexts))
         {
             return false;

@@ -126,7 +126,7 @@ public class GatherWindow : Window
 
     private readonly List<(IGatherable Item, ILocation Location, TimeInterval Uptime, uint Quantity)> _data = [];
 
-    private static bool HasPredatorTimerIssue(IGatherable item)
+    internal static bool HasPredatorTimerIssue(IGatherable item)
     {
         if (item is not Fish fish || fish.Predators.Length == 0)
         {

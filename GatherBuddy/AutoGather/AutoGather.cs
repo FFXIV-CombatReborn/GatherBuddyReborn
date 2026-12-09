@@ -1342,22 +1342,22 @@ namespace GatherBuddy.AutoGather
                         case false when contentsFinderConfirmAddon == nint.Zero
                          && selectStringAddon == nint.Zero
                          && selectYesNoAddon == nint.Zero:
-                            unsafe
+                        unsafe
+                        {
+                            var targetSystem = TargetSystem.Instance();
+                            if (targetSystem == null)
                             {
-                                var targetSystem = TargetSystem.Instance();
-                                if (targetSystem == null)
-                                {
-                                    return;
-                                }
-
-                                TaskManager.Enqueue(StopNavigation);
-                                TaskManager.Enqueue(()
-                                    => targetSystem->OpenObjectInteraction(
-                                        (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)dutyNpc.Address));
-                                TaskManager.Enqueue(() => Dalamud.Conditions[ConditionFlag.OccupiedInQuestEvent]);
-                                TaskManager.Enqueue(() => _diademQueuingInProgress = true);
                                 return;
                             }
+
+                            TaskManager.Enqueue(StopNavigation);
+                            TaskManager.Enqueue(()
+                                => targetSystem->OpenObjectInteraction(
+                                    (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)dutyNpc.Address));
+                            TaskManager.Enqueue(() => Dalamud.Conditions[ConditionFlag.OccupiedInQuestEvent]);
+                            TaskManager.Enqueue(() => _diademQueuingInProgress = true);
+                            return;
+                        }
                         case true when selectStringAddon > 0:
                             {
                                 var select = new AddonMaster.SelectString(selectStringAddon);

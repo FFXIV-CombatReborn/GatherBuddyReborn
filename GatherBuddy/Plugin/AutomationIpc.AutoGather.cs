@@ -1,16 +1,16 @@
-using System;
-using System.Collections.Generic;
 using GatherBuddy.AutoGather.Extensions;
 using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Interfaces;
+using System;
+using System.Collections.Generic;
 
 namespace GatherBuddy.Plugin;
 
 public sealed partial class AutomationIpc
 {
     private GatherRun? _gatherRun;
-    private readonly Dictionary<string, string> _gatherResults     = new();
-    private readonly List<string>               _gatherResultOrder = new();
+    private readonly Dictionary<string, string> _gatherResults = new();
+    private readonly List<string> _gatherResultOrder = new();
 
     /// <summary> Raised once per IPC gather run with the run's result JSON (same shape as <see cref="AutoGatherGetResult"/>). </summary>
     [EzIPCEvent("AutoGather.RunFinished")]
@@ -48,7 +48,9 @@ public sealed partial class AutomationIpc
         {
             var run = _gatherRun;
             if (run == null)
+            {
                 return false;
+            }
 
             run.StopRequested = true;
             GatherBuddy.AutoGather.Enabled = false;
@@ -61,9 +63,14 @@ public sealed partial class AutomationIpc
     private static IGatherable? ResolveGatherable(uint itemId)
     {
         if (GatherBuddy.GameData.Gatherables.TryGetValue(itemId, out var gatherable))
+        {
             return gatherable;
+        }
+
         if (GatherBuddy.GameData.Fishes.TryGetValue(itemId, out var fish))
+        {
             return fish;
+        }
 
         return null;
     }
@@ -71,14 +78,20 @@ public sealed partial class AutomationIpc
     private string StartGatherRun(string requestJson)
     {
         if (!TryParse<GatherListRequest>(requestJson, out var request, out var error))
+        {
             return Error(error);
+        }
 
         if (request.Items == null || request.Items.Count == 0)
+        {
             return Error("Request had no items.");
+        }
 
         var blocker = GetStartBlocker();
         if (blocker != null)
+        {
             return Error(blocker);
+        }
 
         var accepted = new List<GatherTarget>();
         var rejected = new List<object>();
@@ -86,15 +99,23 @@ public sealed partial class AutomationIpc
         {
             var item = ResolveGatherable(itemId);
             if (item == null)
+            {
                 rejected.Add(new { itemId, name = GetItemName(itemId), reason = "Not a gatherable item or fish." });
+            }
             else if (quantity == 0)
+            {
                 rejected.Add(new { itemId, name = GetItemName(itemId), reason = "Quantity was 0." });
+            }
             else
+            {
                 accepted.Add(new GatherTarget(item, quantity));
+            }
         }
 
         if (accepted.Count == 0)
+        {
             return Serialize(new { ok = false, error = "None of the items can be gathered.", rejected });
+        }
 
         var run = new GatherRun(NewRunId(), MakeRunName(request.Name, "Gathering"), DateTime.UtcNow, request.CountRetainers, accepted);
 
@@ -108,13 +129,15 @@ public sealed partial class AutomationIpc
         RemoveStaleOwnedGatherLists();
         var list = new AutoGatherList
         {
-            Name                  = OwnedListPrefix + run.Name,
-            Description           = OwnedListMarker,
-            Enabled               = true,
+            Name = OwnedListPrefix + run.Name,
+            Description = OwnedListMarker,
+            Enabled = true,
             UsesRetainerInventory = request.CountRetainers,
         };
         foreach (var target in run.Targets)
+        {
             list.Add(target.Item, target.Quantity);
+        }
 
         var manager = _plugin.AutoGatherListsManager;
         if (request.Exclusive)
@@ -122,7 +145,9 @@ public sealed partial class AutomationIpc
             foreach (var other in new List<AutoGatherList>(manager.Lists))
             {
                 if (!other.Enabled || other.Fallback)
+                {
                     continue;
+                }
 
                 other.Enabled = false;
                 run.DisabledLists.Add(other);
@@ -151,7 +176,9 @@ public sealed partial class AutomationIpc
     {
         var run = _gatherRun;
         if (run == null || GatherBuddy.AutoGather.Enabled)
+        {
             return;
+        }
 
         FinishGatherRun(run, GatherBuddy.AutoGather.AutoStatus);
     }
@@ -159,20 +186,22 @@ public sealed partial class AutomationIpc
     private void FinishGatherRun(GatherRun run, string? reason)
     {
         if (ReferenceEquals(_gatherRun, run))
+        {
             _gatherRun = null;
+        }
 
         CleanUpGatherRun(run);
 
-        var items     = DescribeGatherTargets(run);
+        var items = DescribeGatherTargets(run);
         var completed = AllTargetsMet(run);
-        var state     = completed ? "completed" : "stopped";
+        var state = completed ? "completed" : "stopped";
         var json = Serialize(new
         {
-            ok              = true,
-            runId           = run.RunId,
-            name            = run.Name,
+            ok = true,
+            runId = run.RunId,
+            name = run.Name,
             state,
-            reason          = completed ? null : reason,
+            reason = completed ? null : reason,
             stoppedByCaller = run.StopRequested,
             durationSeconds = SecondsSince(run.StartedUtc),
             items,
@@ -200,7 +229,9 @@ public sealed partial class AutomationIpc
             foreach (var list in run.DisabledLists)
             {
                 if (existing.Contains(list))
+                {
                     list.Enabled = true;
+                }
             }
 
             run.DisabledLists.Clear();
@@ -214,11 +245,16 @@ public sealed partial class AutomationIpc
     {
         var run = _gatherRun;
         if (run == null)
+        {
             return;
+        }
 
         _gatherRun = null;
         if (GatherBuddy.AutoGather?.Enabled == true)
+        {
             GatherBuddy.AutoGather.Enabled = false;
+        }
+
         CleanUpGatherRun(run);
     }
 
@@ -227,17 +263,23 @@ public sealed partial class AutomationIpc
     {
         var manager = _plugin.AutoGatherListsManager;
         if (manager == null)
+        {
             return;
+        }
 
         var stale = new List<AutoGatherList>();
         foreach (var list in manager.Lists)
         {
             if (list.Description == OwnedListMarker && !ReferenceEquals(list, _gatherRun?.List))
+            {
                 stale.Add(list);
+            }
         }
 
         if (stale.Count == 0)
+        {
             return;
+        }
 
         foreach (var list in stale)
         {
@@ -254,7 +296,9 @@ public sealed partial class AutomationIpc
         foreach (var target in run.Targets)
         {
             if (GetHave(run, target.Item) < target.Quantity)
+            {
                 return false;
+            }
         }
 
         return true;
@@ -268,10 +312,10 @@ public sealed partial class AutomationIpc
             var have = GetHave(run, target.Item);
             items.Add(new
             {
-                itemId    = target.Item.ItemId,
-                name      = target.Item.Name[GatherBuddy.Language],
-                isFish    = GatherBuddy.GameData.Fishes.ContainsKey(target.Item.ItemId),
-                target    = target.Quantity,
+                itemId = target.Item.ItemId,
+                name = target.Item.Name[GatherBuddy.Language],
+                isFish = GatherBuddy.GameData.Fishes.ContainsKey(target.Item.ItemId),
+                target = target.Quantity,
                 have,
                 remaining = Math.Max(0, (int)target.Quantity - have),
             });
@@ -285,35 +329,35 @@ public sealed partial class AutomationIpc
         var run = _gatherRun;
         return new
         {
-            active            = run != null,
-            runId             = run?.RunId,
-            name              = run?.Name,
+            active = run != null,
+            runId = run?.RunId,
+            name = run?.Name,
             autoGatherEnabled = GatherBuddy.AutoGather.Enabled,
-            waiting           = GatherBuddy.AutoGather.Waiting,
-            statusText        = GatherBuddy.AutoGather.AutoStatus,
-            items             = run != null ? DescribeGatherTargets(run) : null,
+            waiting = GatherBuddy.AutoGather.Waiting,
+            statusText = GatherBuddy.AutoGather.AutoStatus,
+            items = run != null ? DescribeGatherTargets(run) : null,
         };
     }
 
     private sealed class GatherRun(string runId, string name, DateTime startedUtc, bool countRetainers, List<GatherTarget> targets)
     {
-        public string               RunId          { get; } = runId;
-        public string               Name           { get; } = name;
-        public DateTime             StartedUtc     { get; } = startedUtc;
-        public bool                 CountRetainers { get; } = countRetainers;
-        public List<GatherTarget>   Targets        { get; } = targets;
-        public List<AutoGatherList> DisabledLists  { get; } = new();
-        public AutoGatherList?      List           { get; set; }
-        public bool                 StopRequested  { get; set; }
+        public string RunId { get; } = runId;
+        public string Name { get; } = name;
+        public DateTime StartedUtc { get; } = startedUtc;
+        public bool CountRetainers { get; } = countRetainers;
+        public List<GatherTarget> Targets { get; } = targets;
+        public List<AutoGatherList> DisabledLists { get; } = new();
+        public AutoGatherList? List { get; set; }
+        public bool StopRequested { get; set; }
     }
 
     private readonly record struct GatherTarget(IGatherable Item, uint Quantity);
 
     private sealed class GatherListRequest
     {
-        public string?                  Name           { get; set; }
-        public List<ItemTargetRequest>? Items          { get; set; }
-        public bool                     Exclusive      { get; set; } = true;
-        public bool                     CountRetainers { get; set; }
+        public string? Name { get; set; }
+        public List<ItemTargetRequest>? Items { get; set; }
+        public bool Exclusive { get; set; } = true;
+        public bool CountRetainers { get; set; }
     }
 }

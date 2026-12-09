@@ -51,8 +51,6 @@ public partial class Interface
         private static FileSystem<AutoGatherList> FileSystem
             => Manager.FileSystem;
 
-        public AutoGatherListsDragDropData? DragDropItem { set; get; }
-
         public AutoGatherList? Selected
         {
             get
@@ -65,6 +63,9 @@ public partial class Interface
                 return _selected;
             }
         }
+
+        public void Select(AutoGatherList? list)
+            => _selected = list;
 
         public static float SelectorWidth
         {
@@ -141,7 +142,7 @@ public partial class Interface
                 {
                     case FileSystem<AutoGatherList>.Leaf leaf when Matches(leaf.Value):
                     case FileSystem<AutoGatherList>.Folder subFolder when FolderMatches(subFolder):
-                        return true;
+                    return true;
                 }
             }
 
@@ -155,11 +156,11 @@ public partial class Interface
                 switch (child)
                 {
                     case FileSystem<AutoGatherList>.Folder sub when !Searching || FolderMatches(sub):
-                        DrawFolder(sub);
-                        break;
+                    DrawFolder(sub);
+                    break;
                     case FileSystem<AutoGatherList>.Leaf leaf when !Searching || Matches(leaf.Value):
-                        DrawLeaf(leaf);
-                        break;
+                    DrawLeaf(leaf);
+                    break;
                 }
             }
         }
@@ -235,13 +236,6 @@ public partial class Interface
                 return;
             }
 
-            if (IsDropping(AutoGatherListsDragDropData.Label) && DragDropItem != null)
-            {
-                Manager.MoveItem(DragDropItem.List, target.Value, DragDropItem.ItemIdx);
-                DragDropItem = null;
-                return;
-            }
-
             if (!IsDropping(TreeDragDropLabel) || _dragged == null)
             {
                 return;
@@ -263,8 +257,8 @@ public partial class Interface
                         break;
                     }
                 case FileSystem<AutoGatherList>.Folder folder:
-                    MoveInto(folder, target.Parent);
-                    break;
+                MoveInto(folder, target.Parent);
+                break;
             }
 
             _dragged = null;

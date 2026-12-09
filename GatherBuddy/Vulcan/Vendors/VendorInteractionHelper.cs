@@ -492,7 +492,7 @@ public static class VendorInteractionHelper
         }
 
         selectItem[1].UInt = (uint)liveItemIndex;
-        addon->FireCallback(3, selectItem);
+        addon->FireCallback(3, selectItem, true);
         return true;
     }
 
@@ -508,7 +508,14 @@ public static class VendorInteractionHelper
         var batchQuantity = (int)Math.Max(1u, quantity);
         if (GenericHelpers.TryGetAddonByName("ShopExchangeItem", out var itemShop) && itemShop->IsVisible)
         {
-            Callback.Fire(itemShop, true, 0, itemIndex, batchQuantity, 0);
+            var values = stackalloc AtkValue[]
+            {
+                new() { Type = ValueType.Int, Int = 0 },
+                new() { Type = ValueType.Int, Int = itemIndex },
+                new() { Type = ValueType.Int, Int = batchQuantity },
+                default,
+            };
+            itemShop->FireCallback(4, values, true);
             return true;
         }
 
@@ -526,7 +533,14 @@ public static class VendorInteractionHelper
                 GatherBuddy.Log.Debug($"[VendorInteractionHelper] Remapped ShopExchangeCurrency row from stored index {itemIndex} to live index {liveItemIndex} for requested item {requestedItemId}");
             }
 
-            Callback.Fire(currencyShop, true, 0, liveItemIndex, batchQuantity, 0);
+            var values = stackalloc AtkValue[]
+            {
+                new() { Type = ValueType.Int, Int = 0 },
+                new() { Type = ValueType.Int, Int = liveItemIndex },
+                new() { Type = ValueType.Int, Int = batchQuantity },
+                default,
+            };
+            currencyShop->FireCallback(4, values, true);
             return true;
         }
 
@@ -579,11 +593,35 @@ public static class VendorInteractionHelper
 
         if (opensCurrencyExchange)
         {
-            Callback.Fire(addon, true, 0, targetItem.Index, 1, 0, true, true, targetItem.ItemId, targetItem.IconId, targetItem.SealCost);
+            var values = stackalloc AtkValue[]
+            {
+                new() { Type = ValueType.Int, Int = 0 },
+                new() { Type = ValueType.Int, Int = targetItem.Index },
+                new() { Type = ValueType.Int, Int = 1 },
+                default,
+                new() { Type = ValueType.Bool, Byte = 1 },
+                new() { Type = ValueType.Bool, Byte = 1 },
+                new() { Type = ValueType.UInt, UInt = targetItem.ItemId },
+                new() { Type = ValueType.UInt, UInt = targetItem.IconId },
+                new() { Type = ValueType.UInt, UInt = targetItem.SealCost },
+            };
+            addon->FireCallback(9, values, true);
         }
         else
         {
-            Callback.Fire(addon, true, 0, targetItem.Index, (int)selectedQuantity, 0, true, false, 0, 0, 0);
+            var values = stackalloc AtkValue[]
+            {
+                new() { Type = ValueType.Int, Int = 0 },
+                new() { Type = ValueType.Int, Int = targetItem.Index },
+                new() { Type = ValueType.Int, Int = (int)selectedQuantity },
+                default,
+                new() { Type = ValueType.Bool, Byte = 1 },
+                new() { Type = ValueType.Bool, Byte = 0 },
+                default,
+                default,
+                default,
+            };
+            addon->FireCallback(9, values, true);
         }
         return true;
     }
@@ -643,12 +681,17 @@ public static class VendorInteractionHelper
             return false;
         }
 
-        if (TryCheckSelectYesnoConfirmationBox(addon))
+        var master = new AddonMaster.SelectYesno((nint)addon);
+        if (!addon->YesButton->IsEnabled)
         {
-            return true;
+            master.CheckConfirmBox();
+            if (!addon->YesButton->IsEnabled)
+            {
+                return false;
+            }
         }
 
-        new AddonMaster.SelectYesno((nint)addon).Yes();
+        master.Yes();
         return true;
     }
 
@@ -1115,39 +1158,6 @@ public static class VendorInteractionHelper
             ValueType.Int => (uint)Math.Max(0, value.Int),
             _ => 0,
         };
-    }
-
-    private static unsafe bool TryCheckSelectYesnoConfirmationBox(AddonSelectYesno* addon)
-    {
-        var checkbox = addon->ConfirmCheckBox;
-        if (checkbox == null || checkbox->AtkResNode == null || !checkbox->AtkResNode->IsVisible() || checkbox->IsChecked)
-        {
-            return false;
-        }
-
-        if (!checkbox->IsEnabled)
-        {
-            return false;
-        }
-
-        var checkboxNode = checkbox->OwnerNode;
-        if (checkboxNode == null)
-        {
-            return false;
-        }
-
-        var eventPointer = checkboxNode->AtkResNode.AtkEventManager.Event;
-        if (eventPointer == null)
-        {
-            return false;
-        }
-
-        var atkEvent = (AtkEvent*)eventPointer;
-        var data = stackalloc AtkEventData[1];
-        data[0] = default;
-        addon->AtkUnitBase.ReceiveEvent(atkEvent->State.EventType, (int)atkEvent->Param, atkEvent, data);
-        checkbox->SetChecked(true);
-        return true;
     }
 
     private static unsafe bool IsGrandCompanyTabSelected(uint baseNodeId, int tabIndex, string tabType, out string? error)

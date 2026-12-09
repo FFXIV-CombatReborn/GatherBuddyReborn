@@ -109,12 +109,12 @@ public static class CraftingGameInterop
         switch (solverMode)
         {
             case VulcanSolverMode.PureRaphael:
-                CraftingProcessor.RegisterSolver(new Vulcan.RaphaelSolverDefinition(GatherBuddy.RaphaelSolveCoordinator));
-                break;
+            CraftingProcessor.RegisterSolver(new Vulcan.RaphaelSolverDefinition(GatherBuddy.RaphaelSolveCoordinator));
+            break;
             case VulcanSolverMode.StandardSolver:
-                CraftingProcessor.RegisterSolver(new Vulcan.StandardSolverDefinition());
-                GatherBuddy.Log.Debug($"[CraftingGameInterop] Registered StandardSolver");
-                break;
+            CraftingProcessor.RegisterSolver(new Vulcan.StandardSolverDefinition());
+            GatherBuddy.Log.Debug($"[CraftingGameInterop] Registered StandardSolver");
+            break;
         }
     }
 
@@ -132,12 +132,12 @@ public static class CraftingGameInterop
         switch (solverMode)
         {
             case VulcanSolverMode.PureRaphael:
-                CraftingProcessor.RegisterSolver(new Vulcan.RaphaelSolverDefinition(GatherBuddy.RaphaelSolveCoordinator));
-                break;
+            CraftingProcessor.RegisterSolver(new Vulcan.RaphaelSolverDefinition(GatherBuddy.RaphaelSolveCoordinator));
+            break;
             case VulcanSolverMode.StandardSolver:
-                CraftingProcessor.RegisterSolver(new Vulcan.StandardSolverDefinition());
-                GatherBuddy.Log.Debug($"[CraftingGameInterop] Reloaded: Registered StandardSolver");
-                break;
+            CraftingProcessor.RegisterSolver(new Vulcan.StandardSolverDefinition());
+            GatherBuddy.Log.Debug($"[CraftingGameInterop] Reloaded: Registered StandardSolver");
+            break;
         }
     }
 
@@ -156,12 +156,12 @@ public static class CraftingGameInterop
         switch (mode)
         {
             case VulcanSolverMode.PureRaphael:
-                CraftingProcessor.RegisterSolver(new Vulcan.RaphaelSolverDefinition(GatherBuddy.RaphaelSolveCoordinator));
-                break;
+            CraftingProcessor.RegisterSolver(new Vulcan.RaphaelSolverDefinition(GatherBuddy.RaphaelSolveCoordinator));
+            break;
             case VulcanSolverMode.StandardSolver:
-                CraftingProcessor.RegisterSolver(new Vulcan.StandardSolverDefinition());
-                GatherBuddy.Log.Debug($"[CraftingGameInterop] Registered StandardSolver");
-                break;
+            CraftingProcessor.RegisterSolver(new Vulcan.StandardSolverDefinition());
+            GatherBuddy.Log.Debug($"[CraftingGameInterop] Registered StandardSolver");
+            break;
         }
     }
 
@@ -277,7 +277,7 @@ public static class CraftingGameInterop
         }
         else
         {
-            tm.DelayNext(1500);
+            tm.DelayNext(150);
             tm.Enqueue(() => WaitForIngredientsAssigned(), 3000, true, "WaitForIngredientsAssigned");
             tm.Enqueue(() => ExecuteCraft(), 3000, "ExecuteCraft");
         }

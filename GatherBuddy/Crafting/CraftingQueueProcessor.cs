@@ -159,67 +159,67 @@ public class CraftingQueueProcessor
         switch (_currentState)
         {
             case QueueState.Idle:
-                break;
+            break;
             case QueueState.NavigatingToRetainerBell:
-                break;
+            break;
             case QueueState.WithdrawingFromRetainer:
-                break;
+            break;
             case QueueState.WaitingForGather:
-                break;
+            break;
             case QueueState.WaitingForJobSwitch:
-                UpdateJobSwitch();
-                break;
+            UpdateJobSwitch();
+            break;
             case QueueState.Repairing:
-                break;
+            break;
             case QueueState.ExtractingMateria:
-                break;
+            break;
             case QueueState.WaitingForRaphaelSolution:
-                CheckRaphaelSolutionReady();
-                break;
+            CheckRaphaelSolutionReady();
+            break;
             case QueueState.ReadyForCraft:
-                StartNextCraft();
-                break;
+            StartNextCraft();
+            break;
             case QueueState.Crafting:
-                if (CraftingGameInterop.CurrentState == CraftingGameInterop.CraftState.QuickSynthesis &&
-                    (NeedsRepair() || NeedsMateria()))
+            if (CraftingGameInterop.CurrentState == CraftingGameInterop.CraftState.QuickSynthesis &&
+                (NeedsRepair() || NeedsMateria()))
+            {
+                GatherBuddy.Log.Information("[CraftingQueueProcessor] Interrupting quick synth for repair/materia");
+                CloseQuickSynthWindow();
+            }
+            else if (CraftingGameInterop.CurrentState == CraftingGameInterop.CraftState.IdleNormal)
+            {
+                if (HandlePreparationFailure())
                 {
-                    GatherBuddy.Log.Information("[CraftingQueueProcessor] Interrupting quick synth for repair/materia");
-                    CloseQuickSynthWindow();
+                    break;
                 }
-                else if (CraftingGameInterop.CurrentState == CraftingGameInterop.CraftState.IdleNormal)
+
+                if (_craftHangSince == DateTime.MinValue)
                 {
-                    if (HandlePreparationFailure())
+                    GatherBuddy.Log.Debug("[CraftingQueueProcessor] Game returned to IdleNormal while in Crafting state, starting hang watchdog");
+                    _craftHangSince = DateTime.Now;
+                }
+                else if ((DateTime.Now - _craftHangSince).TotalSeconds > 3.0)
+                {
+                    if (IsInventoryFull())
                     {
+                        _craftHangSince = DateTime.MinValue;
+                        PauseForInventoryFull("Queue paused because crafting cannot continue with a full inventory.");
                         break;
                     }
-
-                    if (_craftHangSince == DateTime.MinValue)
-                    {
-                        GatherBuddy.Log.Debug("[CraftingQueueProcessor] Game returned to IdleNormal while in Crafting state, starting hang watchdog");
-                        _craftHangSince = DateTime.Now;
-                    }
-                    else if ((DateTime.Now - _craftHangSince).TotalSeconds > 3.0)
-                    {
-                        if (IsInventoryFull())
-                        {
-                            _craftHangSince = DateTime.MinValue;
-                            PauseForInventoryFull("Queue paused because crafting cannot continue with a full inventory.");
-                            break;
-                        }
-                        GatherBuddy.Log.Warning("[CraftingQueueProcessor] Craft hang detected: game idle but craft never started, auto-recovering to WaitingForJobSwitch");
-                        _craftHangSince = DateTime.MinValue;
-                        _currentState = QueueState.WaitingForJobSwitch;
-                        StateChanged?.Invoke(_currentState);
-                    }
-                }
-                else
-                {
+                    GatherBuddy.Log.Warning("[CraftingQueueProcessor] Craft hang detected: game idle but craft never started, auto-recovering to WaitingForJobSwitch");
                     _craftHangSince = DateTime.MinValue;
+                    _currentState = QueueState.WaitingForJobSwitch;
+                    StateChanged?.Invoke(_currentState);
                 }
-                break;
+            }
+            else
+            {
+                _craftHangSince = DateTime.MinValue;
+            }
+            break;
             case QueueState.Complete:
 
-                break;
+            break;
         }
     }
 
@@ -231,20 +231,20 @@ public class CraftingQueueProcessor
             switch (result)
             {
                 case CraftingTasks.TaskResult.Done:
-                    _tasks.RemoveAt(0);
-                    break;
+                _tasks.RemoveAt(0);
+                break;
                 case CraftingTasks.TaskResult.Retry:
-                    return;
+                return;
                 case CraftingTasks.TaskResult.Abort:
-                    _tasks.Clear();
-                    if (_currentState == QueueState.Repairing)
-                    {
-                        GatherBuddy.Log.Warning("[CraftingQueueProcessor] Repair task aborted, recovering to WaitingForJobSwitch");
-                        CraftingTasks.ResetRepairState();
-                        _currentState = QueueState.WaitingForJobSwitch;
-                        StateChanged?.Invoke(_currentState);
-                    }
-                    return;
+                _tasks.Clear();
+                if (_currentState == QueueState.Repairing)
+                {
+                    GatherBuddy.Log.Warning("[CraftingQueueProcessor] Repair task aborted, recovering to WaitingForJobSwitch");
+                    CraftingTasks.ResetRepairState();
+                    _currentState = QueueState.WaitingForJobSwitch;
+                    StateChanged?.Invoke(_currentState);
+                }
+                return;
             }
         }
     }
