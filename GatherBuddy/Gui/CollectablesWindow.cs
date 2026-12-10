@@ -41,13 +41,16 @@ public sealed class CollectablesWindow : M3PanelWindow
     private bool _openSetupGuide;
 
     public CollectablesWindow()
-        : base(WindowId, "Collectables", DefaultSize, DefaultConstraints)
+        : base(WindowId, "GBR - Collectables", DefaultSize, DefaultConstraints)
     {
         RespectCloseHotkey = true;
-        AllowPinning = false;
-        AllowClickthrough = false;
+        AllowPinning = true;
+        AllowClickthrough = true;
         IsOpen = false;
     }
+
+    protected override string Title
+        => "Collectables";
 
     public void Open()
         => OpenAndRestore();

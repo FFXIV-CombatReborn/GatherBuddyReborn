@@ -121,10 +121,13 @@ public class CraftingMaterialsWindow : M3PanelWindow
     private List<MaterialPanel> _cachedPanels = [];
 
     public CraftingMaterialsWindow()
-        : base(WindowId, "Materials", DefaultSize, DefaultConstraints)
+        : base(WindowId, "GBR - Materials", DefaultSize, DefaultConstraints)
     {
         BlocksGameInput = false;
     }
+
+    protected override string Title
+        => "Materials";
 
     public void SetEditor(CraftingListEditor? editor)
     {

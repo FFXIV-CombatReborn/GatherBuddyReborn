@@ -59,6 +59,7 @@ public class TaskManager : IDisposable
     {
         _framework.Update -= Tick;
         Abort();
+        GC.SuppressFinalize(this);
     }
 
     public void Abort()

@@ -497,18 +497,6 @@ public static class GatherRouteTable
 
     private static List<ZoneGroup> BuildZoneGroups(List<RouteRow> rows, ushort streamX, ushort streamY, ushort plane, bool sortByUptime = true)
     {
-        if (!sortByUptime)
-        {
-            var plain = GroupRows(rows);
-            var plainResult = new List<ZoneGroup>(plain.Count);
-            foreach (var b in plain)
-            {
-                plainResult.Add(new ZoneGroup(b.TerritoryId, b.ZoneLabel, b.Rows[0].Kind, b.Rows, ComputeMaxNeeded(b.Rows)));
-            }
-
-            return plainResult;
-        }
-
         var buckets = GroupRows(rows);
         foreach (var b in buckets)
         {
@@ -520,10 +508,14 @@ public static class GatherRouteTable
 
             keyed.StableSort((x, y) =>
             {
-                var c = x.Row.Uptime.Compare(y.Row.Uptime);
-                if (c != 0)
+                int c;
+                if (sortByUptime)
                 {
-                    return c;
+                    c = x.Row.Uptime.Compare(y.Row.Uptime);
+                    if (c != 0)
+                    {
+                        return c;
+                    }
                 }
 
                 c = x.Travel.CompareTo(y.Travel);
@@ -552,10 +544,13 @@ public static class GatherRouteTable
                 return c;
             }
 
-            c = x.Rows[0].Uptime.Compare(y.Rows[0].Uptime);
-            if (c != 0)
+            if (sortByUptime)
             {
-                return c;
+                c = x.Rows[0].Uptime.Compare(y.Rows[0].Uptime);
+                if (c != 0)
+                {
+                    return c;
+                }
             }
 
             c = x.FirstTravelKey.CompareTo(y.FirstTravelKey);

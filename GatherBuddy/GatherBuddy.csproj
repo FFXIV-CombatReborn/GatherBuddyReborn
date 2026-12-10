@@ -56,7 +56,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="RebornMaterial" Version="7.5.8.11" />
+    <PackageReference Include="RebornMaterial" Version="7.5.8.12" />
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 

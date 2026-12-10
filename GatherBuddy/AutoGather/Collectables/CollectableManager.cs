@@ -969,5 +969,8 @@ public unsafe class CollectableManager : IDisposable
         };
 
     public void Dispose()
-        => Stop();
+    {
+        Stop();
+        GC.SuppressFinalize(this);
+    }
 }

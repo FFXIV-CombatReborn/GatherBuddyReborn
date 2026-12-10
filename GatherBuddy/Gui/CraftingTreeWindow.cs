@@ -72,10 +72,13 @@ public class CraftingTreeWindow : M3PanelWindow
     private Vector2 _itemSpacing;
 
     public CraftingTreeWindow()
-        : base(WindowId, "Crafting Tree", DefaultSize, DefaultConstraints)
+        : base(WindowId, "GBR - Crafting Tree", DefaultSize, DefaultConstraints)
     {
         BlocksGameInput = false;
     }
+
+    protected override string Title
+        => "Crafting Tree";
 
     public void SetEditor(CraftingListEditor? editor)
     {

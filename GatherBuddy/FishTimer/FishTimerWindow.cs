@@ -62,6 +62,7 @@ public partial class FishTimerWindow : Window, IDisposable
     public void Dispose()
     {
         _recorder.UsedLure -= OnLure;
+        GC.SuppressFinalize(this);
     }
 
     private void OnLure()

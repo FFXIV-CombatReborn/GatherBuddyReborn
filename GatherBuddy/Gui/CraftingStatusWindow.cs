@@ -35,11 +35,14 @@ public class CraftingStatusWindow : M3PanelWindow
     private int _cachedEstimateActionDelayMs = -1;
 
     public CraftingStatusWindow()
-        : base("Crafting Status###GatherBuddyCraftingStatus", "Crafting Status", DefaultSize, DefaultConstraints)
+        : base("Crafting Status###GatherBuddyCraftingStatus", "GBR - Crafting Status", DefaultSize, DefaultConstraints)
     {
         IsOpen = false;
         RespectCloseHotkey = true;
     }
+
+    protected override string Title
+        => "Crafting Status";
 
     protected override M3WindowAction[] WindowActions => StatusWindowActions;
 

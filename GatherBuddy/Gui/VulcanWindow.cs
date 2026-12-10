@@ -80,10 +80,10 @@ public partial class VulcanWindow : M3ShellWindow, IDisposable
     private readonly record struct ArtisanChip(string Label, FontAwesomeIcon Icon, bool Selected, bool Enabled, string Tooltip, bool Loaded);
 
     public VulcanWindow()
-        : base(WindowId, "vulcan", "Vulcan", "Vulcan", DefaultSize, DefaultConstraints)
+        : base(WindowId, "vulcan", "Vulcan", "GBR - Vulcan", DefaultSize, DefaultConstraints)
     {
-        AllowPinning = false;
-        AllowClickthrough = false;
+        AllowPinning = true;
+        AllowClickthrough = true;
         BuildPages();
         CraftingGameInterop.CraftFinished += OnCraftFinished;
     }

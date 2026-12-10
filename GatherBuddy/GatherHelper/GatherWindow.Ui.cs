@@ -50,7 +50,7 @@ public class GatherWindow : M3PanelWindow
     private TimeStamp _earliestKeyboardToggle = TimeStamp.Epoch;
 
     public GatherWindow(GatherBuddy plugin)
-        : base("Gather Window###GatherHelperReborn", "Gather Window", DefaultSize, DefaultConstraints)
+        : base("Gather Window###GatherHelperReborn", "GBR - Gather Window", DefaultSize, DefaultConstraints)
     {
         _plugin = plugin;
         _content = new GatherWindowContent(plugin);
@@ -59,6 +59,9 @@ public class GatherWindow : M3PanelWindow
         Namespace = "GatherHelperReborn";
         DisableWindowSounds = true;
     }
+
+    protected override string Title
+        => "Gather Window";
 
     protected override M3WindowAction[] WindowActions
         => GatherBuddy.Config.LockGatherWindow ? LockedActions : UnlockedActions;
@@ -107,13 +110,15 @@ public class GatherWindow : M3PanelWindow
         }
 
         var active = time.Start <= GatherBuddy.Time.ServerTime;
-        var colorVec = uptimeDependency
-            ? M3.Scheme.Warning
-            : active
-                ? M3.Scheme.Success
-                : M3.Scheme.Info;
+        var colorU32 = (active, uptimeDependency) switch
+        {
+            (true, true) => ColorId.DependentAvailableFish.Value(),
+            (true, false) => ColorId.AvailableItem.Value(),
+            (false, true) => ColorId.DependentUpcomingFish.Value(),
+            (false, false) => ColorId.UpcomingItem.Value(),
+        };
 
-        using var color = ImRaii.PushColor(ImGuiCol.Text, colorVec);
+        using var color = ImRaii.PushColor(ImGuiCol.Text, colorU32);
         ImGui.TextUnformatted(TimeInterval.DurationString(active ? time.End : time.Start, GatherBuddy.Time.ServerTime, false));
         color.Pop();
 
@@ -252,6 +257,18 @@ public class GatherWindow : M3PanelWindow
         => GatherBuddy.Config.GatherWindowMode == GatherWindowDisplayMode.Full
           && _content.ShouldDraw();
 
+    internal static Vector4 GatherWindowBgColor(float alpha)
+    {
+        var value = ColorId.GatherWindowBackground.Value();
+        if (value == ColorId.GatherWindowBackground.Data().DefaultColor)
+        {
+            return M3.Alpha(M3.Scheme.SurfaceContainerLowest, alpha);
+        }
+
+        var custom = ImGui.ColorConvertU32ToFloat4(value);
+        return custom with { W = custom.W * alpha };
+    }
+
     protected override void DrawBackdrop(float rounding)
     {
         var alpha = System.Math.Clamp(1f - (GatherBuddy.Config.GatherWindowTransparencyPercent / 100f), 0f, 1f);
@@ -264,7 +281,7 @@ public class GatherWindow : M3PanelWindow
         var max = min + ImGui.GetWindowSize();
         var drawList = ImGui.GetWindowDrawList();
         var s = M3.Scheme;
-        drawList.AddRectFilled(min, max, M3.U32(s.SurfaceContainerLowest, alpha), rounding);
+        drawList.AddRectFilled(min, max, ImGui.ColorConvertFloat4ToU32(GatherWindowBgColor(alpha)), rounding);
         drawList.AddRect(min, max, M3.U32(s.OutlineVariant, alpha * 0.75f), rounding, ImDrawFlags.None, 1f * M3.Scale);
     }
 
@@ -323,7 +340,7 @@ public sealed class GatherWindowMinimal : M3Window
 
         var alpha = System.Math.Clamp(1f - (GatherBuddy.Config.GatherWindowTransparencyPercent / 100f), 0f, 1f);
         var s = M3.Scheme;
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, M3.Alpha(s.SurfaceContainerLowest, alpha));
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, GatherWindow.GatherWindowBgColor(alpha));
         ImGui.PushStyleColor(ImGuiCol.Border, M3.Alpha(s.OutlineVariant, alpha * 0.75f));
         ImGui.PushStyleColor(ImGuiCol.PopupBg, s.SurfaceContainer);
         ImGui.PushStyleColor(ImGuiCol.Separator, M3.Alpha(s.OutlineVariant, 0.55f));
@@ -601,15 +618,8 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
 
             ImGui.SameLine(0, M3.Space1);
 
-            var colorVec = quantity > 0 && inventoryCount >= quantity
-                ? M3Text.ColorOf(M3TextStyle.Faint)
-                : time == TimeInterval.Always
-                    ? M3.Scheme.OnSurface
-                    : time.Start > GatherBuddy.Time.ServerTime
-                        ? M3.Scheme.Info
-                        : M3.Scheme.Success;
-
-            using var color = ImRaii.PushColor(ImGuiCol.Text, colorVec);
+            var colorU32 = ResolveItemTextColor(time, quantity > 0 && inventoryCount >= quantity);
+            using var color = ImRaii.PushColor(ImGuiCol.Text, colorU32);
             var quantityText = quantity > 0 ? $" ({inventoryCount}/{quantity})" : "";
             if (ImGui.Selectable($"{item.Name[GatherBuddy.Language]}{quantityText}##gw_item_{item.ItemId}", false,
                     ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowItemOverlap))
@@ -707,5 +717,32 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
         }
 
         GatherWindow.DrawTime(loc, time, hasPredatorIssue);
+    }
+
+    private static uint ResolveItemTextColor(TimeInterval time, bool completed)
+    {
+        if (completed)
+        {
+            var disabled = ColorId.DisabledText.Value();
+            return disabled == ColorId.DisabledText.Data().DefaultColor
+                ? M3.U32(M3Text.ColorOf(M3TextStyle.Faint))
+                : disabled;
+        }
+
+        if (time == TimeInterval.Always)
+        {
+            var text = ColorId.GatherWindowText.Value();
+            if (text == ColorId.GatherWindowText.Data().DefaultColor
+             && ColorId.GatherWindowBackground.Value() == ColorId.GatherWindowBackground.Data().DefaultColor)
+            {
+                return M3.U32(M3.Scheme.OnSurface);
+            }
+
+            return text;
+        }
+
+        return (time.Start > GatherBuddy.Time.ServerTime
+            ? ColorId.GatherWindowUpcoming
+            : ColorId.GatherWindowAvailable).Value();
     }
 }

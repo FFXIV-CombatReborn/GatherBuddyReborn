@@ -49,6 +49,7 @@ public class WotsitIpc : IDisposable
         }
         catch (IpcError)
         { }
+        GC.SuppressFinalize(this);
     }
 
     private static void DoThings(string data)

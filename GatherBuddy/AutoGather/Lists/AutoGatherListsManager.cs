@@ -125,7 +125,9 @@ public partial class AutoGatherListsManager : IDisposable
     }
 
     public void Dispose()
-    { }
+    {
+        GC.SuppressFinalize(this);
+    }
 
     public void SetActiveItems(bool removeCompletedItems = false)
     {

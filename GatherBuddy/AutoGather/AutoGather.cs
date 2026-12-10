@@ -3178,6 +3178,7 @@ namespace GatherBuddy.AutoGather
                 _activeItemList.Dispose();
                 _diadem.Dispose();
             }
+            GC.SuppressFinalize(this);
         }
     }
 }

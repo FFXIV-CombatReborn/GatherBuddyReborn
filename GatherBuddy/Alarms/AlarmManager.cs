@@ -1,6 +1,10 @@
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Environment;
 using FFXIVClientStructs.FFXIV.Client.UI;
+using GatherBuddy.AutoGather.Helpers;
+using GatherBuddy.AutoGather.Lists;
+using GatherBuddy.AutoGather.Movement;
 using GatherBuddy.Classes;
 using GatherBuddy.Interfaces;
 using GatherBuddy.Time;
@@ -184,7 +188,10 @@ public partial class AlarmManager : IDisposable
         => Dirty = true;
 
     public void Dispose()
-        => Disable();
+    {
+        Disable();
+        GC.SuppressFinalize(this);
+    }
 
     private void SetActiveAlarms()
     {

@@ -48,6 +48,7 @@ public unsafe class MacroManager : IDisposable
 
         Marshal.FreeHGlobal((IntPtr)_macro);
         _macro = null;
+        GC.SuppressFinalize(this);
     }
 
     public void Execute()

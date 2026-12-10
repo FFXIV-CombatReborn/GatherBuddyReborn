@@ -44,7 +44,10 @@ public partial class GatherWindowManager : IDisposable
     }
 
     public void Dispose()
-        => GatherBuddy.UptimeManager.UptimeChange -= OnUptimeChange;
+    {
+        GatherBuddy.UptimeManager.UptimeChange -= OnUptimeChange;
+        GC.SuppressFinalize(this);
+    }
 
     private void OnUptimeChange(IGatherable item)
         => _sortDirty = true;

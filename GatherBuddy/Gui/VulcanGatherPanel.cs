@@ -422,7 +422,7 @@ public class VulcanGatherPanel
     public void DrawDetailedItemTable(AutoGatherList list, IReadOnlyList<int> visibleItemIndices, string filterText, bool isFiltering = false)
     {
         var showRetainer = AllaganTools.Enabled;
-        var usesRetainer = list.UsesRetainerInventory;
+        var usesRetainer = list.UsesRetainerInventory && GatherBuddy.Config.AutoGatherConfig.CheckRetainers;
         var sortByUptime = GatherBuddy.Config.SortGatherWindowByUptime;
         var sortMode = GatherBuddy.Config.AutoGatherConfig.AutoGatherListSort;
         var territoryId = Dalamud.ClientState.TerritoryType;

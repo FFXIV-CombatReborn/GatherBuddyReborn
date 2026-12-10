@@ -319,7 +319,10 @@ public class ContextMenu : IDisposable
         => _contextMenu.OnMenuOpened -= OnContextMenuOpened;
 
     public void Dispose()
-        => Disable();
+    {
+        Disable();
+        GC.SuppressFinalize(this);
+    }
 
     private unsafe void OnContextMenuOpened(IMenuOpenedArgs args)
     {

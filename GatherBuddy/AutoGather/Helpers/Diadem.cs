@@ -137,6 +137,7 @@ namespace GatherBuddy.AutoGather.Helpers
         public void Dispose()
         {
             Dalamud.Framework.Update -= OnUpdate;
+            GC.SuppressFinalize(this);
         }
 
         public bool IsNodeAvailable(uint nodeId)
