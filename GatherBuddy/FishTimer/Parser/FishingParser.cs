@@ -50,6 +50,7 @@ public unsafe partial class FishingParser : IDisposable
         Disable();
         _catchHook.Dispose();
         _hookHook.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     private void OnCatchUpdate(

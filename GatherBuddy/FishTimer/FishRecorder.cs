@@ -63,6 +63,7 @@ public partial class FishRecorder : IDisposable
         {
             WriteFile();
         }
+        GC.SuppressFinalize(this);
     }
 
     private void AddUnchecked(FishRecord record)

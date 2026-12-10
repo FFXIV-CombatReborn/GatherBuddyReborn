@@ -233,6 +233,7 @@ namespace GatherBuddy.AutoGather.Movement
         {
             Stop();
             _movementController.Dispose();
+            GC.SuppressFinalize(this);
         }
     }
 }

@@ -250,7 +250,6 @@ public partial class GatherBuddy : IDalamudPlugin
         NativeItemTooltipBridge?.BeginImGuiFrame();
         try
         {
-            M3WindowPresetReset.Apply(WindowSystem);
             WindowSystem.Draw();
             GcSupplyOverlay?.Draw();
             NodeMarkerOverlay?.Draw();
@@ -401,7 +400,8 @@ public partial class GatherBuddy : IDalamudPlugin
         DisposeCommands();
         Time?.Dispose();
         HttpClient?.Dispose();
-        Plugin.EzIPC.Dispose();
+        EzIPC.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     // Collect all relevant files for GatherBuddy configuration

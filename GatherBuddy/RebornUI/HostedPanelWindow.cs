@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace GatherBuddy.RebornUI;
 
-public sealed class HostedPanelWindow(string id, string title, Vector2 size, Vector2 minimumSize, bool bodyScrolls = true) : M3PanelWindow($"{title}###{id}", title, size, new WindowSizeConstraints
+public sealed class HostedPanelWindow(string id, string title, Vector2 size, Vector2 minimumSize, bool bodyScrolls = true) : M3PanelWindow($"{title}###{id}", $"GBR - {title}", size, new WindowSizeConstraints
 {
     MinimumSize = minimumSize,
     MaximumSize = new Vector2(float.MaxValue, float.MaxValue),
@@ -15,6 +15,9 @@ public sealed class HostedPanelWindow(string id, string title, Vector2 size, Vec
     private object? _owner;
     private Action? _draw;
     private Func<string>? _status;
+
+    protected override string Title
+        => title;
 
     protected override bool BodyScrolls
         => _bodyScrolls;

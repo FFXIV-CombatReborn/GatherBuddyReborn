@@ -59,11 +59,14 @@ public sealed partial class VendorBuyListWindow : M3PanelWindow
     private uint _activeTargetInputId;
 
     public VendorBuyListWindow()
-        : base(WindowId, "Vendor Buy Lists", DefaultSize, DefaultConstraints)
+        : base(WindowId, "GBR - Vendor Buy Lists", DefaultSize, DefaultConstraints)
     {
         RespectCloseHotkey = true;
         IsOpen = false;
     }
+
+    protected override string Title
+        => "Vendor Buy Lists";
 
     public void Open()
         => OpenAndRestore();

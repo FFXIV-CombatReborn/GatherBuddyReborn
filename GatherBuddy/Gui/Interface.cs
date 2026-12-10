@@ -87,11 +87,11 @@ public partial class Interface : M3ShellWindow, IDisposable
         => AlarmCache.SoundIdNames;
 
     public Interface(GatherBuddy plugin)
-        : base($"{PluginName}###GatherBuddyMain", "gbr", PluginName, PluginName, DefaultSize, DefaultConstraints)
+        : base($"{PluginName}###GatherBuddyMain", "gbr", PluginName, "GBR - Main", DefaultSize, DefaultConstraints)
     {
         BlocksGameInput = false;
-        AllowPinning = false;
-        AllowClickthrough = false;
+        AllowPinning = true;
+        AllowClickthrough = true;
         _plugin = plugin;
         _gatherGroupCache = new GatherGroupCache(_plugin.GatherGroupManager);
         _autoGatherListsCache = new AutoGatherListsCache();

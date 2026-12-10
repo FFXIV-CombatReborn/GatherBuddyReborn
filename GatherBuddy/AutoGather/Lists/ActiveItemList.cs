@@ -957,8 +957,6 @@ namespace GatherBuddy.AutoGather.Lists
         }
     }
 
-
-
     public readonly record struct GatherTarget(IGatherable Item, ILocation Location, TimeInterval Time, uint Quantity)
     {
         public GatheringNode? Node

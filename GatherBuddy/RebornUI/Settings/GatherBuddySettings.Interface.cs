@@ -23,9 +23,7 @@ internal sealed partial class GatherBuddySettings
                     Config.UiElementScale, 0.75f, 2f, "%.2fx", v => Config.UiElementScale = MathF.Round(v, 2), 0.05f)),
                 Custom("Spacing padding scale", () => SettingRows.Slider("Spacing", "Scales the space around and between things, without resizing them.",
                     Config.UiPaddingScale, 0.5f, 2f, "%.2fx", v => Config.UiPaddingScale = MathF.Round(v, 2), 0.05f)),
-                Custom("Animation length motion", () => SettingRows.Slider("Animation length",
-                    "How long animations take, such as folding a window or opening a card. 0% turns them off.",
-                    Config.UiMotionScale * 100f, 0f, 200f, "%.0f%%", v => Config.UiMotionScale = MathF.Round(v) / 100f, 5f)),
+                Custom("Animation length motion", DrawAnimationLength),
                 Toggle("Compact layout", "Tighter padding and shorter rows, so more fits on screen.",
                     () => Config.UiCompactLayout, v => Config.UiCompactLayout = v, "density dense tight"),
                 Toggle("Inline descriptions", "Show each setting's description under its name. Turn it off to show descriptions on hover instead.",
@@ -33,6 +31,32 @@ internal sealed partial class GatherBuddySettings
                 Toggle("Icons-only sidebar", "Turn the sidebar into a narrow strip of icons. Hover an icon to see its name.",
                     () => Config.UiIconSidebar, v => Config.UiIconSidebar = v, "navigation narrow collapse strip"),
                 Custom("Reset sizes", DrawResetSizes)),
+            new M3SettingsGroup("window", "Window", FontAwesomeIcon.WindowMaximize, "Also available from the window options menu in the top-right bar.",
+                Toggle("Pin window", "Locks the window in place and keeps Escape from closing it.",
+                    () => _interface.IsPinned, v => _interface.IsPinned = v, "pin lock"),
+                Toggle("Clickthrough", "Lets clicks pass through the window. Use the top-right toggle to turn it back off.",
+                    () => _interface.IsClickthrough, v => _interface.IsClickthrough = v, "clickthrough"),
+                Custom("Window opacity", () =>
+                {
+                    var opacity = (_interface.WindowOpacity ?? 1f) * 100f;
+                    if (M3Widgets.RowDragFloat("Window opacity", ref opacity, 10f, 100f, "%.0f%%",
+                        "Adjusts the transparency of the window and its contents.", step: 5f))
+                    {
+                        var normalized = MathF.Round(opacity) / 100f;
+                        _interface.WindowOpacity = normalized >= 0.995f ? null : normalized;
+                    }
+                }),
+                Custom("Background blur", () =>
+                {
+                    var blur = (_interface.BackgroundBlur ?? 0f) * 100f;
+                    if (M3Widgets.RowDragFloat("Background blur", ref blur, 0f, 100f, "%.0f%%",
+                        "Blurs the game world behind the window.", step: 5f))
+                    {
+                        var normalized = MathF.Round(blur) / 100f;
+                        _interface.BackgroundBlur = normalized <= 0.005f ? null : normalized;
+                    }
+                }),
+                Custom("Reset window", DrawResetWindow)),
             new M3SettingsGroup("main_window", "Main window", FontAwesomeIcon.WindowMaximize, null,
                 Toggle("Open on start", "Show the GatherBuddy window when you start the game.",
                     () => Config.OpenOnStart, v => Config.OpenOnStart = v, "open config ui on start"),
@@ -206,6 +230,42 @@ internal sealed partial class GatherBuddySettings
         Config.UiPaddingScale = 1f;
         Config.UiMotionScale = 1f;
         Config.Save();
+    }
+
+    private static void DrawAnimationLength()
+    {
+        var dalamudReducedMotion = Dalamud.PluginInterface.UiBuilder.ShouldUseReducedMotion;
+        var motion = Config.UiMotionScale * 100f;
+        if (M3Widgets.RowDragFloat("Animation length", ref motion, 0f, 200f, "%.0f%%",
+            dalamudReducedMotion
+                ? "Dalamud's Reduced Motion setting is active, so animations are currently off."
+                : "How long animations take, such as folding a window or opening a card. 0% turns them off.",
+            step: 5f, enabled: !dalamudReducedMotion))
+        {
+            Config.UiMotionScale = MathF.Round(motion) / 100f;
+            Config.Save();
+        }
+    }
+
+    private void DrawResetWindow()
+    {
+        var hasWindowOverrides = _interface.IsPinned
+            || _interface.IsClickthrough
+            || _interface.IsTopMost
+            || _interface.BgAlpha.HasValue
+            || _interface.WindowOpacity.HasValue
+            || _interface.BackgroundBlur.HasValue;
+        if (!M3Widgets.Button("##appearance_reset_window", "Reset window", M3ButtonStyle.Text, FontAwesomeIcon.Undo, enabled: hasWindowOverrides))
+        {
+            return;
+        }
+
+        _interface.IsPinned = false;
+        _interface.IsClickthrough = false;
+        _interface.IsTopMost = false;
+        _interface.BgAlpha = null;
+        _interface.WindowOpacity = null;
+        _interface.BackgroundBlur = null;
     }
 
     private static void DrawBiteTimeScale()

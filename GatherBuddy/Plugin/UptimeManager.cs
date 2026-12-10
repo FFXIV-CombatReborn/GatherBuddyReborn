@@ -260,6 +260,7 @@ public class UptimeManager : IDisposable
     {
         _upcomingCache.Dispose();
         Dalamud.ClientState.TerritoryChanged -= OnTerritoryChange;
+        GC.SuppressFinalize(this);
     }
 
     // The best interval depends on current time. 
