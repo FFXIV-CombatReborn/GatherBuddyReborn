@@ -271,6 +271,8 @@ public partial class Configuration : IPluginConfiguration
                 config.VendorBuyLists ??= [];
                 changed |= config.CraftingFolders == null;
                 config.CraftingFolders ??= [];
+                config.WindowOpacities = RebornUI.WindowAppearanceStore.NormalizeOpacities(config.WindowOpacities);
+                config.WindowBlurs = RebornUI.WindowAppearanceStore.NormalizeBlurs(config.WindowBlurs);
                 if (config.EnsureVendorBuyListState())
                 {
                     changed = true;

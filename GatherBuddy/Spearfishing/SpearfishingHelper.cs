@@ -48,6 +48,8 @@ public partial class SpearfishingHelper
 
         IsOpen = GatherBuddy.Config.ShowSpearfishHelper;
         RespectCloseHotkey = false;
+        AllowPinning = false;
+        AllowClickthrough = false;
         DisableWindowSounds = true;
         Namespace = "SpearfishingHelper";
     }

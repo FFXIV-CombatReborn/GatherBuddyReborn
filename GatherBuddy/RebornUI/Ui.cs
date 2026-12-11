@@ -427,9 +427,16 @@ internal static class Ui
         }
     }
 
+    public static void GameIcon(IDalamudTextureWrap icon, Vector2 size)
+    {
+        ImGui.Dummy(size);
+        var min = ImGui.GetItemRectMin();
+        M3ActionIcon.Image(ImGui.GetWindowDrawList(), icon, min, min + size, M3.ShapeExtraSmall);
+    }
+
     public static void HoverIcon(IDalamudTextureWrap icon, Vector2 size)
     {
-        ImGui.Image(icon.Handle, size);
+        GameIcon(icon, size);
         HoverIconTooltip(icon, size);
     }
 

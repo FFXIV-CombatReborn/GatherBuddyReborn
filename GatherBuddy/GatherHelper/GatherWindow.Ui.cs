@@ -56,6 +56,8 @@ public class GatherWindow : M3PanelWindow
         _content = new GatherWindowContent(plugin);
         IsOpen = GatherBuddy.Config.ShowGatherWindow;
         RespectCloseHotkey = false;
+        AllowPinning = false;
+        AllowClickthrough = false;
         Namespace = "GatherHelperReborn";
         DisableWindowSounds = true;
     }

@@ -55,6 +55,8 @@ public partial class FishTimerWindow : Window, IDisposable
         IsOpen = GatherBuddy.Config.ShowFishTimer;
         Namespace = "FishingTimer";
         RespectCloseHotkey = false;
+        AllowPinning = false;
+        AllowClickthrough = false;
         DisableWindowSounds = true;
         _recorder.UsedLure += OnLure;
     }

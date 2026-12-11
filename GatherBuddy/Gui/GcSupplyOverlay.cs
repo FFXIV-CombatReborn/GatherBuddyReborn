@@ -1,6 +1,8 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
+using RebornMaterial;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -117,15 +119,11 @@ public sealed class GcSupplyOverlay : IDisposable
         {
             using (VulcanUiStyle.PushTheme())
             {
-                if (ImGui.Button("Create Vulcan list from supply", new Vector2(Math.Max(160f, width - 16f), 0)))
+                if (M3Widgets.Button("##gc_supply_create", "Create Vulcan list from supply", M3ButtonStyle.Tonal, FontAwesomeIcon.Hammer,
+                        Math.Max(160f, width - 16f), tooltip: "Create a crafting list from these items."))
                 {
                     // Snapshot pointer only for this click; re-validate in TryCreateList.
                     TryCreateList(name, layout);
-                }
-
-                if (ImGui.IsItemHovered())
-                {
-                    ImGui.SetTooltip("Create a crafting list from these items.");
                 }
 
                 if (DateTime.UtcNow < _statusUntil && _statusMessage.Length > 0)
