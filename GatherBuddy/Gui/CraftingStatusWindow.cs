@@ -174,11 +174,11 @@ public class CraftingStatusWindow : M3PanelWindow
                 var remainingMs = GetRemainingEstimate(currentIndex);
                 var etaText = $"~{CraftingTimeEstimator.FormatDuration(remainingMs)} left";
                 var etaWidth = M3Text.Measure(etaText, M3TextStyle.Muted).X;
-                var etaAvail = MathF.Max(0f, ImGui.GetContentRegionAvail().X - M3Card.RightInset);
-                if (etaAvail > etaWidth + M3.Space2)
+                var pctWidth = ImGui.GetItemRectSize().X;
+                if (pctWidth + M3.Space2 + etaWidth <= cardAvail)
                 {
-                    ImGui.SameLine();
-                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, etaAvail - etaWidth));
+                    ImGui.SameLine(0f, M3.Space2);
+                    ImGui.SetCursorPosX(rowOriginX + cardAvail - etaWidth);
                 }
 
                 M3Text.Draw(etaText, M3TextStyle.Muted);
