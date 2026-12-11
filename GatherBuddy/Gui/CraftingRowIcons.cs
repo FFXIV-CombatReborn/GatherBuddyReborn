@@ -137,7 +137,7 @@ internal static class CraftingRowIcons
         var texture = Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(icon.IconId));
         if (texture.TryGetWrap(out var wrap, out _))
         {
-            ImGui.Image(wrap.Handle, size);
+            RebornUI.Ui.GameIcon(wrap, size);
         }
         else
         {

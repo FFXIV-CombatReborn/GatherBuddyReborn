@@ -454,7 +454,7 @@ public partial class Interface
                     ImGui.SameLine();
                     if (w.TryGetWrap(out var wrap, out _))
                     {
-                        ImGui.Image(wrap.Handle, weatherIconSize);
+                        RebornUI.Ui.GameIcon(wrap, weatherIconSize);
                     }
                     else
                     {
@@ -479,7 +479,7 @@ public partial class Interface
                         ImGui.SameLine();
                         if (w.TryGetWrap(out var wrap, out _))
                         {
-                            ImGui.Image(wrap.Handle, weatherIconSize);
+                            RebornUI.Ui.GameIcon(wrap, weatherIconSize);
                         }
                         else
                         {
@@ -497,7 +497,7 @@ public partial class Interface
                     ImGui.SameLine();
                     if (w.TryGetWrap(out var wrap, out _))
                     {
-                        ImGui.Image(wrap.Handle, weatherIconSize);
+                        RebornUI.Ui.GameIcon(wrap, weatherIconSize);
                     }
                     else
                     {
@@ -523,7 +523,7 @@ public partial class Interface
             {
                 if (fish.Snagging.TryGetWrap(out var wrap, out _))
                 {
-                    ImGui.Image(wrap.Handle, iconSize);
+                    RebornUI.Ui.GameIcon(wrap, iconSize);
                 }
                 else
                 {
@@ -537,7 +537,7 @@ public partial class Interface
             {
                 if (fish.Lure.TryGetWrap(out var wrap, out _))
                 {
-                    ImGui.Image(wrap.Handle, iconSize);
+                    RebornUI.Ui.GameIcon(wrap, iconSize);
                 }
                 else
                 {
@@ -554,7 +554,7 @@ public partial class Interface
                 size = iconSize;
                 if (bait.Icon.TryGetWrap(out var wrap, out _))
                 {
-                    ImGui.Image(wrap.Handle, size);
+                    RebornUI.Ui.GameIcon(wrap, size);
                 }
                 else
                 {
@@ -569,7 +569,7 @@ public partial class Interface
                     style.Push(ImGuiStyleVar.FramePadding, Vector2.Zero);
                     if (bait.HookSet!.TryGetWrap(out wrap, out var _))
                     {
-                        ImGui.Image(wrap.Handle, smallIconSize);
+                        RebornUI.Ui.GameIcon(wrap, smallIconSize);
                     }
                     else
                     {
@@ -640,7 +640,7 @@ public partial class Interface
                 ImGui.SameLine();
                 if (predator.Icon.TryGetWrap(out var wrap, out _))
                 {
-                    ImGui.Image(wrap.Handle, size);
+                    RebornUI.Ui.GameIcon(wrap, size);
                 }
                 else
                 {

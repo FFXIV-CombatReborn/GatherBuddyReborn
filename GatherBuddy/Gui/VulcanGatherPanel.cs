@@ -281,7 +281,7 @@ public class VulcanGatherPanel
         if (AllaganTools.Enabled)
         {
             var countRetainer = cfg.CheckRetainers;
-            if (ImGui.Checkbox("Check Retainers##vgCountRetainer", ref countRetainer))
+            if (M3Widgets.LabeledCheckbox("Check Retainers##vgCountRetainer", ref countRetainer, tooltip: "Count retainer stock toward completion. Requires Allagan Tools."))
             {
                 if (CraftingGatherBridge.IsGatherOnlySessionActive)
                 {
@@ -296,36 +296,21 @@ public class VulcanGatherPanel
 
                 InvalidateCache();
             }
-
-            if (ImGui.IsItemHovered())
-            {
-                ImGui.SetTooltip("Count retainer stock toward completion. Requires Allagan Tools.");
-            }
         }
 
         var useNav = cfg.UseNavigation;
-        if (ImGui.Checkbox("Use vnavmesh##vgNav", ref useNav) && useNav != cfg.UseNavigation)
+        if (M3Widgets.LabeledCheckbox("Use vnavmesh##vgNav", ref useNav, tooltip: "Let Auto-Gather move your character with vnavmesh.") && useNav != cfg.UseNavigation)
         {
             cfg.UseNavigation = useNav;
             GatherBuddy.Config.Save();
             InvalidateCache();
         }
 
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip("Let Auto-Gather move your character with vnavmesh.");
-        }
-
         var highlight = cfg.HighlightNextNode;
-        if (ImGui.Checkbox("Highlight next node##vgHlNode", ref highlight) && highlight != cfg.HighlightNextNode)
+        if (M3Widgets.LabeledCheckbox("Highlight next node##vgHlNode", ref highlight, tooltip: "Marks the next node on your list. Visual only.") && highlight != cfg.HighlightNextNode)
         {
             cfg.HighlightNextNode = highlight;
             GatherBuddy.Config.Save();
-        }
-
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip("Marks the next node on your list. Visual only.");
         }
 
         if (cfg.HighlightNextNode)
@@ -333,15 +318,10 @@ public class VulcanGatherPanel
             ImGui.Indent();
 
             var line = cfg.HighlightDrawLine;
-            if (ImGui.Checkbox("Line to node##vgHlLine", ref line) && line != cfg.HighlightDrawLine)
+            if (M3Widgets.LabeledCheckbox("Line to node##vgHlLine", ref line, tooltip: "Draw a line from your character to the node.") && line != cfg.HighlightDrawLine)
             {
                 cfg.HighlightDrawLine = line;
                 GatherBuddy.Config.Save();
-            }
-
-            if (ImGui.IsItemHovered())
-            {
-                ImGui.SetTooltip("Draw a line from your character to the node.");
             }
 
             ImGui.Unindent();
@@ -349,29 +329,24 @@ public class VulcanGatherPanel
 
         var homeDone = cfg.GoHomeWhenDone;
         var homeIdle = cfg.GoHomeWhenIdle;
-        if (ImGui.Checkbox("Home when done##vgHomeDone", ref homeDone) && homeDone != cfg.GoHomeWhenDone)
+        if (M3Widgets.LabeledCheckbox("Home when done##vgHomeDone", ref homeDone) && homeDone != cfg.GoHomeWhenDone)
         {
             cfg.GoHomeWhenDone = homeDone;
             GatherBuddy.Config.Save();
         }
 
         ImGui.SameLine();
-        if (ImGui.Checkbox("Home when idle##vgHomeIdle", ref homeIdle) && homeIdle != cfg.GoHomeWhenIdle)
+        if (M3Widgets.LabeledCheckbox("Home when idle##vgHomeIdle", ref homeIdle) && homeIdle != cfg.GoHomeWhenIdle)
         {
             cfg.GoHomeWhenIdle = homeIdle;
             GatherBuddy.Config.Save();
         }
 
         var tpNext = cfg.TeleportToNextNode;
-        if (ImGui.Checkbox("Teleport to next timed##vgTpNext", ref tpNext) && tpNext != cfg.TeleportToNextNode)
+        if (M3Widgets.LabeledCheckbox("Teleport to next timed##vgTpNext", ref tpNext, tooltip: "Teleport to the next timed node or fish and wait at the aetheryte.") && tpNext != cfg.TeleportToNextNode)
         {
             cfg.TeleportToNextNode = tpNext;
             GatherBuddy.Config.Save();
-        }
-
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip("Teleport to the next timed node or fish and wait at the aetheryte.");
         }
 
         ImGui.EndPopup();

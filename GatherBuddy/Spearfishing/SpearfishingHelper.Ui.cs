@@ -91,7 +91,7 @@ public partial class SpearfishingHelper : Window
             {
                 if (Icons.FromSpeed(fish.Speed).TryGetWrap(out var speedWrap, out _))
                 {
-                    ImGui.Image(speedWrap.Handle, iconSize);
+                    RebornUI.Ui.GameIcon(speedWrap, iconSize);
                 }
                 else
                 {
@@ -101,7 +101,7 @@ public partial class SpearfishingHelper : Window
                 ImGui.SameLine();
                 if (Icons.FromSize(fish.Size).TryGetWrap(out var sizeWrap, out _))
                 {
-                    ImGui.Image(sizeWrap.Handle, iconSize);
+                    RebornUI.Ui.GameIcon(sizeWrap, iconSize);
                 }
                 else
                 {
@@ -113,7 +113,7 @@ public partial class SpearfishingHelper : Window
 
             if (Icons.DefaultStorage.TryLoadIcon(fish.ItemData.Icon, out var icon))
             {
-                ImGui.Image(icon.Handle, iconSize);
+                RebornUI.Ui.GameIcon(icon, iconSize);
             }
             else
             {

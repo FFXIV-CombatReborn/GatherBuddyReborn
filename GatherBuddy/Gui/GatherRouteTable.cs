@@ -635,13 +635,9 @@ public static class GatherRouteTable
                 ? "Unknown zone"
                 : group.ZoneLabel;
 
-            ImGui.PushStyleColor(ImGuiCol.Text, AccentGather);
-            var open = ImGui.CollapsingHeader(
-                $"{title}##route_zone_{group.TerritoryId}_{group.Kind}_{sectionId}_{title}",
-                defaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
-            ImGui.PopStyleColor();
-
-            if (!open)
+            using var node = M3Tree.Node($"##route_zone_{group.TerritoryId}_{group.Kind}_{sectionId}_{title}", title,
+                icon: FontAwesomeIcon.MapMarkerAlt, color: AccentGather, defaultOpen: defaultOpen);
+            if (!node.Open)
             {
                 continue;
             }
@@ -938,7 +934,7 @@ public static class GatherRouteTable
         var icon = Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(row.IconId));
         if (icon.TryGetWrap(out var wrap, out _))
         {
-            ImGui.Image(wrap.Handle, new Vector2(lineH, lineH));
+            RebornUI.Ui.GameIcon(wrap, new Vector2(lineH, lineH));
         }
         else
         {

@@ -39,9 +39,9 @@
       },
       "MessagePack": {
         "type": "Direct",
-        "requested": "[4.0.0, )",
-        "resolved": "4.0.0",
-        "contentHash": "19yf1A4OnyYMhcen5HCf5dK9nSmLgblyNt2QHDfVhugev99CnH7aC3/CZAxxGMqckSTZPHktQfhI1JzVja71ag==",
+        "requested": "[4.1.1, )",
+        "resolved": "4.1.1",
+        "contentHash": "K3Nf2mwp+yeFfZpmKrCMiJqrdMIUGrIxp0HwzO7JOfkWz4uxel4A3cczaZP5VOUUFVxmKyfOiwCzaQwQqEl5kw==",
         "dependencies": {
           "SerializerFoundation": "1.4.2"
         }
@@ -54,9 +54,9 @@
       },
       "RebornMaterial": {
         "type": "Direct",
-        "requested": "[7.5.8.12, )",
-        "resolved": "7.5.8.12",
-        "contentHash": "xz0Gzv9IJdElGKnuATLh5VdOaOXjdqB/YeS9/gb28Oc1kXlTp2JplzEMoLVkExsGB65uEg3hfTBUqEAY2tgMEg=="
+        "requested": "[7.5.8.15, )",
+        "resolved": "7.5.8.15",
+        "contentHash": "kphpbx9nGs9UsZEDe+ax5CPguSyzP462vSNEWVJSzHWxUa7zT3eL53ITFD44aDbvHcdcJTwZnemluXHfB8hCxQ=="
       },
       "CSVFile": {
         "type": "Transitive",

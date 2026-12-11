@@ -794,7 +794,7 @@ public sealed partial class VendorBuyListWindow : M3PanelWindow
         var icon = Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(entry.IconId));
         if (icon.TryGetWrap(out var wrap, out _))
         {
-            ImGui.Image(wrap.Handle, iconVec);
+            RebornUI.Ui.GameIcon(wrap, iconVec);
         }
         else
         {

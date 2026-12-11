@@ -180,7 +180,7 @@ public partial class Interface
             var cursor = ImGui.GetCursorPos();
             if (icon.TryGetWrap(out var wrap, out _))
             {
-                ImGui.Image(wrap.Handle, WeatherIconSize);
+                RebornUI.Ui.GameIcon(wrap, WeatherIconSize);
             }
             else
             {
@@ -196,7 +196,7 @@ public partial class Interface
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + offset);
             if (icon.TryGetWrap(out var wrap, out _))
             {
-                ImGui.Image(wrap.Handle, WeatherIconSize);
+                RebornUI.Ui.GameIcon(wrap, WeatherIconSize);
             }
             else
             {

@@ -275,7 +275,7 @@ public partial class FishTimerWindow
             // Icon
             if (_icon.TryGetWrap(out var wrap, out _))
             {
-                ImGui.Image(wrap.Handle, window._iconSize);
+                RebornUI.Ui.GameIcon(wrap, window._iconSize);
             }
             else
             {
@@ -343,7 +343,7 @@ public partial class FishTimerWindow
 
                 if (hookIcon?.TryGetWrap(out var wrap2, out _) ?? false)
                 {
-                    ImGui.Image(wrap2.Handle, window._iconSize);
+                    RebornUI.Ui.GameIcon(wrap2, window._iconSize);
                     if (ImGui.IsItemHovered())
                     {
                         using var tooltip = ImRaii.Tooltip();
@@ -394,7 +394,7 @@ public partial class FishTimerWindow
 
                 if (typeIcon?.TryGetWrap(out var wrap2, out _) ?? false)
                 {
-                    ImGui.Image(wrap2.Handle, window._iconSize);
+                    RebornUI.Ui.GameIcon(wrap2, window._iconSize);
                     if (ImGui.IsItemHovered())
                     {
                         using var tooltip = ImRaii.Tooltip();

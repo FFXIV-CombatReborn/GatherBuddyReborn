@@ -16,22 +16,13 @@ internal static class MaterialUI
 
     public static readonly Vector4 DefaultAccent = M3ColorMath.FromRgb(0x117C1E);
 
-    public static readonly M3ColorChoice[] AccentPresets =
-    [
-        new("Green (default)", DefaultAccent),
-        new("Ocean", M3ColorMath.FromRgb(0x2F6DB5)),
-        new("Teal", M3ColorMath.FromRgb(0x00897B)),
-        new("Forest", M3ColorMath.FromRgb(0x3E8E41)),
-        new("Amber", M3ColorMath.FromRgb(0xC98A00)),
-        new("Violet", M3ColorMath.FromRgb(0x7E57C2)),
-        new("Crimson", M3.DefaultSeed),
-    ];
+    public static readonly M3ColorChoice[] AccentPresets = M3Appearance.AccentPresets("Green", DefaultAccent);
 
     private static bool _frameFailed;
 
     public static void Initialize(IDalamudPluginInterface pluginInterface, IM3Settings settings)
     {
-        M3.ElementBaseline = 0.75f;
+        M3.ElementBaseline = M3Appearance.StandardElementBaseline;
         M3.Initialize(pluginInterface, settings);
 
         M3Brand.Name = ProductName;
@@ -50,7 +41,7 @@ internal static class MaterialUI
 
         try
         {
-            M3Window.DefaultDensity = GatherBuddy.Config.UiCompactLayout ? M3Density.Tight : M3Density.Compact;
+            M3Appearance.ApplyDensity();
             M3.BeginFrame();
         }
         catch (Exception ex)

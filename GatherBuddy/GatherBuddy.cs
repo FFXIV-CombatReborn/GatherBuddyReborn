@@ -95,6 +95,8 @@ public partial class GatherBuddy : IDalamudPlugin
     internal readonly GatherWindowManager GatherWindowManager;
     internal readonly AutoGatherListsManager AutoGatherListsManager;
     internal readonly WindowSystem WindowSystem;
+    private readonly RebornUI.WindowAppearanceStore _windowAppearance = new();
+    private bool _windowAppearancePending;
     internal readonly Interface Interface;
     internal readonly Executor Executor;
     internal readonly ContextMenu ContextMenu;
@@ -250,7 +252,18 @@ public partial class GatherBuddy : IDalamudPlugin
         NativeItemTooltipBridge?.BeginImGuiFrame();
         try
         {
+            if (_windowAppearance.Sync(WindowSystem, Config.WindowOpacities, Config.WindowBlurs))
+            {
+                _windowAppearancePending = true;
+            }
+
             WindowSystem.Draw();
+            if (_windowAppearancePending && !global::Dalamud.Bindings.ImGui.ImGui.IsAnyItemActive())
+            {
+                _windowAppearancePending = false;
+                Config.Save();
+            }
+
             GcSupplyOverlay?.Draw();
             NodeMarkerOverlay?.Draw();
         }
@@ -355,6 +368,11 @@ public partial class GatherBuddy : IDalamudPlugin
             {
                 Log?.Warning($"Failed to end gather-only session on unload: {e.Message}");
             }
+        }
+
+        if (Config != null && WindowSystem != null && (_windowAppearance.Sync(WindowSystem, Config.WindowOpacities, Config.WindowBlurs) || _windowAppearancePending))
+        {
+            Config.Save();
         }
 
         Config?.SaveIfDirty(force: true);

@@ -16,7 +16,6 @@ namespace GatherBuddy.Gui;
 public partial class Interface : M3ShellWindow, IDisposable
 {
     private const string PluginName = "GatherBuddy Reborn";
-    private const string DiscordUrl = "https://discord.gg/p54TZMPnC9";
 
     private const string SectionBrowse = "Browse";
     private const string SectionPlan = "Plan";
@@ -38,7 +37,7 @@ public partial class Interface : M3ShellWindow, IDisposable
 
     private static readonly M3WindowAction[] MainWindowActions =
     [
-        new("##gbr_discord", FontAwesomeIcon.Comments, "Join the Discord"),
+        M3Support.DiscordAction,
         new("##gbr_open_vulcan", FontAwesomeIcon.Hammer, "Open Vulcan, the crafting window"),
         new("##gbr_open_collectables", FontAwesomeIcon.BoxOpen, "Open the collectables window"),
     ];
@@ -193,11 +192,11 @@ public partial class Interface : M3ShellWindow, IDisposable
     {
         try
         {
-            Process.Start(new ProcessStartInfo(DiscordUrl) { UseShellExecute = true });
+            M3Support.OpenDiscord();
         }
         catch (Exception e)
         {
-            GatherBuddy.Log.Error($"Could not open {DiscordUrl}:\n{e}");
+            GatherBuddy.Log.Error($"Could not open {M3Support.DiscordInvite}:\n{e}");
             M3Snackbar.Show("The Discord link couldn't be opened.", severity: M3Severity.Error);
         }
     }
