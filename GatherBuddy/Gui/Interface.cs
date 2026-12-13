@@ -156,6 +156,21 @@ public partial class Interface : M3ShellWindow, IDisposable
         => (GatherBuddy.Config.MainWindowLockPosition ? ImGuiWindowFlags.NoMove : ImGuiWindowFlags.None)
           | (GatherBuddy.Config.MainWindowLockResize ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None);
 
+    private bool _wasMinimized;
+
+    // Nothing is saved while minimized, so save once just before the bar takes over.
+    protected override unsafe void PreDrawFold()
+    {
+        if (IsMinimized && !_wasMinimized)
+            ImGui.SaveIniSettingsToDisk(ImGui.GetIO().IniFilename);
+        _wasMinimized = IsMinimized;
+    }
+
+    // Dalamud's close fade redraws the window without NoSavedSettings, so closing a
+    // minimized window would save the bar's size as the window's size.
+    protected override void PostDrawFold()
+        => DisableFadeInFadeOut = Flags.HasFlag(ImGuiWindowFlags.NoSavedSettings);
+
     protected override void OnWindowAction(int index)
     {
         switch (index)
