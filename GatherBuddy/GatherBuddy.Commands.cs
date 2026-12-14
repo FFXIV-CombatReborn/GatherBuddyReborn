@@ -143,6 +143,27 @@ public partial class GatherBuddy
             return;
         }
 
+        if (arguments.Equals("unpin", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var window in WindowSystem.Windows)
+            {
+                window.IsPinned = false;
+            }
+
+            Communicator.Print("Disabled pinning on all GatherBuddy windows.");
+            return;
+        }
+
+        if (arguments.Equals("unclick", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var window in WindowSystem.Windows)
+            {
+                window.IsClickthrough = false;
+            }
+
+            Communicator.Print("Disabled clickthrough on all GatherBuddy windows.");
+            return;
+        }
 
         if (!Executor.DoCommand(arguments))
         {
