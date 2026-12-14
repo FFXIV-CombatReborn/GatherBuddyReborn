@@ -356,10 +356,7 @@ public class VulcanGatherPanel
     {
         if (_editor == null)
         {
-            if (GatherBuddy.AutoGather != null)
-            {
-                GatherBuddy.AutoGather.Enabled = true;
-            }
+            GatherBuddy.AutoGather?.Enabled = true;
 
             return;
         }
@@ -423,10 +420,10 @@ public class VulcanGatherPanel
                 var item = list.Items[idx];
                 var prefLoc = list.PreferredLocations.GetValueOrDefault(item);
                 var (bestLoc, bestTime) = GatherBuddy.UptimeManager.BestLocation(item);
-                var loc = prefLoc ?? bestLoc;
-                var uptime = prefLoc != null && item is Fish fish
-                    ? UptimeManager.NextUptime(fish, prefLoc.Territory, now)
-                    : bestTime;
+                var loc = prefLoc ?? GatherableSources.PredictLocation(item) ?? bestLoc;
+                var uptime = loc == bestLoc
+                    ? bestTime
+                    : GatherableSources.Uptime(item, loc, now);
                 var quantity = list.Quantities.TryGetValue(item, out var q) ? q : 1u;
                 var enabled = list.EnabledItems[item];
 

@@ -540,6 +540,7 @@ public partial class AutoGatherListsManager
 
     private bool RemoveCompletedItemsFromEnabledLists(IGatherable? onlyItem)
     {
+        onlyItem = onlyItem == null ? null : GatherableSources.Canonical(onlyItem);
         HashSet<IGatherable>? completed = null;
         var removedAny = false;
         foreach (var list in _fileSystem.Values)
@@ -805,6 +806,7 @@ public partial class AutoGatherListsManager
 
     public ILocation? GetPreferredLocation(IGatherable item)
     {
+        item = GatherableSources.Canonical(item);
         foreach (var list in _fileSystem.Values)
         {
             if (list.Enabled && !list.Fallback && list.PreferredLocations.TryGetValue(item, out var loc))

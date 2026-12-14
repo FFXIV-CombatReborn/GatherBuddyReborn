@@ -60,6 +60,7 @@ public class AutoGatherList
 
     public bool Add(IGatherable item, uint quantity = 1)
     {
+        item = GatherableSources.Canonical(item);
         if (quantities.ContainsKey(item))
         {
             return false;
@@ -82,6 +83,7 @@ public class AutoGatherList
 
     public bool Replace(int index, IGatherable item)
     {
+        item = GatherableSources.Canonical(item);
         if (quantities.ContainsKey(item))
         {
             return false;
@@ -90,10 +92,7 @@ public class AutoGatherList
         var old = items[index];
         quantities.Remove(old, out var quantity);
         enabledItems.Remove(old, out var enabled);
-        if (old is Gatherable gatherable)
-        {
-            preferredLocations.Remove(gatherable);
-        }
+        preferredLocations.Remove(old);
 
         items[index] = item;
         quantities[item] = NormalizeQuantity(item, quantity);
@@ -109,6 +108,7 @@ public class AutoGatherList
 
     public bool SetQuantity(IGatherable item, uint quantity)
     {
+        item = GatherableSources.Canonical(item);
         if (quantities.TryGetValue(item, out var old))
         {
             quantity = NormalizeQuantity(item, quantity);
@@ -125,6 +125,7 @@ public class AutoGatherList
 
     public bool SetEnabled(IGatherable item, bool enabled)
     {
+        item = GatherableSources.Canonical(item);
         if (enabledItems.TryGetValue(item, out var old))
         {
             if (old != enabled)
@@ -154,6 +155,7 @@ public class AutoGatherList
 
     public bool SetPreferredLocation(IGatherable item, ILocation? location)
     {
+        item = GatherableSources.Canonical(item);
         if (quantities.ContainsKey(item))
         {
             var old = preferredLocations.GetValueOrDefault(item);
@@ -212,7 +214,7 @@ public class AutoGatherList
             var result = new Dictionary<uint, T>(source.Count);
             foreach (var (key, value) in source)
             {
-                result.Add(key.ItemId, value);
+                result.TryAdd(key.ItemId, value);
             }
 
             return result;
@@ -223,7 +225,7 @@ public class AutoGatherList
             var result = new Dictionary<uint, uint>(source.Count);
             foreach (var (key, value) in source)
             {
-                result.Add(key.ItemId, value.Id);
+                result.TryAdd(key.ItemId, GatherableSources.ToLocationKey(key, value));
             }
 
             return result;
@@ -321,16 +323,7 @@ public class AutoGatherList
                 changes |= list.quantities[item] != quantity;
                 if (cfg.PrefferedLocations.TryGetValue(itemId, out var locId))
                 {
-                    ILocation? loc = null;
-                    foreach (var n in item.Locations)
-                    {
-                        if (n.Id == locId)
-                        {
-                            loc = n;
-                            break;
-                        }
-                    }
-
+                    var loc = GatherableSources.FromLocationKey(item, locId);
                     if (loc != null)
                     {
                         list.SetPreferredLocation(item, loc);

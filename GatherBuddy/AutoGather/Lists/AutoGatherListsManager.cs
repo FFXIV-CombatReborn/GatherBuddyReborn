@@ -52,7 +52,7 @@ public partial class AutoGatherListsManager : IDisposable
         => _fallbackItems.AsReadOnly();
 
     internal bool UsesRetainerInventory(IGatherable item)
-        => !_localInventoryActiveItems.Contains(item);
+        => !_localInventoryActiveItems.Contains(GatherableSources.Canonical(item));
 
     public AutoGatherListsManager()
     {

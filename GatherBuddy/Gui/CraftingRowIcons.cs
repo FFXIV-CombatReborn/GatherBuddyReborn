@@ -14,6 +14,7 @@ internal static class CraftingRowIcons
     internal readonly record struct RowIcon(uint IconId, string Tooltip);
 
     private static readonly Dictionary<(uint ItemId, bool IsPrecraft), IReadOnlyList<RowIcon>> _materialIconCache = [];
+    private static readonly Dictionary<(uint ItemId, bool IsPrecraft, uint ClassJobId), IReadOnlyList<RowIcon>> _sourceIconCache = [];
     private static readonly Dictionary<uint, RowIcon> _crafterIconCache = [];
     private static readonly Dictionary<uint, ushort> _currencyIconCache = [];
     private static readonly Dictionary<uint, string> _currencyNameCache = [];
@@ -86,6 +87,38 @@ internal static class CraftingRowIcons
 
         IReadOnlyList<RowIcon> result = icons;
         _materialIconCache[key] = result;
+        return result;
+    }
+
+    public static IReadOnlyList<RowIcon> GetMaterialIcons(uint itemId, bool isPrecraft, GatheringType gatherJob)
+    {
+        var classJobId = gatherJob.ToGroup() switch
+        {
+            GatheringType.Miner => MinerClassJobId,
+            GatheringType.Botanist => BotanistClassJobId,
+            GatheringType.Fisher => FisherClassJobId,
+            _ => 0u,
+        };
+        if (classJobId == 0)
+        {
+            return GetMaterialIcons(itemId, isPrecraft);
+        }
+
+        var key = (itemId, isPrecraft, classJobId);
+        if (_sourceIconCache.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        var icons = GetMaterialIcons(itemId, isPrecraft);
+        var skip = IsElementalCrystal(itemId) ? icons.Count : TryGetGatherClassJobId(itemId, out _) ? 1 : 0;
+        var result = new List<RowIcon>(icons.Count + 1 - skip) { new(GetClassJobIconId(classJobId), GetClassJobName(classJobId)) };
+        for (var i = skip; i < icons.Count; i++)
+        {
+            result.Add(icons[i]);
+        }
+
+        _sourceIconCache[key] = result;
         return result;
     }
 

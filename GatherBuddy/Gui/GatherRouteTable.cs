@@ -341,7 +341,8 @@ public static class GatherRouteTable
             var effective = countThis ? have + ret : have;
             var satisfied = hasTarget && effective >= quantity;
 
-            var kind = item.Type == ObjectType.Fish ? RowKind.Fish : RowKind.Gather;
+            var source = loc == null ? item : GatherableSources.Source(item, loc);
+            var kind = source.Type == ObjectType.Fish ? RowKind.Fish : RowKind.Gather;
 
             var territoryId = loc?.Territory.Id ?? loc?.ClosestAetheryte?.Territory.Id ?? 0u;
             var zoneLabel = loc == null
@@ -351,7 +352,7 @@ public static class GatherRouteTable
                     : loc.Territory.Name;
 
             var bait = Bait.Unknown;
-            if (kind == RowKind.Fish && item is Fish fish && !fish.IsSpearFish)
+            if (kind == RowKind.Fish && source is Fish fish && !fish.IsSpearFish)
             {
                 bait = fish.InitialBait;
             }
@@ -392,7 +393,8 @@ public static class GatherRouteTable
             var effective = countThis ? have + ret : have;
             var satisfied = hasTarget && effective >= quantity;
 
-            var kind = item.Type == ObjectType.Fish ? RowKind.Fish : RowKind.Gather;
+            var source = loc == null ? item : GatherableSources.Source(item, loc);
+            var kind = source.Type == ObjectType.Fish ? RowKind.Fish : RowKind.Gather;
 
             var territoryId = loc?.Territory.Id ?? loc?.ClosestAetheryte?.Territory.Id ?? 0u;
             var zoneLabel = loc == null
@@ -402,7 +404,7 @@ public static class GatherRouteTable
                     : loc.Territory.Name;
 
             var bait = Bait.Unknown;
-            if (kind == RowKind.Fish && item is Fish fish && !fish.IsSpearFish)
+            if (kind == RowKind.Fish && source is Fish fish && !fish.IsSpearFish)
             {
                 bait = fish.InitialBait;
             }
@@ -673,7 +675,7 @@ public static class GatherRouteTable
 
         foreach (var row in rows)
         {
-            var iconCount = CraftingRowIcons.GetMaterialIcons(row.ItemId, isPrecraft: false).Count;
+            var iconCount = GetRowSourceIcons(row).Count;
             if (row.Kind == RowKind.Fish && row.Bait.Id != 0)
             {
                 iconCount++;
@@ -702,10 +704,10 @@ public static class GatherRouteTable
                 uptimeW = MathF.Max(uptimeW, ImGui.CalcTextSize(timeStr).X + pad);
             }
 
-            if (editing && row.GatherableRef is { } item && item.Locations.Count > 0)
+            if (editing && row.GatherableRef is { } item && GatherableSources.Locations(item) is { Count: > 0 } itemLocations)
             {
                 var locLabel = row.PreferredLocation?.Name
-                    ?? (item.Locations.Count == 1 ? item.Locations[0].Name : "No preferred location");
+                    ?? (itemLocations.Count == 1 ? itemLocations[0].Name : "No preferred location");
                 locW = MathF.Max(locW, ImGui.CalcTextSize(locLabel).X + 38f * M3.Scale);
             }
         }
@@ -979,7 +981,7 @@ public static class GatherRouteTable
         }
 
         ImGui.SameLine(0, 4);
-        var sourceIcons = CraftingRowIcons.GetMaterialIcons(row.ItemId, isPrecraft: false);
+        var sourceIcons = GetRowSourceIcons(row);
         var icons = sourceIcons;
 
         if (row.Kind == RowKind.Fish && row.Bait.Id != 0)
@@ -1141,6 +1143,11 @@ public static class GatherRouteTable
         }
     }
 
+    private static IReadOnlyList<CraftingRowIcons.RowIcon> GetRowSourceIcons(RouteRow row)
+        => row.Location is { } location
+            ? CraftingRowIcons.GetMaterialIcons(row.ItemId, false, location.GatheringType)
+            : CraftingRowIcons.GetMaterialIcons(row.ItemId, false);
+
     private static void DrawLocationCell(RouteRow row, float locW)
     {
         var item = row.GatherableRef;
@@ -1150,7 +1157,7 @@ public static class GatherRouteTable
             return;
         }
 
-        if (Interface.DrawLocationInput(item, row.PreferredLocation, out var newLoc, locW))
+        if (Interface.DrawLocationInput(GatherableSources.Locations(item), row.PreferredLocation, out var newLoc, locW))
         {
             _gatherEditCallbacks?.OnChangePreferredLocation(item, newLoc);
         }
