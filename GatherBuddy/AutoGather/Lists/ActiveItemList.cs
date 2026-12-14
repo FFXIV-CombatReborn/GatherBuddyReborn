@@ -415,13 +415,14 @@ namespace GatherBuddy.AutoGather.Lists
                 // Fetch preferred location.
                 var preferredLocation = _listsManager.GetPreferredLocation(item);
                 // Flatten node list and calculate the next uptime.
-                foreach (var itemLocation in item.Locations)
+                foreach (var itemLocation in GatherableSources.Locations(item))
                 {
                     var location = itemLocation;
+                    var source = GatherableSources.Source(item, location);
                     var time = location switch
                     {
                         GatheringNode node => node.Times.NextUptime(adjustedServerTime),
-                        FishingSpot spot => UptimeManager.NextUptime((item as Fish)!, spot.Territory, adjustedServerTime),
+                        FishingSpot spot => UptimeManager.NextUptime((source as Fish)!, spot.Territory, adjustedServerTime),
                         _ => throw new InvalidOperationException()
                     };
 
@@ -450,9 +451,9 @@ namespace GatherBuddy.AutoGather.Lists
                     }
 
                     // Apply predators and mooch dependencies time restrictions.
-                    time = IntersectMoochUptime(item, location, time, adjustedServerTime);
-                    location = CorrectForPredatorLocation(item, location);
-                    time = IntersectPredatorUptime(item, location, time, adjustedServerTime);
+                    time = IntersectMoochUptime(source, location, time, adjustedServerTime);
+                    location = CorrectForPredatorLocation(source, location);
+                    time = IntersectPredatorUptime(source, location, time, adjustedServerTime);
                     // Remove uptime for nodes that have already been gathered.
                     if (location is GatheringNode visitedNode && _visitedTimedNodes.ContainsKey(visitedNode))
                     {
@@ -461,7 +462,7 @@ namespace GatherBuddy.AutoGather.Lists
 
                     var candidate = new TargetCandidate
                     {
-                        Item = item,
+                        Item = source,
                         Location = location,
                         Time = time,
                         Quantity = quantity,

@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
+using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Classes;
 using GatherBuddy.Config;
 using GatherBuddy.Interfaces;
@@ -25,27 +26,30 @@ public partial class Interface
         => SetInputWidth * 0.85f;
 
     internal static bool DrawLocationInput(IGatherable item, ILocation? current, out ILocation? ret, float? widthOverride = null)
+        => DrawLocationInput(item.Locations, current, out ret, widthOverride);
+
+    internal static bool DrawLocationInput(IReadOnlyList<ILocation> locations, ILocation? current, out ILocation? ret, float? widthOverride = null)
     {
         const string noPreferred = "No preferred location";
         var width = widthOverride ?? LocationInputWidth;
         ret = current;
-        if (item.Locations.Count == 1)
+        if (locations.Count == 1)
         {
             var only = 0;
-            M3Widgets.Combo("##Location", ref only, 1, _ => item.Locations[0].Name, width, enabled: false,
-                tooltip: LocationTooltip(item.Locations[0]));
+            M3Widgets.Combo("##Location", ref only, 1, _ => locations[0].Name, width, enabled: false,
+                tooltip: LocationTooltip(locations[0]));
             return false;
         }
 
-        var index = current == null ? 0 : item.Locations.IndexOf(l => l.Id == current.Id) + 1;
-        if (!M3Widgets.Combo("##Location", ref index, item.Locations.Count + 1, i => i == 0 ? noPreferred : item.Locations[i - 1].Name, width,
-                noPreferred, item.Locations.Count > 8, tooltip: LocationTooltip(current),
-                itemTooltip: i => i == 0 ? null : LocationTooltip(item.Locations[i - 1])))
+        var index = current == null ? 0 : locations.IndexOf(l => GatherableSources.SameLocation(l, current)) + 1;
+        if (!M3Widgets.Combo("##Location", ref index, locations.Count + 1, i => i == 0 ? noPreferred : locations[i - 1].Name, width,
+                noPreferred, locations.Count > 8, tooltip: LocationTooltip(current),
+                itemTooltip: i => i == 0 ? null : LocationTooltip(locations[i - 1])))
         {
             return false;
         }
 
-        ret = index <= 0 ? null : item.Locations[index - 1];
+        ret = index <= 0 ? null : locations[index - 1];
         return true;
     }
 
@@ -67,6 +71,10 @@ public partial class Interface
         if (loc is GatheringNode node)
         {
             builder.Append(loc.Territory.Name).Append('\n').Append(loc.GatheringType).Append('\n').Append(node.Times.PrintHours()).Append('\n');
+        }
+        else if (loc is FishingSpot)
+        {
+            builder.Append(loc.Territory.Name).Append('\n').Append(loc.GatheringType).Append('\n');
         }
 
         var first = true;
