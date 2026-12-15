@@ -210,7 +210,7 @@ public partial class FishRecorder
             }
         }
 
-        NextRemoteRecordsUpdate = DateTime.Now.AddMinutes(1);
+        NextRemoteRecordsUpdate = DateTime.UtcNow.AddMinutes(1);
     }
 
 

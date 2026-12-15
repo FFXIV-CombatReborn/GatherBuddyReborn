@@ -34,6 +34,7 @@ namespace GatherBuddy.AutoGather.Helpers
         private uint _lastNode;
         private readonly byte[] _indexes = new byte[TotalPaths];
         private int _initialized; // bitfield
+        private bool _needsReset = true;
         public static Territory Territory { get; } = GatherBuddy.GameData.Territories[939];
         public static bool IsInside => Dalamud.ClientState.TerritoryType == 939;
         public static FrozenDictionary<GatheringType, ImmutableArray<uint>> ShortestPaths { get; }
@@ -207,11 +208,17 @@ namespace GatherBuddy.AutoGather.Helpers
         {
             if (!IsInside || Dalamud.Objects.LocalPlayer == null)
             {
-                Array.Fill(_indexes, (byte)0);
-                _initialized = (1 << (int)TotalPaths) - 1;
-                _lastNode = 0u;
+                if (_needsReset)
+                {
+                    Array.Fill(_indexes, (byte)0);
+                    _initialized = (1 << (int)TotalPaths) - 1;
+                    _lastNode = 0u;
+                    _needsReset = false;
+                }
                 return;
             }
+
+            _needsReset = true;
 
             var isGathering = Dalamud.Conditions[ConditionFlag.Gathering];
 

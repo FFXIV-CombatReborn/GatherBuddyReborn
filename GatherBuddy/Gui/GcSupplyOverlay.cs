@@ -1,4 +1,6 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Addon.Lifecycle;
+using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Interface;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
@@ -17,33 +19,87 @@ public sealed class GcSupplyOverlay : IDisposable
     private enum Layout { Npc, Timers }
 
     private bool _enabled;
+    private bool _listenersRegistered;
+    private bool _npcAddonOpen;
+    private bool _timersAddonOpen;
     private string _statusMessage = string.Empty;
     private Vector4 _statusColor = new(0.7f, 0.7f, 0.7f, 1f);
     private DateTime _statusUntil = DateTime.MinValue;
 
-    public void Enable() => _enabled = true;
+    public void Enable()
+    {
+        _enabled = true;
+        if (!_listenersRegistered)
+        {
+            Dalamud.AddonLifecycle.RegisterListener(AddonEvent.PostSetup, NpcAddon, OnNpcAddonSetup);
+            Dalamud.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, NpcAddon, OnNpcAddonFinalize);
+            Dalamud.AddonLifecycle.RegisterListener(AddonEvent.PostSetup, TimersAddon, OnTimersAddonSetup);
+            Dalamud.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, TimersAddon, OnTimersAddonFinalize);
+            _listenersRegistered = true;
+            _npcAddonOpen = true;
+            _timersAddonOpen = true;
+        }
+    }
 
-    public void Disable() => _enabled = false;
+    public void Disable()
+    {
+        _enabled = false;
+        _npcAddonOpen = false;
+        _timersAddonOpen = false;
+        if (_listenersRegistered)
+        {
+            Dalamud.AddonLifecycle.UnregisterListener(AddonEvent.PostSetup, NpcAddon, OnNpcAddonSetup);
+            Dalamud.AddonLifecycle.UnregisterListener(AddonEvent.PreFinalize, NpcAddon, OnNpcAddonFinalize);
+            Dalamud.AddonLifecycle.UnregisterListener(AddonEvent.PostSetup, TimersAddon, OnTimersAddonSetup);
+            Dalamud.AddonLifecycle.UnregisterListener(AddonEvent.PreFinalize, TimersAddon, OnTimersAddonFinalize);
+            _listenersRegistered = false;
+        }
+    }
 
-    public void SetEnabled(bool enabled) => _enabled = enabled;
+    private void OnNpcAddonSetup(AddonEvent _, AddonArgs __)
+        => _npcAddonOpen = true;
+
+    private void OnNpcAddonFinalize(AddonEvent _, AddonArgs __)
+        => _npcAddonOpen = false;
+
+    private void OnTimersAddonSetup(AddonEvent _, AddonArgs __)
+        => _timersAddonOpen = true;
+
+    private void OnTimersAddonFinalize(AddonEvent _, AddonArgs __)
+        => _timersAddonOpen = false;
+
+    public void SetEnabled(bool enabled)
+    {
+        if (enabled)
+        {
+            Enable();
+        }
+        else
+        {
+            Disable();
+        }
+    }
 
     public void Dispose() => Disable();
 
     public void Draw()
     {
-        if (!_enabled || !GatherBuddy.Config.EnableGcSupplyOverlay)
+        if (!_enabled || !GatherBuddy.Config.EnableGcSupplyOverlay || (!_npcAddonOpen && !_timersAddonOpen))
         {
             return;
         }
 
         try
         {
-            if (TryDraw(NpcAddon, Layout.Npc))
+            if (_npcAddonOpen && TryDraw(NpcAddon, Layout.Npc))
             {
                 return;
             }
 
-            TryDraw(TimersAddon, Layout.Timers);
+            if (_timersAddonOpen)
+            {
+                TryDraw(TimersAddon, Layout.Timers);
+            }
         }
         catch (Exception ex)
         {
@@ -57,6 +113,15 @@ public sealed class GcSupplyOverlay : IDisposable
         var addon = Dalamud.GameGui.GetAddonByName(name, 1);
         if (addon.Address == nint.Zero)
         {
+            if (layout == Layout.Npc)
+            {
+                _npcAddonOpen = false;
+            }
+            else
+            {
+                _timersAddonOpen = false;
+            }
+
             return false;
         }
 

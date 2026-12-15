@@ -330,14 +330,17 @@ public partial class FishRecorder
 
     private void OnFrameworkUpdate(IFramework _)
     {
-        if (GatherBuddy.Config.AutoGatherConfig.FishDataCollection && UploadTaskReady && NextRemoteRecordsUpdate < DateTime.Now)
+        if (GatherBuddy.Config.AutoGatherConfig.FishDataCollection && UploadTaskReady && NextRemoteRecordsUpdate < DateTime.UtcNow)
         {
             var token = RemoteRecordsCancellationTokenSource.Token;
             RemoteRecordsUploadTask = Task.Run(() => UploadLocalRecords(token), token);
         }
         TimedSave();
-        UpdateLureStatus();
         var state = GatherBuddy.EventFramework.FishingState;
+        if (state != FishingState.None)
+        {
+            UpdateLureStatus();
+        }
         if (LastState == state)
         {
             return;

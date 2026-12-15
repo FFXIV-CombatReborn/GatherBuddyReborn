@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using FFXIVClientStructs.FFXIV.Client.UI;
@@ -196,6 +197,11 @@ public partial class SpearfishingHelper : Window
 
     public override unsafe bool DrawConditions()
     {
+        if (!_isOpen && !Dalamud.Conditions[ConditionFlag.Diving])
+        {
+            return false;
+        }
+
         var oldOpen = _isOpen;
 
         _addon = (AddonSpearFishing*)RaptureAtkUnitManager.Instance()->GetAddonByName("SpearFishing");

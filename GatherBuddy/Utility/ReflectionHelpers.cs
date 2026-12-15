@@ -1,6 +1,7 @@
 using Dalamud.Plugin;
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
@@ -10,6 +11,20 @@ namespace GatherBuddy.Utility;
 public static class ReflectionHelpers
 {
     private const BindingFlags AllFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+    private const long PluginLoadedCacheTtlMs = 1000;
+    private static volatile ConcurrentDictionary<string, (bool IsLoaded, long ExpiresAtTick)> _pluginLoadedCache = new(StringComparer.OrdinalIgnoreCase);
+
+    internal static void InvalidatePluginLoadedCache(string? internalName = null)
+    {
+        if (string.IsNullOrEmpty(internalName))
+        {
+            _pluginLoadedCache = new(StringComparer.OrdinalIgnoreCase);
+        }
+        else
+        {
+            _pluginLoadedCache.TryRemove(internalName, out _);
+        }
+    }
 
     public static object? GetFoP(this object obj, string name)
     {
@@ -66,6 +81,32 @@ public static class ReflectionHelpers
 
     internal static bool IsPluginLoaded(string internalName, bool logIfMissing = false)
     {
+        if (!logIfMissing)
+        {
+            var nowTick = Environment.TickCount64;
+            var cache = _pluginLoadedCache;
+            if (cache.TryGetValue(internalName, out var cached) && nowTick < cached.ExpiresAtTick)
+            {
+                return cached.IsLoaded;
+            }
+
+            if (Dalamud.PluginInterface != null)
+            {
+                var loaded = false;
+                foreach (var plugin in Dalamud.PluginInterface.InstalledPlugins)
+                {
+                    if (string.Equals(plugin.InternalName, internalName, StringComparison.OrdinalIgnoreCase) && plugin.IsLoaded)
+                    {
+                        loaded = true;
+                        break;
+                    }
+                }
+
+                cache[internalName] = (loaded, nowTick + PluginLoadedCacheTtlMs);
+                return loaded;
+            }
+        }
+
         if (!TryGetInstalledPluginEntries(internalName, out var pluginEntries, logIfMissing))
         {
             return false;

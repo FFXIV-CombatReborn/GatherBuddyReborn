@@ -90,6 +90,7 @@ internal static class DalamudPluginToggleHelper
             operationTask = enable
                 ? EnablePluginAsync(context, internalName)
                 : DisablePluginAsync(context, internalName);
+            ReflectionHelpers.InvalidatePluginLoadedCache(internalName);
             return true;
         }
         catch (Exception e)
@@ -106,6 +107,7 @@ internal static class DalamudPluginToggleHelper
         GatherBuddy.Log.Debug($"[DalamudPluginToggleHelper] Enabling {internalName} via profile-aware reflected toggle.");
         await InvokeProfileAddOrUpdateAsync(context.ApplicableProfile!, context.WorkingPluginId, internalName, true).ConfigureAwait(false);
         await InvokePluginLoadAsync(context.LocalPlugin, context.LocalPluginType, internalName).ConfigureAwait(false);
+        ReflectionHelpers.InvalidatePluginLoadedCache(internalName);
         GatherBuddy.Log.Debug($"[DalamudPluginToggleHelper] Finished enabling {internalName}.");
     }
 
@@ -114,6 +116,7 @@ internal static class DalamudPluginToggleHelper
         GatherBuddy.Log.Debug($"[DalamudPluginToggleHelper] Disabling {internalName} via profile-aware reflected toggle.");
         await InvokePluginUnloadAsync(context.LocalPlugin, context.LocalPluginType, internalName).ConfigureAwait(false);
         await InvokeProfileAddOrUpdateAsync(context.ApplicableProfile!, context.WorkingPluginId, internalName, false).ConfigureAwait(false);
+        ReflectionHelpers.InvalidatePluginLoadedCache(internalName);
         GatherBuddy.Log.Debug($"[DalamudPluginToggleHelper] Finished disabling {internalName}.");
     }
 

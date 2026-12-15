@@ -42,6 +42,7 @@ public sealed partial class AutomationIpc : IDisposable
     private readonly EzIPCDisposalToken[] _ipcTokens;
     private readonly Lock _pendingEventsLock = new();
     private readonly List<Action> _pendingEvents = [];
+    private int _pendingEventCount;
     private int _disposed;
 
     private bool IsDisposed
@@ -165,13 +166,14 @@ public sealed partial class AutomationIpc : IDisposable
             if (!IsDisposed)
             {
                 _pendingEvents.Add(raise);
+                _pendingEventCount++;
             }
         }
     }
 
     private void FlushPendingEvents()
     {
-        if (IsDisposed)
+        if (IsDisposed || Volatile.Read(ref _pendingEventCount) == 0)
         {
             return;
         }
@@ -181,11 +183,13 @@ public sealed partial class AutomationIpc : IDisposable
         {
             if (_pendingEvents.Count == 0)
             {
+                _pendingEventCount = 0;
                 return;
             }
 
             events = [.. _pendingEvents];
             _pendingEvents.Clear();
+            _pendingEventCount = 0;
         }
 
         foreach (var raise in events)
