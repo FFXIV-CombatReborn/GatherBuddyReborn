@@ -137,7 +137,7 @@ public partial class Interface
                     tt += tt.Length > 0 ? "\nCollectible!" : "Collectible!";
                 }
 
-                using var color = ImRaii.PushColor(ImGuiCol.Text, ColorId.DisabledText.Value(), tt.Length == 0);
+                using var color = ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(ColorId.DisabledText.Value()), tt.Length == 0);
                 Ui.RightAligned(ToName(record));
                 M3Tooltip.Hovered(tt);
             }

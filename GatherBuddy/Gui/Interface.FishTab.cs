@@ -156,7 +156,7 @@ public partial class Interface
                 Ui.HoverIcon(item.Icon, LineIconSize);
                 ImGui.SameLine();
                 bool selected;
-                using (item.Data.HasOverridenData ? ImRaii.PushColor(ImGuiCol.Text, ColorId.CustomFishData.Value()) : null)
+                using (item.Data.HasOverridenData ? ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(ColorId.CustomFishData.Value())) : null)
                 {
                     selected = ImGui.Selectable(item.Data.Name[GatherBuddy.Language]);
                 }
@@ -320,7 +320,7 @@ public partial class Interface
                     ? (true, bait.Id == GatherBuddy.CurrentBait.Current ? ColorId.HighlightText : ColorId.AvailableBait)
                     : (false, ColorId.DisabledText);
 
-                using (var c = ImRaii.PushColor(ImGuiCol.Text, color.Value(), applyColor))
+                using (var c = ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(color.Value()), applyColor))
                 {
                     if (ImGui.Selectable(item.Bait[0].Name))
                     {
@@ -542,7 +542,7 @@ public partial class Interface
 
             public override void DrawColumn(ExtendedFish item, int _)
             {
-                using (var color = ImRaii.PushColor(ImGuiCol.Text, ColorId.HighlightText.Value(),
+                using (var color = ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(ColorId.HighlightText.Value()),
                            _plugin.FishRecorder.LastState != FishingState.None && item.Uptime.Item1.Id == _plugin.FishRecorder.Record.SpotId))
                 {
                     if (ImGui.Selectable(ToName(item)))
@@ -577,7 +577,7 @@ public partial class Interface
 
             public override void DrawColumn(ExtendedFish item, int _)
             {
-                using (var color = ImRaii.PushColor(ImGuiCol.Text, ColorId.HighlightText.Value(),
+                using (var color = ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(ColorId.HighlightText.Value()),
                            Dalamud.ClientState.TerritoryType == item.Uptime.Item1.Territory.Id))
                 {
                     if (ImGui.Selectable(ToName(item)))

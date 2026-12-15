@@ -226,7 +226,7 @@ public class ItemSelector<T>
         var padding = 12f * M3.Scale;
         var shown = M3Navigation.Truncate(label, width - 2 * padding);
         var color = selected ? s.OnSecondaryContainer : dimmed ? M3Text.ColorOf(M3TextStyle.Faint) : s.OnSurface;
-        drawList.AddText(new Vector2(min.X + padding, min.Y + (height - ImGui.GetTextLineHeight()) * 0.5f), M3.U32(color), shown);
+        drawList.AddText(new Vector2(min.X + padding, min.Y + (height - ImGui.GetTextLineHeight()) * 0.5f), M3.TextU32(color), shown);
         if (shown != label)
         {
             M3Tooltip.Hovered(label);

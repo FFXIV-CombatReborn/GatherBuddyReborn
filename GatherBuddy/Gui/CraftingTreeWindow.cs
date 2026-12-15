@@ -405,10 +405,10 @@ public class CraftingTreeWindow : M3PanelWindow
             x += _tagSize.X + _gap;
 
             var textY = rowTop + (_rowHeight - ImGui.GetTextLineHeight()) * 0.5f;
-            drawList.AddText(new Vector2(x, textY), M3.U32(s.OnSurface), node.ItemName);
+            drawList.AddText(new Vector2(x, textY), M3.TextU32(s.OnSurface), node.ItemName);
             if (node.QuantityText.Length > 0)
             {
-                drawList.AddText(new Vector2(x + ImGui.CalcTextSize(node.ItemName).X, textY), M3.U32(s.OnSurfaceVariant), node.QuantityText);
+                drawList.AddText(new Vector2(x + ImGui.CalcTextSize(node.ItemName).X, textY), M3.TextU32(s.OnSurfaceVariant), node.QuantityText);
             }
 
             var labelEnd = x + labelWidth;
@@ -524,7 +524,7 @@ public class CraftingTreeWindow : M3PanelWindow
 
     private static void TextColored(string text, Vector4 color)
     {
-        using var textColor = ImRaii.PushColor(ImGuiCol.Text, color);
+        using var textColor = ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(color));
         ImGui.TextUnformatted(text);
     }
 

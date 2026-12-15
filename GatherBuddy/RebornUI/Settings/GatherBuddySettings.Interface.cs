@@ -18,6 +18,7 @@ internal sealed partial class GatherBuddySettings
                 Custom("Accent color color theme scheme", DrawAccentColor),
                 Custom("Text size scale font", () => SettingRows.Slider("Text size", "Scales the text, on top of Dalamud's own font size.",
                     Config.UiTextScale, 0.75f, 2f, "%.2fx", v => Config.UiTextScale = MathF.Round(v, 2), 0.05f)),
+                Custom("Text contrast brightness readability", DrawTextContrast),
                 Custom("Control size element scale buttons switches", () => SettingRows.Slider("Control size",
                     "Scales buttons, switches, fields and the other controls.",
                     Config.UiElementScale, 0.75f, 2f, "%.2fx", v => Config.UiElementScale = MathF.Round(v, 2), 0.05f)),
@@ -40,7 +41,7 @@ internal sealed partial class GatherBuddySettings
                 {
                     var opacity = (_interface.WindowOpacity ?? 1f) * 100f;
                     if (M3Widgets.RowDragFloat("Window opacity", ref opacity, 10f, 100f, "%.0f%%",
-                        "Adjusts the transparency of the window and its contents.", step: 5f))
+                        "Fades the window and its controls. Text stays solid so it remains readable.", step: 5f))
                     {
                         var normalized = MathF.Round(opacity) / 100f;
                         _interface.WindowOpacity = normalized >= 0.995f ? null : normalized;
@@ -228,6 +229,17 @@ internal sealed partial class GatherBuddySettings
         Config.UiPaddingScale = 1f;
         Config.UiMotionScale = 1f;
         Config.Save();
+    }
+
+    private static void DrawTextContrast()
+    {
+        var contrast = Config.UiTextContrast * 100f;
+        if (M3Widgets.RowDragFloat("Text contrast", ref contrast, M3.MinTextContrast * 100f, M3.MaxTextContrast * 100f, "%.0f%%",
+            "Brightens text and descriptions against the background. 0% is the standard look.", step: M3Appearance.ContrastStepPercent))
+        {
+            Config.UiTextContrast = MathF.Round(contrast) / 100f;
+            Config.Save();
+        }
     }
 
     private static void DrawAnimationLength()

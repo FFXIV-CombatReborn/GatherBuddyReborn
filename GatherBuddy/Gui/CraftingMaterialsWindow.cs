@@ -731,10 +731,10 @@ public class CraftingMaterialsWindow : M3PanelWindow
             : ($"{panel.Entries.Count} ready", s.Success);
         var countSize = ImGui.CalcTextSize(count);
         var countX = MathF.Max(titleX, x + innerWidth - countSize.X);
-        drawList.AddText(new Vector2(countX, y + (titleHeight - countSize.Y) * 0.5f), M3.U32(countColor, 0.95f), count);
+        drawList.AddText(new Vector2(countX, y + (titleHeight - countSize.Y) * 0.5f), M3.TextU32(countColor, 0.95f), count);
         using (ImRaii.PushFont(M3.TitleMedium))
         {
-            drawList.AddText(new Vector2(titleX, y), M3.U32(s.OnSurface),
+            drawList.AddText(new Vector2(titleX, y), M3.TextU32(s.OnSurface),
                 M3Navigation.Truncate(panel.Label, MathF.Max(8f * scale, countX - 8f * scale - titleX)));
         }
 
@@ -1306,7 +1306,7 @@ public class CraftingMaterialsWindow : M3PanelWindow
         }
 
         var textSize = ImGui.CalcTextSize(label);
-        drawList.AddText(new Vector2(x, min.Y + (size.Y - textSize.Y) * 0.5f), M3.U32(s.OnSurface), label);
+        drawList.AddText(new Vector2(x, min.Y + (size.Y - textSize.Y) * 0.5f), M3.TextU32(s.OnSurface), label);
 
         if (!string.IsNullOrEmpty(total.Name) && ImGui.IsItemHovered())
         {
@@ -1623,9 +1623,9 @@ public class CraftingMaterialsWindow : M3PanelWindow
         var trailingSize = ImGui.CalcTextSize(trailing);
         var label = M3Navigation.Truncate(zoneName, MathF.Max(8f * scale, max.X - x - trailingSize.X - 16f * scale));
         var labelSize = ImGui.CalcTextSize(label);
-        drawList.AddText(new Vector2(x, min.Y + (size.Y - labelSize.Y) * 0.5f), M3.U32(s.OnSurface), label);
+        drawList.AddText(new Vector2(x, min.Y + (size.Y - labelSize.Y) * 0.5f), M3.TextU32(s.OnSurface), label);
         drawList.AddText(new Vector2(max.X - 8f * scale - trailingSize.X, min.Y + (size.Y - trailingSize.Y) * 0.5f),
-            M3.U32(s.OnSurfaceVariant, 0.85f), trailing);
+            M3.TextU32(s.OnSurfaceVariant, 0.85f), trailing);
 
         if (hovered && label != zoneName)
         {

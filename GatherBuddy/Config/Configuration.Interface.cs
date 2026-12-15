@@ -10,6 +10,7 @@ public partial class Configuration : IM3Settings
 {
     public Vector4 UiAccentColor { get; set; } = MaterialUI.DefaultAccent;
     public float UiTextScale { get; set; } = 1f;
+    public float UiTextContrast { get; set; } = 0f;
     public float UiElementScale { get; set; } = 1f;
     public float UiPaddingScale { get; set; } = 1f;
     public float UiMotionScale { get; set; } = 1f;

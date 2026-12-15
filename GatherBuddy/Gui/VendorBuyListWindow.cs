@@ -303,12 +303,12 @@ public sealed partial class VendorBuyListWindow : M3PanelWindow
 
         var textWidth = MathF.Max(1f, width - padding.X * 2f);
         var name = M3Navigation.Truncate(list.Name, textWidth);
-        drawList.AddText(min + padding, M3.U32(isSelected ? s.OnSecondaryContainer : s.OnSurface, dim), name);
+        drawList.AddText(min + padding, M3.TextU32(isSelected ? s.OnSecondaryContainer : s.OnSurface, dim), name);
         using (ImRaii.PushFont(M3.LabelSmall))
         {
             var summaryColor = running ? s.Primary : isSelected ? M3.Alpha(s.OnSecondaryContainer, 0.8f) : s.OnSurfaceVariant;
             drawList.AddText(new Vector2(min.X + padding.X, min.Y + padding.Y + ImGui.GetTextLineHeight() + 2f * scale),
-                M3.U32(summaryColor, dim), M3Navigation.Truncate(summary, textWidth));
+                M3.TextU32(summaryColor, dim), M3Navigation.Truncate(summary, textWidth));
         }
 
         if (ImGui.IsItemHovered() && name != list.Name)
@@ -387,10 +387,10 @@ public sealed partial class VendorBuyListWindow : M3PanelWindow
         var textTop = origin.Y + (height - titleHeight - 2f * M3.Scale - ImGui.GetTextLineHeight()) * 0.5f;
         using (ImRaii.PushFont(M3.TitleLarge))
         {
-            drawList.AddText(new Vector2(origin.X, textTop), M3.U32(s.OnSurface), title);
+            drawList.AddText(new Vector2(origin.X, textTop), M3.TextU32(s.OnSurface), title);
         }
 
-        drawList.AddText(new Vector2(origin.X, textTop + titleHeight + 2f * M3.Scale), M3.U32(s.OnSurfaceVariant), summary);
+        drawList.AddText(new Vector2(origin.X, textTop + titleHeight + 2f * M3.Scale), M3.TextU32(s.OnSurfaceVariant), summary);
 
         var controlsX = origin.X + width - controlsWidth;
         ImGui.SetCursorScreenPos(new Vector2(controlsX, origin.Y + (height - renameSize) * 0.5f));
@@ -554,7 +554,7 @@ public sealed partial class VendorBuyListWindow : M3PanelWindow
 
         var text = CurrencyChipText(requirement);
         var textSize = ImGui.CalcTextSize(text);
-        drawList.AddText(new Vector2(x, min.Y + (height - textSize.Y) * 0.5f), M3.U32(s.OnSurface), text);
+        drawList.AddText(new Vector2(x, min.Y + (height - textSize.Y) * 0.5f), M3.TextU32(s.OnSurface), text);
 
         if (ImGui.IsItemHovered())
         {

@@ -616,8 +616,8 @@ public partial class VulcanWindow
                 var quantity = $" ×{item.Quantity}";
                 var room = MathF.Max(8f * scale, tagMin.X - 8f * scale - textX - ImGui.CalcTextSize(quantity).X);
                 var name = M3Navigation.Truncate(resultItem.Name.ExtractText(), room);
-                drawList.AddText(new Vector2(textX, textY), M3.U32(s.OnSurface), name);
-                drawList.AddText(new Vector2(textX + ImGui.CalcTextSize(name).X, textY), M3.U32(s.OnSurfaceVariant), quantity);
+                drawList.AddText(new Vector2(textX, textY), M3.TextU32(s.OnSurface), name);
+                drawList.AddText(new Vector2(textX + ImGui.CalcTextSize(name).X, textY), M3.TextU32(s.OnSurfaceVariant), quantity);
             }
         }
 
