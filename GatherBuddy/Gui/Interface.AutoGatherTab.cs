@@ -143,7 +143,25 @@ public partial class Interface
         public string ItemFilter = string.Empty;
         public AutoGatherList? ItemFilterList;
         public AutoGatherList? ExcludedList;
-        public int ExcludedListCount = -1;
+        public readonly List<IGatherable> ExcludedListSnapshot = [];
+
+        public bool ExcludedListMatches(AutoGatherList list)
+        {
+            if (!ReferenceEquals(ExcludedList, list) || ExcludedListSnapshot.Count != list.Items.Count)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < ExcludedListSnapshot.Count; ++i)
+            {
+                if (!ReferenceEquals(ExcludedListSnapshot[i], list.Items[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     private readonly AutoGatherListsCache _autoGatherListsCache;
@@ -448,7 +466,7 @@ public partial class Interface
         SameRow(ImGui.GetTextLineHeight());
         M3Text.Draw(filteringItems ? $"{visibleItemIndices.Count} of {list.Items.Count} items" : $"{list.Items.Count} items", M3TextStyle.Muted);
 
-        if (!ReferenceEquals(_autoGatherListsCache.ExcludedList, list) || _autoGatherListsCache.ExcludedListCount != list.Items.Count)
+        if (!_autoGatherListsCache.ExcludedListMatches(list))
         {
             var excludedGatherables = new List<IGatherable>(list.Items.Count);
             foreach (var listItem in list.Items)
@@ -461,7 +479,8 @@ public partial class Interface
 
             _autoGatherListsCache.SetExcludedGatherbales(excludedGatherables);
             _autoGatherListsCache.ExcludedList = list;
-            _autoGatherListsCache.ExcludedListCount = list.Items.Count;
+            _autoGatherListsCache.ExcludedListSnapshot.Clear();
+            _autoGatherListsCache.ExcludedListSnapshot.AddRange(list.Items);
         }
 
         var gatherables = _autoGatherListsCache.FilteredGatherables;
@@ -495,7 +514,8 @@ public partial class Interface
         }
 
         ImGui.Dummy(new Vector2(0, M3.Space1));
-        GatherBuddy.VulcanGatherPanel?.DrawDetailedItemTable(list, visibleItemIndices, _autoGatherListsCache.ItemFilter, filteringItems);
+        GatherBuddy.VulcanGatherPanel?.DrawDetailedItemTable(list, visibleItemIndices, _autoGatherListsCache.ItemFilter, filteringItems,
+            _autoGatherListsCache.FilteredGatherables);
     }
 
     private bool DrawFilteredGatherableCombo(string id, ref int index, string emptyText, float width)

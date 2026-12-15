@@ -317,7 +317,7 @@ public static class TableFilter
         var offset = (Height - ImGui.GetTextLineHeight()) * 0.5f;
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + offset);
         using (ImRaii.PushFont(M3.LabelSmall))
-        using (ImRaii.PushColor(ImGuiCol.Text, M3.Scheme.OnSurfaceVariant))
+        using (ImRaii.PushColor(ImGuiCol.Text, M3.TextColor(M3.Scheme.OnSurfaceVariant)))
         {
             ImGui.TextUnformatted(label);
         }
@@ -374,7 +374,7 @@ public static class TableFilter
         var icon = filtered ? FontAwesomeIcon.Filter : FontAwesomeIcon.ChevronDown;
         var iconSize = M3Draw.MeasureIcon(icon);
         var text = M3Navigation.Truncate(label, MathF.Max(0f, width - 2 * padding - iconSize.X - M3.Space1));
-        drawList.AddText(new Vector2(min.X + padding, min.Y + (height - ImGui.GetTextLineHeight()) * 0.5f), M3.U32(content), text);
+        drawList.AddText(new Vector2(min.X + padding, min.Y + (height - ImGui.GetTextLineHeight()) * 0.5f), M3.TextU32(content), text);
         M3Draw.Icon(drawList, icon, new Vector2(max.X - padding - iconSize.X, min.Y + (height - iconSize.Y) * 0.5f), content);
 
         if (filtered)

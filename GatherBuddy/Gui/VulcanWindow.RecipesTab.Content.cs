@@ -329,7 +329,7 @@ public partial class VulcanWindow
         var textY = min.Y + (rowHeight - ImGui.GetTextLineHeight()) * 0.5f;
         var level = _filterByEquipLevel ? $"{recipe.ItemEquipLevel}" : $"{recipe.Level}";
         var right = max.X - M3.Space2;
-        drawList.AddText(new Vector2(right - ImGui.CalcTextSize(level).X, textY), M3.U32(s.OnSurfaceVariant), level);
+        drawList.AddText(new Vector2(right - ImGui.CalcTextSize(level).X, textY), M3.TextU32(s.OnSurfaceVariant), level);
         right -= ImGui.CalcTextSize("100").X + M3.Space1 + jobIconSize;
         var jobIconId = 62100 + CraftTypeToClassJobId[recipe.Recipe.CraftType.RowId];
         var jobMin = new Vector2(right, min.Y + (rowHeight - jobIconSize) * 0.5f);
@@ -349,7 +349,7 @@ public partial class VulcanWindow
         }
 
         var name = M3Navigation.Truncate(recipe.Name, MathF.Max(8f, right - M3.Space2 - textX));
-        drawList.AddText(new Vector2(textX, textY), M3.U32(isSelected ? s.OnSecondaryContainer : s.OnSurface), name);
+        drawList.AddText(new Vector2(textX, textY), M3.TextU32(isSelected ? s.OnSecondaryContainer : s.OnSurface), name);
         if (hovered && !GatherBuddy.Config.ShowRecipeBrowserTooltips && name != recipe.Name)
         {
             M3Tooltip.Show(recipe.Name);

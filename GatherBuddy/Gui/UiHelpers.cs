@@ -105,7 +105,7 @@ public partial class Interface
             (false, false) => ColorId.UpcomingItem.Value(),
         };
 
-        using (ImRaii.PushColor(ImGuiCol.Text, colorId))
+        using (ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(colorId)))
         {
             if (rightAligned)
             {

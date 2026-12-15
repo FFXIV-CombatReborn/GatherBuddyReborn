@@ -2058,7 +2058,7 @@ public class CraftingListEditor
 
         if (prefix != null)
         {
-            drawList.AddText(new Vector2(x, textY), M3.U32(s.OnSurfaceVariant, 0.75f), prefix);
+            drawList.AddText(new Vector2(x, textY), M3.TextU32(s.OnSurfaceVariant, 0.75f), prefix);
             x += MathF.Max(prefixWidth, ImGui.CalcTextSize(prefix).X) + 6f * scale;
         }
 
@@ -2099,7 +2099,7 @@ public class CraftingListEditor
         var quantityWidth = string.IsNullOrEmpty(quantity) ? 0f : ImGui.CalcTextSize(quantity).X;
         var shown = M3Navigation.Truncate(name, MathF.Max(8f * scale, right - 4f * scale - x - quantityWidth));
         var nameWidth = ImGui.CalcTextSize(shown).X;
-        drawList.AddText(new Vector2(x, textY), M3.U32(nameColor), shown);
+        drawList.AddText(new Vector2(x, textY), M3.TextU32(nameColor), shown);
         if (strike)
         {
             drawList.AddLine(new Vector2(x, centerY), new Vector2(x + nameWidth, centerY), M3.U32(nameColor), MathF.Max(1f, scale));
@@ -2107,7 +2107,7 @@ public class CraftingListEditor
 
         if (quantityWidth > 0f)
         {
-            drawList.AddText(new Vector2(x + nameWidth, textY), M3.U32(s.OnSurfaceVariant), quantity);
+            drawList.AddText(new Vector2(x + nameWidth, textY), M3.TextU32(s.OnSurfaceVariant), quantity);
         }
 
         if (hovered && tooltip == null && shown != name && ImGui.IsMouseHoveringRect(new Vector2(x, min.Y), new Vector2(x + nameWidth, max.Y)))

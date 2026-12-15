@@ -534,7 +534,7 @@ public partial class Interface
 
             drawList.AddLine(new Vector2(origin.X, y), new Vector2(origin.X + chartWidth, y), M3.U32(M3.Scheme.OutlineVariant, 0.6f));
             drawList.AddText(new Vector2(origin.X - (ImGui.CalcTextSize($"{yVal}").X + padding), y - textHeight / 2),
-                M3.U32(M3.Scheme.OnSurfaceVariant), $"{yVal}");
+                M3.TextU32(M3.Scheme.OnSurfaceVariant), $"{yVal}");
         }
 
         // Bars
@@ -556,7 +556,7 @@ public partial class Interface
             var label = $"{fromText}-{toText}";
             var textSize = ImGui.CalcTextSize(label);
             var labelX = x + (barWidth - textSize.X) * 0.5f;
-            drawList.AddText(new Vector2(labelX, origin.Y + 4f), M3.U32(M3.Scheme.OnSurfaceVariant), label);
+            drawList.AddText(new Vector2(labelX, origin.Y + 4f), M3.TextU32(M3.Scheme.OnSurfaceVariant), label);
             continue;
 
             void DrawStack(ref float yPos, int count, Vector4 color)
@@ -576,9 +576,9 @@ public partial class Interface
         }
 
         // Titles
-        drawList.AddText(new Vector2(cursor.X + leftMargin + chartWidth * 0.5f - 20f, origin.Y + 20f), M3.U32(M3.Scheme.OnSurfaceVariant),
+        drawList.AddText(new Vector2(cursor.X + leftMargin + chartWidth * 0.5f - 20f, origin.Y + 20f), M3.TextU32(M3.Scheme.OnSurfaceVariant),
             "Size");
-        drawList.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(cursor.X + 5f, cursor.Y), M3.U32(M3.Scheme.OnSurfaceVariant), "Count");
+        drawList.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(cursor.X + 5f, cursor.Y), M3.TextU32(M3.Scheme.OnSurfaceVariant), "Count");
 
         // Legend
         var legendX = origin.X + chartWidth + 10f;
@@ -595,7 +595,7 @@ public partial class Interface
             var label = $"{sizeName}";
             drawList.AddRectFilled(new Vector2(legendX, legendY), new Vector2(legendX + textHeight, legendY + textHeight),
                 ImGui.ColorConvertFloat4ToU32(colorPalette[i]));
-            drawList.AddText(new Vector2(legendX + textHeight, legendY), M3.U32(M3.Scheme.OnSurfaceVariant), label);
+            drawList.AddText(new Vector2(legendX + textHeight, legendY), M3.TextU32(M3.Scheme.OnSurfaceVariant), label);
             legendY += textHeight + 4f;
         }
 
@@ -753,7 +753,7 @@ public partial class Interface
             drawList.AddLine(new Vector2(origin.X, y), new Vector2(origin.X + chartWidth, y), M3.U32(M3.Scheme.OutlineVariant, 0.6f));
             var label = $"{yVal:0}";
             drawList.AddText(new Vector2(origin.X - (ImGui.CalcTextSize(label).X + padding), y - textHeight / 2),
-                M3.U32(M3.Scheme.OnSurfaceVariant), label);
+                M3.TextU32(M3.Scheme.OnSurfaceVariant), label);
         }
 
         // Histogram bars
@@ -898,7 +898,7 @@ public partial class Interface
                     var heightTextSize = ImGui.CalcTextSize($"{c}");
                     drawList.AddText(
                         new Vector2(x + barWidth / 2 - heightTextSize.X / 2,
-                            barBot.Y - c / (float)maxCount * chartHeight / 2 - heightTextSize.Y / 2), M3.U32(M3.Scheme.OnSurfaceVariant), $"{c}");
+                            barBot.Y - c / (float)maxCount * chartHeight / 2 - heightTextSize.Y / 2), M3.TextU32(M3.Scheme.OnSurfaceVariant), $"{c}");
                 }
 
                 y -= height;
@@ -910,13 +910,13 @@ public partial class Interface
             var label = $"{from:F1}-{to:F1}";
             var textSize = ImGui.CalcTextSize(label);
             var labelX = x + (barWidth - textSize.X) * 0.5f;
-            drawList.AddText(new Vector2(labelX, origin.Y + 4f), M3.U32(M3.Scheme.OnSurfaceVariant), label);
+            drawList.AddText(new Vector2(labelX, origin.Y + 4f), M3.TextU32(M3.Scheme.OnSurfaceVariant), label);
         }
 
         // Titles
-        drawList.AddText(new Vector2(cursor.X + leftMargin + chartWidth * 0.5f - 20f, origin.Y + 20f), M3.U32(M3.Scheme.OnSurfaceVariant),
+        drawList.AddText(new Vector2(cursor.X + leftMargin + chartWidth * 0.5f - 20f, origin.Y + 20f), M3.TextU32(M3.Scheme.OnSurfaceVariant),
             "Bite Time");
-        drawList.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(cursor.X + 5f, cursor.Y), M3.U32(M3.Scheme.OnSurfaceVariant), "Count");
+        drawList.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(cursor.X + 5f, cursor.Y), M3.TextU32(M3.Scheme.OnSurfaceVariant), "Count");
 
         // Legend
         var legendX = origin.X + chartWidth + 10f;
@@ -928,7 +928,7 @@ public partial class Interface
             var label = $"{baitName}";
             drawList.AddRectFilled(new Vector2(legendX, legendY), new Vector2(legendX + textHeight, legendY + textHeight),
                 ImGui.ColorConvertFloat4ToU32(baitColors[bait]));
-            drawList.AddText(new Vector2(legendX + textHeight, legendY), M3.U32(M3.Scheme.OnSurfaceVariant), label);
+            drawList.AddText(new Vector2(legendX + textHeight, legendY), M3.TextU32(M3.Scheme.OnSurfaceVariant), label);
             legendY += textHeight + 4f;
         }
 
@@ -957,7 +957,7 @@ public partial class Interface
                     hatchColors[k]);
             }
 
-            drawList.AddText(new Vector2(legendX + textHeight, legendY), M3.U32(M3.Scheme.OnSurfaceVariant), label);
+            drawList.AddText(new Vector2(legendX + textHeight, legendY), M3.TextU32(M3.Scheme.OnSurfaceVariant), label);
             legendY += textHeight + 4f;
         }
 

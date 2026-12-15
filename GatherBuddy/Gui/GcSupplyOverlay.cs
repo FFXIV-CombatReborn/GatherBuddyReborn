@@ -194,7 +194,7 @@ public sealed class GcSupplyOverlay : IDisposable
                 if (DateTime.UtcNow < _statusUntil && _statusMessage.Length > 0)
                 {
                     ImGui.PushTextWrapPos(0f);
-                    ImGui.TextColored(_statusColor, _statusMessage);
+                    ImGui.TextColored(M3.TextColor(_statusColor), _statusMessage);
                     ImGui.PopTextWrapPos();
                 }
             }

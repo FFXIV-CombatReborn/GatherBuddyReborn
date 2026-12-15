@@ -4,6 +4,7 @@ using Dalamud.Interface.Utility;
 using GatherBuddy.Classes;
 using GatherBuddy.Config;
 using GatherBuddy.Enums;
+using GatherBuddy.RebornUI;
 using GatherBuddy.Time;
 using System;
 using System.Numerics;
@@ -286,7 +287,7 @@ public partial class FishTimerWindow
 
             // Name
             ImGui.SameLine(window._iconSize.X + padding);
-            using var color = ImRaii.PushColor(ImGuiCol.Text, ColorId.FishTimerText.Value());
+            using var color = ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(ColorId.FishTimerText.Value()));
             var clipRectMin = ImGui.GetCursorScreenPos();
             var clipRectMax = clipRectMin + ImGui.GetContentRegionAvail();
             var collectible = _fish.Collectible && GatherBuddy.Config.ShowCollectableHints;

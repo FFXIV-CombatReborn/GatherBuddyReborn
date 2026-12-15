@@ -53,6 +53,133 @@ public static class GatherRouteTable
         public required Action<IGatherable, ILocation?> OnChangePreferredLocation { get; init; }
         public required Action<int> OnDelete { get; init; }
         public Action<AutoGatherList, int, int>? OnMoveItem { get; init; }
+        public IReadOnlyList<IGatherable>? ChangeItemCandidates { get; init; }
+        public Action<int, IGatherable>? OnChangeItem { get; init; }
+    }
+
+    private const string ChangeItemPopupId = "##route_change_item";
+    private static int _changeItemListIndex = -1;
+    private static string _changeItemName = string.Empty;
+    private static bool _changeItemOpenRequested;
+    private static string _changeItemFilter = string.Empty;
+    private static string? _changeItemAppliedFilter;
+    private static IReadOnlyList<IGatherable>? _changeItemFilteredSource;
+    private static readonly List<IGatherable> ChangeItemFiltered = [];
+
+    internal static bool CanChangeItem(RouteRow row)
+        => row.ListIndex >= 0 && _gatherEditCallbacks is { OnChangeItem: not null, ChangeItemCandidates: not null };
+
+    internal static void RequestChangeItem(RouteRow row)
+    {
+        if (!CanChangeItem(row))
+        {
+            return;
+        }
+
+        _changeItemListIndex = row.ListIndex;
+        _changeItemName = row.Name;
+        _changeItemFilter = string.Empty;
+        _changeItemAppliedFilter = null;
+        _changeItemOpenRequested = true;
+    }
+
+    private static void DrawChangeItemPopup()
+    {
+        var callbacks = _gatherEditCallbacks;
+        if (callbacks?.OnChangeItem == null || callbacks.ChangeItemCandidates == null)
+        {
+            return;
+        }
+
+        if (_changeItemOpenRequested)
+        {
+            _changeItemOpenRequested = false;
+            ImGui.OpenPopup(ChangeItemPopupId);
+        }
+
+        var scale = M3.Scale;
+        var width = 320f * scale;
+        ImGui.SetNextWindowPos(ImGui.GetMousePos(), ImGuiCond.Appearing);
+        ImGui.SetNextWindowSizeConstraints(new Vector2(width, 0f), new Vector2(width, 440f * scale));
+        using var menu = M3Menu.Begin(ChangeItemPopupId);
+        if (!menu.IsOpen)
+        {
+            return;
+        }
+
+        M3Text.Draw($"Replace {_changeItemName}", M3TextStyle.Muted);
+        if (ImGui.IsWindowAppearing())
+        {
+            ImGui.SetKeyboardFocusHere();
+        }
+
+        M3Widgets.SearchField("##change_item_search", "Search items", ref _changeItemFilter, ImGui.GetContentRegionAvail().X);
+        UpdateChangeItemFilter(callbacks.ChangeItemCandidates);
+        ImGui.Dummy(new Vector2(0f, M3.Space1));
+        if (ChangeItemFiltered.Count == 0)
+        {
+            M3Text.Draw("No items match.", M3TextStyle.Muted);
+            return;
+        }
+
+        var rowHeight = M3Widgets.MenuItemHeight;
+        var listHeight = MathF.Min(ChangeItemFiltered.Count * rowHeight, 360f * scale);
+        using var list = ImRaii.Child("##change_item_results", new Vector2(0f, listHeight), false);
+        if (!list)
+        {
+            return;
+        }
+
+        var clipper = ImGui.ImGuiListClipper();
+        clipper.Begin(ChangeItemFiltered.Count, rowHeight);
+        while (clipper.Step())
+        {
+            for (var i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+            {
+                var candidate = ChangeItemFiltered[i];
+                if (M3Widgets.MenuItem($"##change_item_{candidate.ItemId}_{i}", candidate.Name[GatherBuddy.Language], false,
+                        texture: M3ActionIcon.GameIcon(candidate.ItemData.Icon)))
+                {
+                    callbacks.OnChangeItem(_changeItemListIndex, candidate);
+                    _changeItemListIndex = -1;
+                    ImGui.CloseCurrentPopup();
+                }
+            }
+        }
+
+        clipper.End();
+        clipper.Destroy();
+    }
+
+    private static void UpdateChangeItemFilter(IReadOnlyList<IGatherable> candidates)
+    {
+        if (ReferenceEquals(_changeItemFilteredSource, candidates) && _changeItemAppliedFilter == _changeItemFilter)
+        {
+            return;
+        }
+
+        _changeItemFilteredSource = candidates;
+        _changeItemAppliedFilter = _changeItemFilter;
+        ChangeItemFiltered.Clear();
+        var keywords = _changeItemFilter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var candidate in candidates)
+        {
+            var name = candidate.Name[GatherBuddy.Language];
+            var matches = true;
+            foreach (var keyword in keywords)
+            {
+                if (!name.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                {
+                    matches = false;
+                    break;
+                }
+            }
+
+            if (matches)
+            {
+                ChangeItemFiltered.Add(candidate);
+            }
+        }
     }
 
     internal readonly record struct RouteRow(
@@ -230,7 +357,7 @@ public static class GatherRouteTable
                     {
                         if (prepared.UpcomingGroups.Count > 0)
                         {
-                            ImGui.TextColored(UptimeActive, "Upcoming");
+                            ImGui.TextColored(M3.TextColor(UptimeActive), "Upcoming");
                             DrawZoneGroupsResponsive(prepared.UpcomingGroups, "upcoming", defaultOpen: true, showRetainer, availWidth, clipMinY, clipMaxY);
                             ImGui.Spacing();
                         }
@@ -239,13 +366,14 @@ public static class GatherRouteTable
                         if (prepared.CompleteGroups.Count > 0)
                         {
                             ImGui.Spacing();
-                            ImGui.TextColored(SatisfiedGreen, "Completed");
+                            ImGui.TextColored(M3.TextColor(SatisfiedGreen), "Completed");
                             DrawZoneGroupsResponsive(prepared.CompleteGroups, "complete", defaultOpen: false, showRetainer, availWidth, clipMinY, clipMaxY);
                         }
                     }
                 }
 
                 ImGui.EndChild();
+                DrawChangeItemPopup();
             }
         }
         finally
@@ -949,7 +1077,7 @@ public static class GatherRouteTable
         {
             using (ImRaii.PushFont(UiBuilder.IconFont))
             {
-                ImGui.TextColored(nameColor, FontAwesomeIcon.Play.ToIconString());
+                ImGui.TextColored(M3.TextColor(nameColor), FontAwesomeIcon.Play.ToIconString());
             }
 
             ImGui.SameLine(0, 4);
@@ -972,7 +1100,9 @@ public static class GatherRouteTable
 
         if (ImGui.IsItemHovered())
         {
-            ImGui.SetTooltip("Click to gather / fish (Executor path).");
+            ImGui.SetTooltip(CanChangeItem(row)
+                ? "Left-click to gather / fish (Executor path).\nRight-click to change this item."
+                : "Click to gather / fish (Executor path).");
         }
 
         if (row.GatherableRef != null && ImGui.IsItemClicked(ImGuiMouseButton.Right))
@@ -1199,7 +1329,7 @@ public static class GatherRouteTable
 
     private static void DrawTimerText(string text, uint color)
     {
-        ImGui.PushStyleColor(ImGuiCol.Text, color);
+        ImGui.PushStyleColor(ImGuiCol.Text, Ui.TextColor(color));
         ImGui.Text(text);
         ImGui.PopStyleColor();
     }
@@ -1260,7 +1390,7 @@ public static class GatherRouteTable
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + off);
         }
 
-        ImGui.TextColored(color, text);
+        ImGui.TextColored(M3.TextColor(color), text);
         if (value > 9999 && ImGui.IsItemHovered())
         {
             ImGui.SetTooltip(value.ToString());

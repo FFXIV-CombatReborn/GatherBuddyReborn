@@ -300,7 +300,7 @@ public partial class Interface
             drawList.AddRect(min, min + size, M3.U32(s.Outline, 0.7f), M3.ShapeSmall, ImDrawFlags.None, M3.Scale);
             var text = "Drop here to move it out of its folder";
             var textSize = ImGui.CalcTextSize(text);
-            drawList.AddText(min + (size - textSize) * 0.5f, M3.U32(s.OnSurfaceVariant), text);
+            drawList.AddText(min + (size - textSize) * 0.5f, M3.TextU32(s.OnSurfaceVariant), text);
 
             using var dropTarget = ImRaii.DragDropTarget();
             if (dropTarget.Success && IsDropping(TreeDragDropLabel) && _dragged is { } dragged)

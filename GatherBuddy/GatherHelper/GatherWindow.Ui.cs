@@ -120,7 +120,7 @@ public class GatherWindow : M3PanelWindow
             (false, false) => ColorId.UpcomingItem.Value(),
         };
 
-        using var color = ImRaii.PushColor(ImGuiCol.Text, colorU32);
+        using var color = ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(colorU32));
         ImGui.TextUnformatted(TimeInterval.DurationString(active ? time.End : time.Start, GatherBuddy.Time.ServerTime, false));
         color.Pop();
 
@@ -452,12 +452,12 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
         {
             using (ImRaii.PushFont(UiBuilder.IconFont))
             {
-                ImGui.TextColored(M3.Scheme.Primary, FontAwesomeIcon.Crosshairs.ToIconString());
+                ImGui.TextColored(M3.TextColor(M3.Scheme.Primary), FontAwesomeIcon.Crosshairs.ToIconString());
             }
 
             ImGui.SameLine(0, M3.Space1);
             var targetName = target.Name[GatherBuddy.Language];
-            ImGui.TextColored(M3.Scheme.Primary, targetName);
+            ImGui.TextColored(M3.TextColor(M3.Scheme.Primary), targetName);
             contentW = MathF.Max(contentW,
                 M3Draw.MeasureIcon(FontAwesomeIcon.Crosshairs).X + M3.Space1 + ImGui.CalcTextSize(targetName).X);
         }
@@ -674,7 +674,7 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
             ImGui.SameLine(0, M3.Space1);
 
             var colorU32 = ResolveItemTextColor(time, quantity > 0 && inventoryCount >= quantity);
-            using var color = ImRaii.PushColor(ImGuiCol.Text, colorU32);
+            using var color = ImRaii.PushColor(ImGuiCol.Text, Ui.TextColor(colorU32));
             var quantityText = quantity > 0 ? $" ({inventoryCount}/{quantity})" : "";
             if (ImGui.Selectable($"{item.Name[GatherBuddy.Language]}{quantityText}##gw_item_{item.ItemId}", false,
                     ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowItemOverlap))
@@ -780,7 +780,7 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
         {
             var disabled = ColorId.DisabledText.Value();
             return disabled == ColorId.DisabledText.Data().DefaultColor
-                ? M3.U32(M3Text.ColorOf(M3TextStyle.Faint))
+                ? ImGui.ColorConvertFloat4ToU32(M3Text.ColorOf(M3TextStyle.Faint))
                 : disabled;
         }
 
