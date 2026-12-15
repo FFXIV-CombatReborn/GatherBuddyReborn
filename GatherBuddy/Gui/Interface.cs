@@ -153,8 +153,7 @@ public partial class Interface : M3ShellWindow, IDisposable
         => MainWindowActions;
 
     protected override ImGuiWindowFlags ExtraFlags
-        => (GatherBuddy.Config.MainWindowLockPosition ? ImGuiWindowFlags.NoMove : ImGuiWindowFlags.None)
-          | (GatherBuddy.Config.MainWindowLockResize ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None);
+        => GatherBuddy.Config.MainWindowLockResize ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None;
 
     protected override void OnWindowAction(int index)
     {

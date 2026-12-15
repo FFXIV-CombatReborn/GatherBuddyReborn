@@ -296,7 +296,6 @@ public partial class GatherBuddy
 
             break;
             case "unlock":
-            Config.MainWindowLockPosition = false;
             Config.MainWindowLockResize = false;
             break;
             case "collect":
@@ -313,7 +312,7 @@ public partial class GatherBuddy
                 .AddColoredText("        spear", Config.SeColorArguments).AddText(" - Toggle the Spearfishing Helper on or off.\n")
                 .AddColoredText("        fish", Config.SeColorArguments).AddText(" - Toggle the Fish Timer window on or off.\n")
                 .AddColoredText("        edit", Config.SeColorArguments).AddText(" - Toggle edit mode for the fish timer.\n")
-                .AddColoredText("        unlock", Config.SeColorArguments).AddText(" - Unlock the main window position and size.")
+                .AddColoredText("        unlock", Config.SeColorArguments).AddText(" - Unlock the main window size.")
                 .BuiltString;
             Communicator.Print(shortHelpString);
             return;

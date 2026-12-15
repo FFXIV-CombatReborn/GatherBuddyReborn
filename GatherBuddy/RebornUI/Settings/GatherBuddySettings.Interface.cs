@@ -62,8 +62,6 @@ internal sealed partial class GatherBuddySettings
                     () => Config.OpenOnStart, v => Config.OpenOnStart = v, "open config ui on start"),
                 Toggle("Escape closes main window", "Pressing Escape while the main window is focused closes it.",
                     () => Config.CloseOnEscape, v => Config.CloseOnEscape = v),
-                Toggle("Lock window position", "Stop the main window from being moved.",
-                    () => Config.MainWindowLockPosition, v => Config.MainWindowLockPosition = v, "lock config ui movement"),
                 Toggle("Lock window size", "Stop the main window from being resized.",
                     () => Config.MainWindowLockResize, v => Config.MainWindowLockResize = v, "lock config ui size"),
                 Custom("Hotkey to open main interface", () => SettingRows.Hotkey("Hotkey to open the main window",
