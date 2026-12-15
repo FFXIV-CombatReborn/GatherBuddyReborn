@@ -24,7 +24,7 @@ namespace GatherBuddy.Gui;
 
 public partial class Interface
 {
-    private class AutoGatherListsCache : IDisposable
+    private sealed class AutoGatherListsCache : IDisposable
     {
         public AutoGatherListsCache()
         {

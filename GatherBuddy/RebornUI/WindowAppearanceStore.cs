@@ -7,9 +7,9 @@ namespace GatherBuddy.RebornUI;
 
 internal sealed class WindowAppearanceStore
 {
-    private readonly Dictionary<string, (float? Opacity, float? Blur)> _known = [];
+    private readonly Dictionary<M3FoldWindow, (string Id, float? Opacity, float? Blur)> _known = [];
 
-    public bool Sync(WindowSystem windowSystem, Dictionary<string, float> opacities, Dictionary<string, float> blurs)
+    public bool Sync(WindowSystem windowSystem, Dictionary<string, float> opacities, Dictionary<string, float> blurs, bool includeClosed = false)
     {
         var changed = false;
         foreach (var window in windowSystem.Windows)
@@ -19,24 +19,29 @@ internal sealed class WindowAppearanceStore
                 continue;
             }
 
-            var id = StableId(window.WindowName);
-            if (!_known.TryGetValue(id, out var known))
+            if (!_known.TryGetValue(fold, out var known))
             {
+                var id = StableId(window.WindowName);
                 fold.WindowOpacity = opacities.TryGetValue(id, out var opacity) ? NormalizeOpacity(opacity) : null;
                 fold.BackgroundBlur = blurs.TryGetValue(id, out var blur) ? NormalizeBlur(blur) : null;
-                _known[id] = (fold.WindowOpacity, fold.BackgroundBlur);
+                _known[fold] = (id, fold.WindowOpacity, fold.BackgroundBlur);
+                continue;
+            }
+
+            if (!includeClosed && !fold.IsOpen)
+            {
                 continue;
             }
 
             var current = (fold.WindowOpacity, fold.BackgroundBlur);
-            if (current == known)
+            if (current.WindowOpacity == known.Opacity && current.BackgroundBlur == known.Blur)
             {
                 continue;
             }
 
-            _known[id] = current;
-            Store(opacities, id, NormalizeOpacity(current.WindowOpacity));
-            Store(blurs, id, NormalizeBlur(current.BackgroundBlur));
+            _known[fold] = (known.Id, current.WindowOpacity, current.BackgroundBlur);
+            Store(opacities, known.Id, NormalizeOpacity(current.WindowOpacity));
+            Store(blurs, known.Id, NormalizeBlur(current.BackgroundBlur));
             changed = true;
         }
 

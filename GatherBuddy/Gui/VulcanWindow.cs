@@ -345,9 +345,16 @@ public partial class VulcanWindow : M3ShellWindow, IDisposable
         OpenToRecipes();
     }
 
+    private long _nextArtisanChipRefreshTick;
+
     protected override void BeforeDrawShell()
     {
-        _artisanChip = BuildArtisanChip();
+        var nowTick = Environment.TickCount64;
+        if (nowTick >= _nextArtisanChipRefreshTick)
+        {
+            _artisanChip = BuildArtisanChip();
+            _nextArtisanChipRefreshTick = nowTick + (_pendingArtisanEnabledState.HasValue ? 100 : 500);
+        }
     }
 
     protected override float TopAppBarTrailingWidth
@@ -464,6 +471,7 @@ public partial class VulcanWindow : M3ShellWindow, IDisposable
         _pendingArtisanEnabledState = enable;
         _artisanToggleRequestedAt = DateTime.UtcNow;
         _artisanToggleTask = toggleTask;
+        _nextArtisanChipRefreshTick = 0;
         GatherBuddy.Log.Debug($"[VulcanWindow] Requested to {(enable ? "enable" : "disable")} Artisan via reflected Dalamud plugin manager access.");
     }
 

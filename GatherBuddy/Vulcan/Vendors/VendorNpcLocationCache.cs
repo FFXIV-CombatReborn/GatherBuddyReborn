@@ -21,8 +21,11 @@ public static class VendorNpcLocationCache
     private const uint OldGridaniaTerritoryId = 133u;
     private const float EulmoreUpperLevelMinY = 60f;
     private readonly record struct VendorNpcLocationOverride(uint? TerritoryId = null, uint? MapRowId = null, Vector3? Position = null);
+    private static readonly Lock BuildLock = new();
     private static readonly Lock SupplementalNpcPlacesLock = new();
     private static readonly TimeSpan RetryCooldown = TimeSpan.FromSeconds(2);
+    private const long DataShareCheckIntervalMs = 5000;
+    private static long _lastDataShareCheckTick;
     private static readonly Dictionary<uint, uint> HighestMapIndexMapRowIdsByTerritoryTypeId = [];
     private static readonly Dictionary<uint, VendorNpcLocationOverride> KnownNpcLocationOverrides = new()
     {
@@ -36,6 +39,7 @@ public static class VendorNpcLocationCache
     private static DateTime _lastBuildAttemptUtc = DateTime.MinValue;
     private static Dictionary<uint, List<VendorNpcLocation>> _locations = [];
     private static HashSet<uint> _lastVendorNpcIds = [];
+    private static IReadOnlySet<uint>? _includedShopNpcIds;
     private static HashSet<uint> _lastDataShareCoveredNpcIds = [];
     private static Dictionary<(uint TerritoryTypeId, sbyte MapIndex), uint>? _mapRowIdsByTerritoryAndMapIndex;
     private static Dictionary<uint, int>? _mapRowCountsByTerritoryTypeId;
@@ -55,67 +59,50 @@ public static class VendorNpcLocationCache
             return;
         }
 
-        var previousNpcIds = _lastVendorNpcIds;
-        HashSet<uint> requestedNpcIds;
-        bool requestedChanged;
-        if (previousNpcIds.Count == 0)
+        lock (BuildLock)
         {
-            requestedNpcIds = vendorNpcIds as HashSet<uint> ?? [.. vendorNpcIds];
-            requestedChanged = requestedNpcIds.Count > 0;
-        }
-        else if (previousNpcIds.IsSupersetOf(vendorNpcIds))
-        {
-            requestedNpcIds = previousNpcIds;
-            requestedChanged = false;
-        }
-        else
-        {
-            requestedNpcIds = [with(previousNpcIds)];
-            var previousCount = requestedNpcIds.Count;
-            requestedNpcIds.UnionWith(vendorNpcIds);
-            requestedChanged = requestedNpcIds.Count != previousCount;
-        }
-
-        if (!ReferenceEquals(_lastVendorNpcIds, requestedNpcIds))
-        {
-            _lastVendorNpcIds = requestedNpcIds;
-        }
-
-        if (_initializing)
-        {
+            var requestedChanged = !ReferenceEquals(vendorNpcIds, _includedShopNpcIds)
+                && !_lastVendorNpcIds.IsSupersetOf(vendorNpcIds);
             if (requestedChanged)
             {
-                GatherBuddy.Log.Debug($"[VendorNpcLocationCache] Vendor NPC set changed during active build ({previousNpcIds.Count} -> {requestedNpcIds.Count}), scheduling a rebuild after the current pass completes");
+                var expanded = new HashSet<uint>(_lastVendorNpcIds);
+                expanded.UnionWith(vendorNpcIds);
+                _lastVendorNpcIds = expanded;
             }
 
-            return;
-        }
-        if (DateTime.UtcNow - _lastBuildAttemptUtc < RetryCooldown)
-        {
-            return;
-        }
+            if (ReferenceEquals(vendorNpcIds, VendorShopResolver.AllVendorNpcIds))
+            {
+                _includedShopNpcIds = vendorNpcIds;
+            }
 
-        var dataShareCoveredNpcIds = GetDataShareCoveredNpcIds(requestedNpcIds);
-        var shouldRefreshForDataShare = _initialized
-            && !requestedChanged
-            && _locations.Count < requestedNpcIds.Count
-            && !_lastDataShareCoveredNpcIds.SetEquals(dataShareCoveredNpcIds);
-        if (_initialized && !requestedChanged && !shouldRefreshForDataShare)
-        {
-            return;
-        }
+            if (_initializing)
+            {
+                return;
+            }
 
-        if (_initialized && requestedChanged)
-        {
-            GatherBuddy.Log.Debug($"[VendorNpcLocationCache] Vendor NPC set changed ({previousNpcIds.Count} -> {requestedNpcIds.Count}), rebuilding location cache");
-            _initialized = false;
+            if (_initialized && !requestedChanged)
+            {
+                var nowTick = Environment.TickCount64;
+                if (_locations.Count >= _lastVendorNpcIds.Count || nowTick - _lastDataShareCheckTick < DataShareCheckIntervalMs)
+                {
+                    return;
+                }
+
+                _lastDataShareCheckTick = nowTick;
+                if (_lastDataShareCoveredNpcIds.SetEquals(GetDataShareCoveredNpcIds(_lastVendorNpcIds)))
+                {
+                    return;
+                }
+
+                GatherBuddy.Log.Debug($"[VendorNpcLocationCache] DataShare location coverage changed while vendor NPCs remained unresolved, rebuilding location cache ({_locations.Count}/{_lastVendorNpcIds.Count})");
+            }
+            else if (!_initialized && DateTime.UtcNow - _lastBuildAttemptUtc < RetryCooldown)
+            {
+                return;
+            }
+
+            StartBuild();
         }
-        else if (shouldRefreshForDataShare)
-        {
-            GatherBuddy.Log.Debug($"[VendorNpcLocationCache] DataShare location coverage changed while vendor NPCs remained unresolved, rebuilding location cache ({_locations.Count}/{requestedNpcIds.Count})");
-            _initialized = false;
-        }
-        StartBuild(requestedNpcIds);
     }
 
     private static bool TryGetDataShareLocations(out Dictionary<uint, IReadOnlyCollection<Tuple<uint, uint, uint, double, double, bool>>>? dataShare)
@@ -151,13 +138,13 @@ public static class VendorNpcLocationCache
 
     public static void ReloadAsync()
     {
-        if (_initializing || _lastVendorNpcIds.Count == 0)
+        lock (BuildLock)
         {
-            return;
+            if (!_initializing && _lastVendorNpcIds.Count > 0)
+            {
+                StartBuild();
+            }
         }
-
-        _initialized = false;
-        StartBuild(_lastVendorNpcIds);
     }
 
     public static VendorNpcLocation? TryGetFirstLocation(uint npcId)
@@ -169,18 +156,19 @@ public static class VendorNpcLocationCache
             : Array.Empty<VendorNpcLocation>();
 
 
-    private static void StartBuild(IReadOnlySet<uint> vendorNpcIds)
+    private static void StartBuild()
     {
+        _initialized = false;
         _initializing = true;
         _lastBuildAttemptUtc = DateTime.UtcNow;
-        var npcIds = new HashSet<uint>(vendorNpcIds);
+        _lastDataShareCheckTick = Environment.TickCount64;
+        var npcIds = _lastVendorNpcIds;
         Task.Run(() => Build(npcIds));
     }
 
     private static void Build(IReadOnlySet<uint> vendorNpcIds)
     {
         var success = false;
-        HashSet<uint>? nextVendorNpcIds = null;
         try
         {
             var residentSheet = Dalamud.GameData.GetExcelSheet<ENpcResident>();
@@ -240,11 +228,6 @@ public static class VendorNpcLocationCache
             GatherBuddy.Log.Debug($"[VendorNpcLocationCache] Final: {resolvedCount}/{vendorNpcIds.Count} vendor NPCs resolved");
             LogUnresolvedNpcSample(result, vendorNpcIds, npcNames, mapSheet);
 
-            if (!_lastVendorNpcIds.SetEquals(vendorNpcIds))
-            {
-                nextVendorNpcIds = [.. _lastVendorNpcIds];
-            }
-
             success = true;
         }
         catch (Exception ex)
@@ -253,22 +236,27 @@ public static class VendorNpcLocationCache
         }
         finally
         {
-            if (success)
+            lock (BuildLock)
             {
-                Interlocked.Increment(ref _revision);
-            }
+                if (success)
+                {
+                    Interlocked.Increment(ref _revision);
+                }
 
-            _initialized = success;
-            _initializing = false;
-            if (!success)
-            {
-                GatherBuddy.Log.Debug("[VendorNpcLocationCache] Vendor NPC location cache is still uninitialized and will retry when requested");
-            }
-            else if (nextVendorNpcIds is { Count: > 0 })
-            {
-                GatherBuddy.Log.Debug($"[VendorNpcLocationCache] Vendor NPC set changed during build ({vendorNpcIds.Count} -> {nextVendorNpcIds.Count}), rebuilding location cache");
-                _initialized = false;
-                StartBuild(nextVendorNpcIds);
+                if (success && !ReferenceEquals(_lastVendorNpcIds, vendorNpcIds))
+                {
+                    GatherBuddy.Log.Debug($"[VendorNpcLocationCache] Vendor NPC set changed during build ({vendorNpcIds.Count} -> {_lastVendorNpcIds.Count}), rebuilding location cache");
+                    StartBuild();
+                }
+                else
+                {
+                    _initialized = success;
+                    _initializing = false;
+                    if (!success)
+                    {
+                        GatherBuddy.Log.Debug("[VendorNpcLocationCache] Vendor NPC location cache is still uninitialized and will retry when requested");
+                    }
+                }
             }
         }
     }

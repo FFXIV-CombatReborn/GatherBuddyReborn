@@ -229,6 +229,7 @@ public partial class GatherBuddy : IDalamudPlugin
                 GcSupplyOverlay.Enable();
             }
 
+            pluginInterface.ActivePluginsChanged += OnActivePluginsChanged;
             Dalamud.PluginInterface.UiBuilder.Draw += DrawUi;
             Dalamud.PluginInterface.UiBuilder.OpenConfigUi += Interface.OpenSettings;
             Dalamud.PluginInterface.UiBuilder.OpenMainUi += Interface.Toggle;
@@ -288,44 +289,51 @@ public partial class GatherBuddy : IDalamudPlugin
         }
     }
 
-    private int LastObjectsLength;
-    private DateTime LastObjectsScan = DateTime.Now;
+    private static void OnActivePluginsChanged(IActivePluginsChangedEventArgs _)
+        => Utility.ReflectionHelpers.InvalidatePluginLoadedCache();
+
+    private int _lastObjectsLength = -1;
+    private long _lastObjectsScanTick;
 
     private unsafe void Update(IFramework framework)
     {
         Config.SaveIfDirty();
-        var prev = LastObjectsLength;
-        LastObjectsLength = Dalamud.Objects.Length;
-        //Scan objects every 5 secons or when the number of objects change
-        if (prev != LastObjectsLength || (DateTime.Now - LastObjectsScan).TotalSeconds >= 5)
+        if (!Dalamud.ClientState.IsLoggedIn || Plugin.Functions.BetweenAreas())
         {
-            LastObjectsScan = DateTime.Now;
-
-            foreach (var obj in Dalamud.Objects)
+            _lastObjectsLength = -1;
+        }
+        else
+        {
+            var length = Dalamud.Objects.Length;
+            var nowTick = Environment.TickCount64;
+            var elapsedMs = nowTick - _lastObjectsScanTick;
+            if (_lastObjectsLength < 0 || (length != _lastObjectsLength && elapsedMs >= 1000) || elapsedMs >= 5000)
             {
-                // Add gathering node locations
-                if (obj.ObjectKind == ObjectKind.GatheringPoint)
-                {
-                    WorldData.AddLocation(obj.BaseId, obj.Position);
-                }
-                // Detect other players gathering and add their positions as offsets
-                else if (obj is IPlayerCharacter player)
-                {
-                    var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)player.Address;
-                    if (character == null)
-                    {
-                        continue;
-                    }
+                _lastObjectsLength = length;
+                _lastObjectsScanTick = nowTick;
 
-                    // Only add offsets if player is gathering and is not flying
-                    // (I've seen glitches where the flying character would gather, let's exclude those)
-                    if (character->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Gathering
-                        && character->MoveController.MovementState != FFXIVClientStructs.FFXIV.Client.Game.Character.MovementStateOptions.Flying)
+                foreach (var obj in Dalamud.Objects)
+                {
+                    if (obj.ObjectKind == ObjectKind.GatheringPoint)
                     {
-                        var target = player.TargetObject;
-                        if (target != null && target.ObjectKind == ObjectKind.GatheringPoint)
+                        WorldData.AddLocation(obj.BaseId, obj.Position);
+                    }
+                    else if (obj is IPlayerCharacter player)
+                    {
+                        var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)player.Address;
+                        if (character == null)
                         {
-                            AutoOffsets.AddOffset(target.BaseId, target.Position, player.Position);
+                            continue;
+                        }
+
+                        if (character->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Gathering
+                            && character->MoveController.MovementState != FFXIVClientStructs.FFXIV.Client.Game.Character.MovementStateOptions.Flying)
+                        {
+                            var target = player.TargetObject;
+                            if (target != null && target.ObjectKind == ObjectKind.GatheringPoint)
+                            {
+                                AutoOffsets.AddOffset(target.BaseId, target.Position, player.Position);
+                            }
                         }
                     }
                 }
@@ -370,7 +378,7 @@ public partial class GatherBuddy : IDalamudPlugin
             }
         }
 
-        if (Config != null && WindowSystem != null && (_windowAppearance.Sync(WindowSystem, Config.WindowOpacities, Config.WindowBlurs) || _windowAppearancePending))
+        if (Config != null && WindowSystem != null && (_windowAppearance.Sync(WindowSystem, Config.WindowOpacities, Config.WindowBlurs, includeClosed: true) || _windowAppearancePending))
         {
             Config.Save();
         }
@@ -385,6 +393,7 @@ public partial class GatherBuddy : IDalamudPlugin
 
         if (WindowSystem != null)
         {
+            Dalamud.PluginInterface.ActivePluginsChanged -= OnActivePluginsChanged;
             Dalamud.PluginInterface.UiBuilder.Draw -= DrawUi;
         }
 
