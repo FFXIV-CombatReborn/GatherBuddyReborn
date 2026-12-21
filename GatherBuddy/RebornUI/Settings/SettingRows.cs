@@ -30,9 +30,6 @@ internal static class SettingRows
     private static float GutterSize
         => 22f * M3.Scale;
 
-    private static float GutterWidth
-        => GutterSize + M3.Space1;
-
     public static M3PluginRequirement[] Plugins(ConfigSetting setting)
     {
         if (!PluginCache.TryGetValue(setting, out var plugins))
@@ -88,18 +85,17 @@ internal static class SettingRows
         }
 
         var start = ImGui.GetCursorScreenPos();
-        var gutter = GutterWidth;
         var value = setting.Get(config);
         var current = value;
         bool changed;
-        ImGui.Indent(gutter);
+        M3SettingRow.ReserveNext(GutterSize);
         try
         {
             changed = draw(setting, state, rowLabel, description.Length == 0 ? null : description, enabled, ref value);
         }
         finally
         {
-            ImGui.Unindent(gutter);
+            M3SettingRow.ReserveNext(0f);
         }
 
         DrawGutter(store, setting, label ?? setting.Label, start, owner);
@@ -352,10 +348,15 @@ internal static class SettingRows
             return;
         }
 
+        var row = M3SettingRow.ReservedRow;
+        if (row.AccessorySize <= 0f || row.Min.Y < start.Y - 0.5f)
+        {
+            return;
+        }
+
         var end = ImGui.GetCursorScreenPos();
-        var bottom = end.Y - ImGui.GetStyle().ItemSpacing.Y;
-        var size = GutterSize;
-        ImGui.SetCursorScreenPos(new Vector2(start.X, start.Y + MathF.Max(0f, (bottom - start.Y - size) * 0.5f)));
+        var size = row.AccessorySize;
+        ImGui.SetCursorScreenPos(row.AccessoryPosition);
         if (owner != null)
         {
             M3Widgets.IconButton(setting.OverrideId, FontAwesomeIcon.Plug, Loc.F("Set by {0} for now. Changing it here keeps your value.", owner),
