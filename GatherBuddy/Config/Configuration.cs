@@ -3,14 +3,14 @@ using Dalamud.Game.ClientState.Keys;
 using Dalamud.Game.Text;
 using GatherBuddy.Alarms;
 using GatherBuddy.AutoGather;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Crafting;
 using GatherBuddy.Enums;
 using GatherBuddy.Vulcan.Vendors;
 using Newtonsoft.Json;
+using RebornMaterial;
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Threading.Tasks;
 
 namespace GatherBuddy.Config;
 
@@ -20,59 +20,138 @@ public enum GatherWindowDisplayMode
     Full = 1,
 }
 
+[ConfigNode("general")]
+[ConfigNode("interface")]
+[ConfigNode("filters")]
+[ConfigNode("colors")]
+[ConfigNode("alarms")]
+[ConfigNode("fishtimer")]
+[ConfigNode("fishstats")]
+[ConfigNode("spearfishing")]
+[ConfigNode("gatherwindow")]
+[ConfigNode("vulcan")]
+[ConfigNode("vendors")]
 public partial class Configuration : IPluginConfiguration
 {
+    [NotSetting]
     public int Version { get; set; } = 18;
 
     // Set Names
+    [Node("general")]
+    [Setting("Botanist set", "The name of your botanist set, or its number.")]
     public string BotanistSetName { get; set; } = "Botanist";
+    [Node("general")]
+    [Setting("Miner set", "The name of your miner set, or its number.")]
     public string MinerSetName { get; set; } = "Miner";
+    [Node("general")]
+    [Setting("Fisher set", "The name of your fisher set, or its number.")]
     public string FisherSetName { get; set; } = "Fisher";
 
     // formats
+    [Node("general")]
+    [Setting("Identified gatherable chat format", "Leave empty for no chat message. {Input} is the text you searched for and {Item} the item link.")]
     public string IdentifiedGatherableFormat { get; set; } = DefaultIdentifiedGatherableFormat;
+    [Node("general")]
+    [Setting("Alarm chat format", "Leave empty for no chat message. {Alarm} is the alarm name in brackets, {Item} the item link, {Offset} the alarm offset in seconds, {DurationString} says how long it will be up or is up for, and {Location} is the map flag link and location name.")]
     public string AlarmFormat { get; set; } = DefaultAlarmFormat;
 
 
     // Interface
+    [Node("general")]
+    [Setting("Aetheryte preference", "When an item isn't timed and has several sources, prefer aetherytes closer to the target or cheaper teleports.", Keywords = "prefer cheaper aetherytes prefer less travel time")]
     public AetherytePreference AetherytePreference { get; set; } = AetherytePreference.Distance;
+    [Node("filters")]
     public ItemFilter ShowItems { get; set; } = ItemFilter.All;
+    [Node("filters")]
     public GatheredFilter ShowGatheredItems { get; set; } = GatheredFilter.All;
+    [Node("filters")]
     public LevelingFilter ShowLevelingItems { get; set; } = LevelingFilter.All;
+    [Node("filters")]
     public List<int> HiddenGatherableLevelFilters { get; set; } = [];
+    [Node("filters")]
     public List<uint> HiddenGatherableFolkloreFilters { get; set; } = [];
+    [Node("filters")]
     public FishFilter ShowFish { get; set; } = FishFilter.All;
+    [Node("filters")]
     public PatchFlag HideFishPatch { get; set; } = 0;
+    [Node("filters")]
     public JobFlags LocationFilter { get; set; } = (JobFlags)0x3F;
 
 
     // General Config
+    [Node("interface")]
+    [Setting("Open on start", "Show the GatherBuddy window when you start the game.", Keywords = "open config ui on start")]
     public bool OpenOnStart { get; set; } = false;
+    [Node("interface")]
+    [Setting("Lock window size", "Stop the main window from being resized.", Keywords = "lock config ui size")]
     public bool MainWindowLockResize { get; set; } = false;
+    [Node("interface")]
+    [Setting("Escape closes main window", "Pressing Escape while the main window is focused closes it.")]
     public bool CloseOnEscape { get; set; } = true;
+    [Node("general")]
+    [Setting("Enable gear change", "Automatically switch to the correct job gear for a node, using the miner, botanist and fisher sets below.")]
     public bool UseGearChange { get; set; } = true;
+    [Node("general")]
+    [Setting("Enable teleport", "Automatically teleport to the chosen node.")]
     public bool UseTeleport { get; set; } = true;
+    [Node("general")]
+    [Setting("Open map with location", "Automatically open the map of the node's territory with its gathering location highlighted.")]
     public bool UseCoordinates { get; set; } = true;
+    [Node("general")]
+    [Setting("Place flag marker on map", "Automatically set a red flag marker on the approximate location of the chosen node, without opening the map.")]
     public bool UseFlag { get; set; } = true;
+    [Node("general")]
+    [Setting("Print map location", "Write a map link to the approximate location of the chosen node to chat.")]
     public bool WriteCoordinates { get; set; } = true;
+    [Node("general")]
+    [Setting("Print node uptimes on gather", "Print the uptimes of nodes you /gather to chat, if they are not always up.")]
     public bool PrintUptime { get; set; } = true;
+    [Node("general")]
+    [Setting("Skip nearby teleports", "Skip teleporting if you are in the same map and already closer to the target than the selected aetheryte.")]
     public bool SkipTeleportIfClose { get; set; } = true;
+    [Node("general")]
+    [Setting("Chat type for messages", "The chat type used for GatherBuddy's regular messages. The message only goes to your own chat log, whatever the channel; nobody else sees it.", Keywords = "channel")]
     public XivChatType ChatTypeMessage { get; set; } = XivChatType.Echo;
+    [Node("general")]
+    [Setting("Chat type for errors", "The chat type used for GatherBuddy's error messages. The message only goes to your own chat log, whatever the channel; nobody else sees it.", Keywords = "channel")]
     public XivChatType ChatTypeError { get; set; } = XivChatType.ErrorMessage;
+    [Node("general")]
+    [Setting("Add in-game context menus", "Add a 'Gather' entry to in-game right-click menus for gatherable items.", Keywords = "right-click")]
     public bool AddIngameContextMenus { get; set; } = true;
+    [Node("fishtimer")]
+    [Setting("Keep fish records", "Store fish records on your computer. The fish timer needs these for bite timings.")]
     public bool StoreFishRecords { get; set; } = true;
+    [Node("fishtimer")]
+    [Setting("Use local time in records", "Show timestamps on the Fish Records page in local time instead of Unix time.")]
     public bool UseUnixTimeFishRecords { get; set; } = true;
+    [Node("general")]
+    [Setting("Print clipboard information", "Print to chat whenever you copy something to the clipboard. Failures are always printed.")]
     public bool PrintClipboardMessages { get; set; } = true;
+    [Node("interface")]
+    [Setting("Hide GatherClippy button", "Permanently hide the GatherClippy button on the Gatherables and Fish pages.")]
     public bool HideClippy { get; set; } = false;
+    [Node("interface")]
+    [Setting("Show status line", "Show a status line below the gatherables and fish tables.")]
     public bool ShowStatusLine { get; set; } = true;
+    [Node("interface")]
+    [Setting("Upcoming windows uptime count", "How many gathering windows the upcoming uptimes tooltip lists.")]
+    [SettingRange(1, 100)]
     public ushort UpcomingUptimesCount { get; set; } = 10;
+    [Node("interface")]
+    [Setting("Hotkey to open the main window", "Opens or closes the main GatherBuddy window.")]
     public ModifiableHotkey MainInterfaceHotkey { get; set; } = new();
+    [Node("general")]
+    [Setting("Place custom waymarks", "Place the custom waymarks you have set up for certain locations.")]
     public bool PlaceCustomWaymarks { get; set; } = true;
+    [Node("general")]
+    [Setting("Preferred job", "For items both miners and botanists can gather, turn /gather into /gathermin or /gatherbtn. The other job is ignored even on later tries.", Keywords = "no preference miner botanist")]
     public GatheringType PreferredGatheringType { get; set; } = GatheringType.Multiple;
 
     // AutoGather Config
     public AutoGatherConfig AutoGatherConfig { get; set; } = new();
+    [Node("interface")]
     public float AutoGatherListSelectorWidth { get; set; } = 225f;
+    [Node("interface")]
     public Dictionary<string, HashSet<string>> HiddenTableColumns { get; set; } = new(StringComparer.Ordinal);
 
     // Collectable Config
@@ -84,37 +163,75 @@ public partial class Configuration : IPluginConfiguration
     public VulcanRepairConfig VulcanRepairConfig { get; set; } = new();
     public VulcanMateriaConfig VulcanMateriaConfig { get; set; } = new();
     public VulcanRetainerBellConfig VulcanRetainerBellConfig { get; set; } = new();
+    [Node("vulcan")]
+    [Setting("Action delay", "Delay in milliseconds between crafting actions. 0 is instant, 1000 the most.")]
+    [SettingRange(0, 1000, Unit = "ms")]
     public int VulcanExecutionDelayMs { get; set; } = 300;
+    [Node("vulcan")]
+    [Setting("Context menu entries", "Show Vulcan entries (Open in Vulcan, Add to Crafting List, Add to Vendor Buy List) in the in-game right-click menu.")]
     public bool VulcanContextMenuEntries { get; set; } = true;
+    [Node("vulcan")]
+    [Setting("Add Vulcan overlay to GC supply window", "Adds a button to the Grand Company supply window that creates a crafting list from its items.", Keywords = "grand company supply provisioning")]
     public bool EnableGcSupplyOverlay { get; set; } = false;
+    [Node("vulcan")]
+    [Setting("Show recipe browser item tooltips", "Show the game's item tooltip when hovering recipe results on the Recipes page.")]
     public bool ShowRecipeBrowserTooltips { get; set; } = true;
+    [Node("vulcan")]
+    [Setting("Hotkey to open recipes", "Opens Vulcan straight to the Recipes page.")]
     public ModifiableHotkey VulcanRecipesTabHotkey { get; set; } = new();
+    [Node("vulcan")]
     public string CraftingLists { get; set; } = string.Empty;
+    [Node("vulcan")]
     public List<string> CraftingFolders { get; set; } = [];
+    [Node("vulcan")]
     public int MaxRecentCraftingListsInContextMenu { get; set; } = 10;
+    [Node("vulcan")]
     public string RecipeBrowserSettings { get; set; } = string.Empty;
+    [Node("vulcan")]
     public string UserMacros { get; set; } = string.Empty;
+    [Node("vulcan")]
     public bool SkipMacroStepIfUnable { get; set; } = true;
+    [Node("vulcan")]
     public bool MacroFallbackEnabled { get; set; } = true;
+    [Node("vendors")]
     public Dictionary<string, uint> VendorNpcPreferences { get; set; } = [];
+    [Node("vendors")]
     public Dictionary<string, string> VendorRoutePreferences { get; set; } = [];
     [JsonProperty("VendorBuyListEntries", NullValueHandling = NullValueHandling.Ignore)]
+    [NotSetting]
     public List<VendorBuyListEntry>? LegacyVendorBuyListEntries { get; set; }
+    [Node("vendors")]
     public List<VendorBuyListDefinition> VendorBuyLists { get; set; } = [];
+    [Node("vendors")]
     public Guid ActiveVendorBuyListId { get; set; } = Guid.Empty;
+    [Node("vendors")]
     public bool VendorNpcLocationsDataShareFirst { get; set; } = true;
 
     // Weather tab
+    [Node("interface")]
+    [Setting("Show names in weather page", "Write the weather names in the weather table, instead of only the icons with names on hover.", Keywords = "weather tab")]
     public bool ShowWeatherNames { get; set; } = true;
 
     // Alarms
+    [Node("alarms")]
+    [Setting("Enable alarms", "Turn all alarms on or off.")]
     public bool AlarmsEnabled { get; set; } = false;
+    [Node("alarms")]
+    [Setting("Enable alarms in duty", "Let alarms trigger while you are bound by a duty.")]
     public bool AlarmsInDuty { get; set; } = true;
+    [Node("alarms")]
+    [Setting("Enable alarms only in-game", "Only let alarms trigger while you are logged in to a character.")]
     public bool AlarmsOnlyWhenLoggedIn { get; set; } = false;
+    [Node("alarms")]
+    [Setting("Weather change alarm", "A sound played every 8 Eorzea hours, on regular weather changes.")]
     public Sounds WeatherAlarm { get; set; } = Sounds.None;
+    [Node("alarms")]
+    [Setting("Eorzea hour change alarm", "A sound played every time the Eorzea hour changes.")]
     public Sounds HourAlarm { get; set; } = Sounds.None;
 
     // Colors
+    [Node("colors")]
+    [Setting("Colors", "Colors used in tables, the gather window and chat messages.")]
     public Dictionary<ColorId, uint> Colors { get; set; }
         = CreateDefaultColors();
 
@@ -129,185 +246,215 @@ public partial class Configuration : IPluginConfiguration
         return colors;
     }
 
+    [Node("colors")]
+    [Setting("Names in chat", "Click the swatch to pick a color, right-click it to clear.")]
     public int SeColorNames = DefaultSeColorNames;
+    [Node("colors")]
+    [Setting("Commands in chat", "Click the swatch to pick a color, right-click it to clear.")]
     public int SeColorCommands = DefaultSeColorCommands;
+    [Node("colors")]
+    [Setting("Arguments in chat", "Click the swatch to pick a color, right-click it to clear.")]
     public int SeColorArguments = DefaultSeColorArguments;
+    [Node("colors")]
+    [Setting("Alarm message in chat", "Click the swatch to pick a color, right-click it to clear.")]
     public int SeColorAlarm = DefaultSeColorAlarm;
 
     // Fish Timer
+    [Node("fishtimer")]
+    [Setting("Show fish timer", "Show the fish timer window while fishing.")]
     public bool ShowFishTimer { get; set; } = true;
+    [Node("fishtimer")]
+    [Setting("Edit fish timer", "Let the fish timer window be moved and resized.")]
     public bool FishTimerEdit { get; set; } = true;
+    [Node("fishtimer")]
+    [Setting("Enable fish timer clickthrough", "Let clicks go through the fish timer, which also turns off its context menus.")]
     public bool FishTimerClickthrough { get; set; } = false;
+    [Node("fishtimer")]
+    [Setting("Hide uncaught fish in fish timer", "Hide fish that have never been recorded with your current combination of snagging and bait.")]
     public bool HideUncaughtFish { get; set; } = false;
+    [Node("fishtimer")]
+    [Setting("Hide unavailable fish in fish timer", "Hide fish with known requirements you don't meet, like Fisher's Intuition or snagging.")]
     public bool HideUnavailableFish { get; set; } = false;
+    [Node("fishtimer")]
+    [Setting("Show uptimes in fish timer", "Show the uptimes of restricted fish in the fish timer window.")]
     public bool ShowFishTimerUptimes { get; set; } = true;
+    [Node("fishtimer")]
+    [Setting("Hide catch popup", "Don't show the popup with your caught fish and its size, amount and quality.")]
     public bool HideFishSizePopup { get; set; } = false;
+    [Node("fishtimer")]
+    [Setting("Fish timer bite time scale", "The fish timer's bite times are scaled to this. Bites longer than this don't show their progress bar and bite windows. Keep it as high as your longest bite window and otherwise as low as possible; about 40 seconds is usually enough.", Keywords = "seconds")]
+    [SettingRange(FishTimer.FishRecord.MinBiteTime * 2, FishTimer.FishRecord.MaxBiteTime, Unit = "ms")]
     public ushort FishTimerScale { get; set; } = 40000;
+    [Node("fishtimer")]
+    [Setting("Fish timer interval separators", "How many interval lines, with their seconds, the timer shows. 0 turns them off.")]
+    [SettingRange(0, 16)]
     public byte ShowSecondIntervals { get; set; } = 7;
+    [Node("fishtimer")]
+    [Setting("Fish timer interval rounding", "Round the interval seconds to this many digits after the decimal point. 0 shows whole numbers.", Keywords = "digits")]
+    [SettingRange(0, 3)]
     public int SecondIntervalsRounding { get; set; } = 1;
+    [Node("fishtimer")]
+    [Setting("Show collectable hints", "Show whether a fish is collectable in the fish timer window.")]
     public bool ShowCollectableHints { get; set; } = true;
+    [Node("fishtimer")]
+    [Setting("Show multi hook hints", "Show whether a fish can be double or triple hooked in Cosmic Exploration and Ocean Fishing.")]
     public bool ShowMultiHookHints { get; set; } = true;
+    [Node("fishtimer")]
     public bool ShowOceanTypeHints { get; set; } = true;
 
     // Fish Stats Tab
+    [Node("fishstats")]
+    [Setting("Enable fish stats", "Adds a page that collects and reports fish stats from your local records. Currently in testing.")]
     public bool EnableFishStats { get; set; } = false;
+    [Node("fishstats")]
+    [Setting("Copy time stats when reporting", "Add the minimum and maximum times when copying a report.")]
     public bool EnableReportTime { get; set; } = true;
+    [Node("fishstats")]
+    [Setting("Copy size stats when reporting", "Add the minimum and maximum sizes when copying a report.")]
     public bool EnableReportSize { get; set; } = true;
+    [Node("fishstats")]
+    [Setting("Copy multi hook stats when reporting", "Add stats about multi-hook yields when copying a report.")]
     public bool EnableReportMulti { get; set; } = true;
+    [Node("fishstats")]
+    [Setting("Enable graphs", "Visualise the report data when viewing a fishing spot. Very experimental.")]
     public bool EnableFishStatsGraphs { get; set; } = false;
+    [Node("fishstats")]
     public int FishStatsSelectedIdx { get; set; }
 
     // Spearfish Helper
+    [Node("spearfishing")]
+    [Setting("Show spearfishing helper", "Show the spearfishing helper while spearfishing.")]
     public bool ShowSpearfishHelper { get; set; } = true;
+    [Node("spearfishing")]
+    [Setting("Show fish name overlay", "Show the names of identified fish in the spearfishing window.")]
     public bool ShowSpearfishNames { get; set; } = true;
+    [Node("spearfishing")]
+    [Setting("Show list of available fish", "List the fish available at your current spearfishing spot beside the spearfishing window.")]
     public bool ShowAvailableSpearfish { get; set; } = true;
+    [Node("spearfishing")]
+    [Setting("Show speed of fish in overlay", "Show the speed of fish in the spearfishing window, next to their names.")]
     public bool ShowSpearfishSpeed { get; set; } = false;
+    [Node("spearfishing")]
+    [Setting("Show center line", "Show a straight line up from the center of the gig in the spearfishing window.")]
     public bool ShowSpearfishCenterLine { get; set; } = true;
+    [Node("spearfishing")]
+    [Setting("Show speed and size as text", "Show the speed and size of available fish as text instead of icons.")]
     public bool ShowSpearfishListIconsAsText { get; set; } = false;
+    [Node("spearfishing")]
+    [Setting("Show fish names in fixed position", "Show the names of identified fish at a fixed height instead of on the moving fish.")]
     public bool FixNamesOnPosition { get; set; } = false;
+    [Node("spearfishing")]
+    [Setting("Fish name position", "How far up the spearfishing window the names sit.")]
+    [SettingRange(0, 100, Unit = "%")]
+    [DependsOn(nameof(FixNamesOnPosition))]
     public byte FixNamesPercentage { get; set; } = 55;
 
 
     // Gather Window
+    [Node("gatherwindow")]
+    [Setting("Show gather window", "Show a small window with pinned gatherables and their uptimes.")]
     public bool ShowGatherWindow { get; set; } = true;
+    [Node("gatherwindow")]
+    [Setting("Show gather window timers", "Show the uptimes of the items in the gather window.")]
     public bool ShowGatherWindowTimers { get; set; } = true;
+    [Node("gatherwindow")]
+    [Setting("Show active alarms in gather window", "Also show active alarms as a last preset in the gather window, following the window's usual rules.")]
     public bool ShowGatherWindowAlarms { get; set; } = true;
+    [Node("gatherwindow")]
+    [Setting("Sort gather window by uptime", "Sort the items in the gather window by their uptimes.")]
     public bool SortGatherWindowByUptime { get; set; } = false;
+    [Node("gatherwindow")]
+    [Setting("Show only available items", "Only show the items from your gather window setup that are available right now.")]
     public bool ShowGatherWindowOnlyAvailable { get; set; } = false;
+    [Node("gatherwindow")]
+    [Setting("Hide completed items", "Hide items you already have the required amount of in your inventory.")]
     public bool HideGatherWindowCompletedItems { get; set; } = false;
+    [Node("gatherwindow")]
+    [Setting("Hide gather window in duty", "Hide the gather window while you are bound by any duty.")]
     public bool HideGatherWindowInDuty { get; set; } = true;
+    [Node("gatherwindow")]
+    [Setting("Only show gather window while holding a key", "The gather window only shows while you hold the key below.")]
     public bool OnlyShowGatherWindowHoldingKey { get; set; } = false;
+    [Node("gatherwindow")]
+    [Setting("Lock gather window position", "Stop the gather window from being dragged around.")]
     public bool LockGatherWindow { get; set; } = false;
+    [Node("gatherwindow")]
+    [Setting("Auto-size gather window", "Automatically adjust the unfolded window size to fit its items and disable manual resizing.")]
     public bool AutoSizeGatherWindow { get; set; } = false;
+    [Node("gatherwindow")]
+    [Setting("Gather window style", "Minimal hides the title bar and fold widget, placing controls next to the Auto-Gather button.", Keywords = "minimal full")]
     public GatherWindowDisplayMode GatherWindowMode { get; set; } = GatherWindowDisplayMode.Minimal;
+    [Node("gatherwindow")]
+    [Setting("Gather window transparency", "0% is opaque, 100% is fully transparent.", Keywords = "opacity background")]
+    [SettingRange(0, 100, Unit = "%")]
     public int GatherWindowTransparencyPercent { get; set; } = 6;
+    [Node("gatherwindow")]
+    [Setting("Hotkey to open the gather window", "Opens or closes the gather window.")]
     public ModifiableHotkey GatherWindowHotkey { get; set; } = new(VirtualKey.G, VirtualKey.CONTROL);
+    [Node("gatherwindow")]
+    [Setting("Modifier to delete items on right-click", "Hold this while right-clicking an item in the gather window to remove it.")]
     public ModifierHotkey GatherWindowDeleteModifier { get; set; } = VirtualKey.CONTROL;
+    [Node("gatherwindow")]
+    [Setting("Key to hold", "Hold this key to keep the gather window visible. Click, then press it; Alt, Ctrl and Shift work on their own.")]
+    [DependsOn(nameof(OnlyShowGatherWindowHoldingKey))]
     public VirtualKey GatherWindowHoldKey { get; set; } = VirtualKey.MENU;
 
-    [JsonIgnore] private bool _savePending = false;
-    [JsonIgnore] private long _lastMarkTick = 0;
-
     public void Save()
-    {
-        _savePending = true;
-        _lastMarkTick = Environment.TickCount64;
-    }
-
-    public void SaveIfDirty(bool force = false)
-    {
-        if (!_savePending)
-        {
-            return;
-        }
-
-        if (!force && Environment.TickCount64 - _lastMarkTick < 250)
-        {
-            return;
-        }
-
-        _savePending = false;
-        if (force)
-        {
-            Dalamud.PluginInterface.SavePluginConfig(this);
-        }
-        else
-        {
-            Task.Run(() => Dalamud.PluginInterface.SavePluginConfig(this));
-        }
-    }
+        => ConfigStore.Instance?.MarkChanged();
 
     public static bool ShouldSerializeLegacyVendorBuyListEntries()
         => false;
 
 
-    // Add missing colors to the dictionary if necessary.
-    private void AddColors()
+    private bool AddColors()
     {
-        var save = false;
+        Colors ??= [];
+        var added = false;
         foreach (var color in Enum.GetValues<ColorId>())
         {
-            save |= Colors.TryAdd(color, color.Data().DefaultColor);
+            added |= Colors.TryAdd(color, color.Data().DefaultColor);
         }
 
-        if (save)
-        {
-            Save();
-        }
+        return added;
     }
 
-    public static Configuration Load()
+    public bool Normalize()
     {
-        try
-        {
-            if (Dalamud.PluginInterface.GetPluginConfig() is Configuration config)
-            {
-                var changed = false;
-                config.AddColors();
-                config.Migrate4To5();
-                config.Migrate5To6();
-                config.Migrate6To7();
-                config.Migrate7To8();
-                config.Migrate8To9();
-                config.Migrate9To10();
-                config.Migrate10To11();
-                config.Migrate11To12();
-                config.Migrate12To13();
-                config.Migrate13To14();
-                config.Migrate14To15();
-                config.Migrate15To16();
-                config.Migrate16To17();
-                config.Migrate17To18();
-                changed |= config.HiddenGatherableLevelFilters == null;
-                config.HiddenGatherableLevelFilters ??= [];
-                changed |= config.HiddenGatherableFolkloreFilters == null;
-                config.HiddenGatherableFolkloreFilters ??= [];
-                changed |= config.VendorNpcPreferences == null;
-                config.VendorNpcPreferences ??= [];
-                changed |= config.VendorRoutePreferences == null;
-                config.VendorRoutePreferences ??= [];
-                changed |= config.VendorBuyLists == null;
-                config.VendorBuyLists ??= [];
-                changed |= config.CraftingFolders == null;
-                config.CraftingFolders ??= [];
-                config.WindowOpacities = RebornUI.WindowAppearanceStore.NormalizeOpacities(config.WindowOpacities);
-                config.WindowBlurs = RebornUI.WindowAppearanceStore.NormalizeBlurs(config.WindowBlurs);
-                if (config.EnsureVendorBuyListState())
-                {
-                    changed = true;
-                }
+        var changed = AddColors();
+        changed |= HiddenGatherableLevelFilters == null;
+        HiddenGatherableLevelFilters ??= [];
+        changed |= HiddenGatherableFolkloreFilters == null;
+        HiddenGatherableFolkloreFilters ??= [];
+        changed |= VendorNpcPreferences == null;
+        VendorNpcPreferences ??= [];
+        changed |= VendorRoutePreferences == null;
+        VendorRoutePreferences ??= [];
+        changed |= VendorBuyLists == null;
+        VendorBuyLists ??= [];
+        changed |= CraftingFolders == null;
+        CraftingFolders ??= [];
+        WindowOpacities = M3WindowAppearanceStore.NormalizeOpacities(WindowOpacities);
+        WindowBlurs = M3WindowAppearanceStore.NormalizeBlurs(WindowBlurs);
+        changed |= EnsureVendorBuyListState();
+        return changed;
+    }
 
-                if (changed)
-                {
-                    config.Save();
-                }
-
-                return config;
-            }
-        }
-        catch (Exception ex)
-        {
-            GatherBuddy.Log.Error($"Failed to load configuration, creating new one: {ex}");
-            try
-            {
-                var configPath = Dalamud.PluginInterface.ConfigFile.FullName;
-                var backupPath = $"{configPath}.backup_{DateTime.Now:yyyyMMdd_HHmmss}";
-                if (File.Exists(configPath))
-                {
-                    File.Copy(configPath, backupPath);
-                    GatherBuddy.Log.Warning($"Corrupted config backed up to: {backupPath}");
-                }
-            }
-            catch (Exception backupEx)
-            {
-                GatherBuddy.Log.Error($"Failed to backup corrupted config: {backupEx}");
-            }
-        }
-
-        var newConfig = new Configuration();
-        newConfig.EnsureVendorBuyListState();
-        newConfig.Save();
-        return newConfig;
+    public void RunLegacyMigrations()
+    {
+        Migrate4To5();
+        Migrate5To6();
+        Migrate6To7();
+        Migrate7To8();
+        Migrate8To9();
+        Migrate9To10();
+        Migrate10To11();
+        Migrate11To12();
+        Migrate12To13();
+        Migrate13To14();
+        Migrate14To15();
+        Migrate15To16();
+        Migrate16To17();
+        Migrate17To18();
     }
 
     public void Migrate4To5()
@@ -538,24 +685,37 @@ public partial class Configuration : IPluginConfiguration
     }
 }
 
+[ConfigNode("vulcan.materia")]
 public class VulcanMateriaConfig
 {
+    [Setting("Enable materia extraction", "Extract materia from fully spiritbonded gear between crafts.")]
     public bool Enabled { get; set; } = false;
 }
 
+[ConfigNode("vulcan.retainerbell")]
 public class VulcanRetainerBellConfig
 {
+    [Setting("Auto-navigate to retainer bell", "Walk to the nearest retainer bell when starting a retainer restock.")]
     public bool AutoNavigateToRetainerBell { get; set; } = true;
 }
 
+[ConfigNode("vulcan.repair")]
 public class VulcanRepairConfig
 {
+    [Setting("Enable repair", "Repair your gear between crafts when needed.")]
     public bool Enabled { get; set; } = true;
+    [Setting("Repair threshold", "Repair when the lowest gear condition drops below this percentage.")]
+    [SettingRange(0, 99, Unit = "%")]
+    [DependsOn(nameof(Enabled))]
     public int RepairThreshold { get; set; } = 10;
+    [Setting("Prioritize NPC repair", "Use an NPC mender when one is available and you have enough gil; otherwise repair yourself.")]
+    [DependsOn(nameof(Enabled))]
     public bool PrioritizeNPCRepair { get; set; } = true;
 
     [JsonIgnore]
     public RepairNPCData? PreferredRepairNPC { get; set; } = null;
 
+    [Setting("Preferred repair NPC", "The mender to travel to when repairs are needed. Current Zone NPCs uses any mender nearby.")]
+    [DependsOn(nameof(PrioritizeNPCRepair))]
     public uint PreferredRepairNPCDataId { get; set; } = 0;
 }

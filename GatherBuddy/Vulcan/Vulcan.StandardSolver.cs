@@ -1,19 +1,37 @@
+using GatherBuddy.Config.Settings;
 using System;
 using System.Collections.Generic;
 
 namespace GatherBuddy.Vulcan;
 
+[ConfigNode("vulcan.standardsolver")]
 public class StandardSolverConfig
 {
+    [Setting("Use on Good condition", "Use Tricks of the Trade when the condition is Good.")]
     public bool UseTricksGood { get; set; } = true;
+    [Setting("Use on Excellent condition", "Use Tricks of the Trade when the condition is Excellent.")]
     public bool UseTricksExcellent { get; set; } = false;
+    [Setting("Target HQ chance", "The HQ percentage to aim for on normal crafts.")]
+    [SettingRange(0, 100, Unit = "%")]
     public int MaxPercentage { get; set; } = 100;
+    [Setting("Use a quality starter (Reflect)", "Open with Reflect for quality instead of Muscle Memory for progress.")]
     public bool UseQualityStarter { get; set; } = false;
+    [Setting("Collectable target", "Which collectability tier to aim for.")]
+    [SettingRange(1, 3)]
     public int SolverCollectibleMode { get; set; } = 3;
+    [Setting("Max Inner Quiet for Preparatory Touch", "The most Inner Quiet stacks before Preparatory Touch is used.")]
+    [SettingRange(0, 10)]
     public int MaxIQPrepTouch { get; set; } = 10;
+    [Setting("Use specialist actions", "Use Careful Observation and Heart and Soul when they are available.")]
     public bool UseSpecialist { get; set; } = false;
+    [Setting("Use Material Miracle", "Use Material Miracle during crafts.")]
     public bool UseMaterialMiracle { get; set; } = false;
+    [Setting("Minimum steps before Material Miracle", "How many crafting steps to take before it is used.")]
+    [SettingRange(1, 10)]
+    [DependsOn(nameof(UseMaterialMiracle))]
     public int MinimumStepsBeforeMiracle { get; set; } = 2;
+    [Setting("Allow more than one Material Miracle", "Let it be used several times in one craft.")]
+    [DependsOn(nameof(UseMaterialMiracle))]
     public bool MaterialMiracleMulti { get; set; } = false;
 }
 

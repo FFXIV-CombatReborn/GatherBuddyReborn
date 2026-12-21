@@ -313,7 +313,10 @@ public class ContextMenu : IDisposable
     }
 
     public void Enable()
-        => _contextMenu.OnMenuOpened += OnContextMenuOpened;
+    {
+        _contextMenu.OnMenuOpened -= OnContextMenuOpened;
+        _contextMenu.OnMenuOpened += OnContextMenuOpened;
+    }
 
     public void Disable()
         => _contextMenu.OnMenuOpened -= OnContextMenuOpened;

@@ -56,7 +56,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="RebornMaterial" Version="7.5.8.23" />
+    <PackageReference Include="RebornMaterial" Version="7.5.8.27" />
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
@@ -81,6 +81,12 @@
 	<ItemGroup>
 	  <EmbeddedResource Include="RebornUI\Images\*.png">
 	    <LogicalName>GatherBuddy.RebornUI.Images.%(Filename)%(Extension)</LogicalName>
+	  </EmbeddedResource>
+	</ItemGroup>
+
+	<ItemGroup>
+	  <EmbeddedResource Include="..\Localization\*.json" Exclude="..\Localization\en.json" WithCulture="false">
+	    <LogicalName>GatherBuddy.Localization.%(Filename)%(Extension)</LogicalName>
 	  </EmbeddedResource>
 	</ItemGroup>
 

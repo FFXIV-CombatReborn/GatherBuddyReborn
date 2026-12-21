@@ -2,8 +2,9 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using GatherBuddy.AutoGather.Collectables;
+using GatherBuddy.AutoGather.Collectables.Data;
 using GatherBuddy.Config;
-using GatherBuddy.Helpers;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.RebornUI.Settings;
 using GatherBuddy.Vulcan.Vendors;
 using RebornMaterial;
@@ -169,46 +170,40 @@ public sealed class CollectablesWindow : M3PanelWindow
         using var card = M3Card.Begin("collectables_automation", "Automation", FontAwesomeIcon.Robot, M3.AccentFor(1));
 
         var turnInsAvailable = CollectableTurnInRequirements.IsAvailable;
-        var previousHardFailReason = config.AutoTurnInHardFailReason;
-        SettingRows.PluginSwitch("Auto turn in collectables",
-            turnInsAvailable ? "Lets Auto-Gather and Vulcan queues run collectable turn-ins automatically." : CollectableTurnInRequirements.UnavailableHelpText,
-            config.AutoTurnInCollectables, v =>
-            {
-                config.AutoTurnInCollectables = v;
-                if (!v)
-                {
-                    return;
-                }
-
-                config.AutoTurnInHardFailReason = string.Empty;
-                if (!manager.IsRunning && string.Equals(manager.StatusText, previousHardFailReason, StringComparison.Ordinal))
-                {
-                    manager.ClearStatus();
-                }
-            }, true, turnInsAvailable || config.AutoTurnInCollectables, RequiredCollectablePlugins);
-
-        SettingRows.Switch("Run vendor purchase list after turn-in",
-            "Runs the selected buy list after turn-ins, or during scrip-cap recovery if space must be cleared.",
-            config.BuyAfterEachCollect, v => config.BuyAfterEachCollect = v);
-        SettingRows.Switch("Return home after Vulcan queue turn-ins",
-            "After a queue is interrupted for collectables, return home before crafting resumes.",
-            HomeNavigationHelper.ShouldReturnHomeAfterCollectables(), v => GatherBuddy.Config.AutoGatherConfig.GoHomeWhenIdle = v);
-        SettingRows.Switch("Use inventory-full threshold",
-            "Turn in when your inventory fills up, instead of after carrying a number of collectables.",
-            config.UseInventoryFullThreshold, v => config.UseInventoryFullThreshold = v);
+        SettingRows.PluginSwitch(AutoTurnInSetting, true, turnInsAvailable || config.AutoTurnInCollectables,
+            description: turnInsAvailable ? null : CollectableTurnInRequirements.UnavailableHelpText);
+        SettingRows.Switch(BuyAfterCollectSetting);
+        SettingRows.Switch(GoHomeWhenIdleSetting, "Return home after Vulcan queue turn-ins",
+            "After a queue is interrupted for collectables, return home before crafting resumes.");
+        SettingRows.Switch(UseInventoryFullSetting);
 
         using var sub = M3SubGroup.Begin();
-        if (config.UseInventoryFullThreshold)
-        {
-            SettingRows.Number("Inventory threshold", "Turn in once this many inventory slots are used.",
-                config.InventoryFullThreshold, 1, 140, v => config.InventoryFullThreshold = v, 1, "slots");
-        }
-        else
-        {
-            SettingRows.Number("Collectable threshold", "Turn in once you are carrying this many collectables.",
-                config.CollectableInventoryThreshold, 1, 140, v => config.CollectableInventoryThreshold = v);
-        }
+        SettingRows.Number(config.UseInventoryFullThreshold ? InventoryFullSetting : CollectableThresholdSetting);
     }
+
+    private static ConfigSetting<bool> AutoTurnInSetting
+        => field ??= ConfigSchema.Get(() => GatherBuddy.Config.CollectableConfig.AutoTurnInCollectables);
+
+    private static ConfigSetting<bool> BuyAfterCollectSetting
+        => field ??= ConfigSchema.Get(() => GatherBuddy.Config.CollectableConfig.BuyAfterEachCollect);
+
+    private static ConfigSetting<bool> GoHomeWhenIdleSetting
+        => field ??= ConfigSchema.Get(() => GatherBuddy.Config.AutoGatherConfig.GoHomeWhenIdle);
+
+    private static ConfigSetting<bool> UseInventoryFullSetting
+        => field ??= ConfigSchema.Get(() => GatherBuddy.Config.CollectableConfig.UseInventoryFullThreshold);
+
+    private static ConfigSetting<int> InventoryFullSetting
+        => field ??= ConfigSchema.Get(() => GatherBuddy.Config.CollectableConfig.InventoryFullThreshold);
+
+    private static ConfigSetting<int> CollectableThresholdSetting
+        => field ??= ConfigSchema.Get(() => GatherBuddy.Config.CollectableConfig.CollectableInventoryThreshold);
+
+    private static ConfigSetting<int> ReserveScripsSetting
+        => field ??= ConfigSchema.Get(() => GatherBuddy.Config.CollectableConfig.ReserveScripAmount);
+
+    private static ConfigSetting<CollectableTurnInRoute?> RouteSetting
+        => field ??= ConfigSchema.Get(() => GatherBuddy.Config.CollectableConfig.PreferredTurnInRoute);
 
     private static void DrawRouteCard(IReadOnlyList<CollectableTurnInRouteOption> routes, CollectableTurnInRouteOption? selectedRoute)
     {
@@ -242,13 +237,21 @@ public sealed class CollectablesWindow : M3PanelWindow
         var supporting = selectedRoute != null
             ? $"NPC: {selectedRoute.Vendor.Name} · Territory: {selectedRoute.ZoneName} · Source: {selectedRoute.Location.Source}"
             : "Pick where collectables runs turn in.";
-        var previous = index;
-        if (M3Widgets.RowCombo("Preferred turn-in route", ref index, routes.Count, i => routes[i].DisplayName, supporting, search: routes.Count > 8)
-         && index != previous && index >= 0 && index < routes.Count)
+        SettingRows.Row(RouteSetting, (Routes: routes, Index: index), static (ConfigSetting<CollectableTurnInRoute?> _,
+            (IReadOnlyList<CollectableTurnInRouteOption> Routes, int Index) state, string label, string? description, bool enabled,
+            ref CollectableTurnInRoute? value) =>
         {
-            GatherBuddy.Config.CollectableConfig.PreferredTurnInRoute = CollectableTurnInRouteResolver.ToPreference(routes[index]);
-            GatherBuddy.Config.Save();
-        }
+            var routes = state.Routes;
+            var index = state.Index;
+            if (!M3Widgets.RowCombo(label, ref index, routes.Count, i => routes[i].DisplayName, description, search: routes.Count > 8, enabled: enabled)
+             || index == state.Index || index < 0 || index >= routes.Count)
+            {
+                return false;
+            }
+
+            value = CollectableTurnInRouteResolver.ToPreference(routes[index]);
+            return true;
+        }, description: supporting);
     }
 
     private static bool SameRoute(CollectableTurnInRouteOption route, CollectableTurnInRouteOption selected)
@@ -264,8 +267,7 @@ public sealed class CollectablesWindow : M3PanelWindow
         using var card = M3Card.Begin("collectables_purchase", "Purchase lists", FontAwesomeIcon.ShoppingCart, M3.AccentFor(0), M3CardStyle.Filled,
             "The vendor buy lists that collectables runs spend scrips on.");
 
-        SettingRows.Number("Reserve scrips", "Keep at least this many of each scrip when buy lists spend scrips.",
-            config.ReserveScripAmount, 0, 4000, v => config.ReserveScripAmount = v, 50);
+        SettingRows.Number(ReserveScripsSetting);
 
         if (VendorBuyListManager.Lists.Count == 0)
         {

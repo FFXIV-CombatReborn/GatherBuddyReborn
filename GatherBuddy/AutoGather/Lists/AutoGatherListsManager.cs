@@ -1,12 +1,11 @@
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Interfaces;
-using GatherBuddy.Plugin;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Runtime.InteropServices;
-using Functions = GatherBuddy.Plugin.Functions;
 
 namespace GatherBuddy.AutoGather.Lists;
 
@@ -33,6 +32,8 @@ public partial class AutoGatherListsManager : IDisposable
 
     private const string FileName = "auto_gather_lists.json";
     private const string FileNameFallback = "gather_window.json";
+
+    private static readonly ConfigSiblingFile SaveFile = new(FileName, 1);
 
     private readonly FileSystem<AutoGatherList> _fileSystem;
     private readonly List<(IGatherable Item, uint Quantity)> _activeItems = [];
@@ -192,15 +193,7 @@ public partial class AutoGatherListsManager : IDisposable
     }
 
     public void Save()
-    {
-        var file = Functions.ObtainSaveFile(FileName);
-        if (file == null)
-        {
-            GatherBuddy.Log.Error("Failed to obtain save file for auto-gather lists");
-            return;
-        }
-
-        try
+        => SaveFile.Save(() =>
         {
             List<AutoGatherList> allLists = [.. _fileSystem.Values];
             foreach (var list in allLists)
@@ -211,41 +204,20 @@ public partial class AutoGatherListsManager : IDisposable
                 }
             }
 
-            var text = JsonConvert.SerializeObject(allLists.ConvertAll(p => new AutoGatherList.Config(p)), Formatting.Indented);
-            File.WriteAllText(file.FullName, text);
-        }
-        catch (Exception e)
-        {
-            GatherBuddy.Log.Error($"Error serializing auto-gather lists data:\n{e}");
-        }
-    }
+            return JToken.FromObject(allLists.ConvertAll(p => new AutoGatherList.Config(p)));
+        });
 
     public static AutoGatherListsManager Load()
     {
-        var file = Functions.ObtainSaveFile(FileName);
-        if (file is not { Exists: true })
+        static AutoGatherList.Config[] Parse(JToken token, int _)
+            => token.ToObject<AutoGatherList.Config[]>() ?? throw new InvalidDataException("The file is empty.");
+
+        var configs = SaveFile.Load(Parse, "Auto-gather lists");
+        if (configs == null && !SaveFile.Exists)
         {
-            file = Functions.ObtainSaveFile(FileNameFallback);
+            configs = new ConfigSiblingFile(FileNameFallback, 1).Load(Parse, "Auto-gather lists from the gather window", false);
         }
 
-        if (file is { Exists: true })
-        {
-            try
-            {
-                var text = File.ReadAllText(file.FullName);
-                var configs = JsonConvert.DeserializeObject<AutoGatherList.Config[]>(text);
-                if (configs != null)
-                {
-                    return new AutoGatherListsManager(configs);
-                }
-            }
-            catch (Exception e)
-            {
-                GatherBuddy.Log.Error($"Error deserializing auto gather lists:\n{e}");
-                Communicator.PrintError($"[GatherBuddy Reborn] Auto gather lists failed to load and have been reset.");
-            }
-        }
-
-        return new AutoGatherListsManager();
+        return configs != null ? new AutoGatherListsManager(configs) : new AutoGatherListsManager();
     }
 }

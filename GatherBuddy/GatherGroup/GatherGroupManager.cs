@@ -1,10 +1,11 @@
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface.ImGuiNotification;
 using GatherBuddy.Config;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Interfaces;
 using GatherBuddy.Plugin;
 using GatherBuddy.Time;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,6 +28,8 @@ internal static class SeStringBuilderExtension
 public class GatherGroupManager
 {
     public const string FileName = "gather_groups.json";
+
+    private static readonly ConfigSiblingFile SaveFile = new(FileName, 1);
 
     public SortedList<string, TimedGroup> Groups { get; init; } = [];
 
@@ -213,14 +216,7 @@ public class GatherGroupManager
     }
 
     public void Save()
-    {
-        var file = Functions.ObtainSaveFile(FileName);
-        if (file == null)
-        {
-            return;
-        }
-
-        try
+        => SaveFile.Save(() =>
         {
             var configs = new List<TimedGroup.Config>(Groups.Count);
             foreach (var group in Groups.Values)
@@ -228,14 +224,8 @@ public class GatherGroupManager
                 configs.Add(group.ToConfig());
             }
 
-            var text = JsonConvert.SerializeObject(configs, Formatting.Indented);
-            File.WriteAllText(file.FullName, text);
-        }
-        catch (Exception e)
-        {
-            GatherBuddy.Log.Error($"Could not write gather groups to file {file.FullName}:\n{e}");
-        }
-    }
+            return JToken.FromObject(configs);
+        });
 
     public bool SetDefaults(bool restore = false)
     {
@@ -265,8 +255,9 @@ public class GatherGroupManager
     public static GatherGroupManager Load()
     {
         var manager = new GatherGroupManager();
-        var file = Functions.ObtainSaveFile(FileName);
-        if (file is not { Exists: true })
+        var data = SaveFile.Load(static (token, _) => token.ToObject<List<TimedGroup.Config>>() ?? throw new InvalidDataException("The file is empty."),
+            "Gather groups");
+        if (data == null)
         {
             manager.SetDefaults();
             manager.Save();
@@ -275,8 +266,6 @@ public class GatherGroupManager
 
         try
         {
-            var text = File.ReadAllText(file.FullName);
-            var data = JsonConvert.DeserializeObject<List<TimedGroup.Config>>(text)!;
             var changes = false;
             foreach (var config in data)
             {

@@ -1,5 +1,6 @@
 using Dalamud.Game.Command;
 using Dalamud.Game.Text.SeStringHandling;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Crafting;
 using GatherBuddy.Enums;
 using GatherBuddy.Plugin;
@@ -42,7 +43,7 @@ public partial class GatherBuddy
 
         _commands["/gbr"] = new CommandInfo(OnGatherBuddy)
         {
-            HelpMessage = "Use to open the GatherBuddy interface.",
+            HelpMessage = "Use to open the GatherBuddy interface. Use /gbr cfg to view or change settings.",
             ShowInHelp = true,
         };
 
@@ -137,6 +138,16 @@ public partial class GatherBuddy
 
     private void OnGatherBuddy(string command, string arguments)
     {
+        if (arguments.Equals("cfg", StringComparison.OrdinalIgnoreCase) || arguments.StartsWith("cfg ", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var line in ConfigCommand.Run(ConfigStore, arguments[3..]))
+            {
+                Communicator.Print(line);
+            }
+
+            return;
+        }
+
         if (arguments.Equals("vulcan", StringComparison.OrdinalIgnoreCase))
         {
             _vulcanWindow?.Toggle();
