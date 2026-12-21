@@ -3,12 +3,14 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Utility;
 using GatherBuddy.AutoGather;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Interfaces;
+using GatherBuddy.Localization;
 using GatherBuddy.Plugin;
 using GatherBuddy.RebornUI;
 using GatherBuddy.RebornUI.Settings;
 using Lumina.Excel.Sheets;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using RebornMaterial;
 using System;
 using System.Collections.Generic;
@@ -31,6 +33,8 @@ namespace GatherBuddy.Gui
         public class ConfigPresetsSelector : ItemSelector<ConfigPreset>
         {
             private const string FileName = "actions.json";
+
+            private static readonly ConfigSiblingFile SaveFile = new(FileName, 1);
 
             public ConfigPresetsSelector()
                 : base([], Flags.All ^ Flags.Drop)
@@ -130,36 +134,14 @@ namespace GatherBuddy.Gui
             }
 
             public void Save()
-            {
-                var file = Plugin.Functions.ObtainSaveFile(FileName);
-                if (file == null)
-                {
-                    return;
-                }
-
-                try
-                {
-                    var text = JsonConvert.SerializeObject(Items, Formatting.Indented);
-                    File.WriteAllText(file.FullName, text);
-                }
-                catch (Exception e)
-                {
-                    GatherBuddy.Log.Error($"Error serializing config presets data:\n{e}");
-                }
-            }
+                => SaveFile.Save(() => JToken.FromObject(Items));
 
             private void Load()
             {
                 try
                 {
-                    List<ConfigPreset>? items = null;
-
-                    var file = Plugin.Functions.ObtainSaveFile(FileName);
-                    if (file != null && file.Exists)
-                    {
-                        var text = File.ReadAllText(file.FullName);
-                        items = JsonConvert.DeserializeObject<List<ConfigPreset>>(text);
-                    }
+                    var items = SaveFile.Load(static (token, _) => token.ToObject<List<ConfigPreset>>() ?? throw new InvalidDataException("The file is empty."),
+                        "Gathering presets");
 
                     if (items != null && items.Count > 0)
                     {
@@ -891,7 +873,7 @@ namespace GatherBuddy.Gui
 
             using var sub = M3SubGroup.Begin();
             var above = action.GpThresholdAbove ? 0 : 1;
-            if (M3Widgets.RowSegmented("Use when GP is", ref above, SettingRows.AboveBelowSegments))
+            if (M3Widgets.RowSegmented("Use when GP is", ref above, Loc.T(SettingRows.AboveBelowSegments)))
             {
                 action.GpThresholdAbove = above == 0;
                 MarkPresetsDirty();

@@ -1,8 +1,8 @@
 ﻿using GatherBuddy.Classes;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Interfaces;
-using GatherBuddy.Plugin;
 using GatherBuddy.Structs;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,6 +18,8 @@ public class LocationManager
     ];
 
     public const string FileName = "custom_locations.json";
+
+    private static readonly ConfigSiblingFile SaveFile = new(FileName, 1);
 
     private static bool HasCustomization(ILocation loc)
         => !ReferenceEquals(loc.ClosestAetheryte, loc.DefaultAetheryte)
@@ -42,9 +44,6 @@ public class LocationManager
             return result;
         }
     }
-
-    private string CustomLocationData()
-        => JsonConvert.SerializeObject(CustomLocations);
 
     public void SetMarkers(ILocation loc, in WaymarkSet markers)
     {
@@ -87,29 +86,14 @@ public class LocationManager
     }
 
     public void Save()
-    {
-        var file = Functions.ObtainSaveFile(FileName);
-        if (file == null)
-        {
-            return;
-        }
-
-        try
-        {
-            var text = CustomLocationData();
-            File.WriteAllText(file.FullName, text);
-        }
-        catch (Exception e)
-        {
-            GatherBuddy.Log.Error($"Could not write custom locations to file {file.FullName}:\n{e}");
-        }
-    }
+        => SaveFile.Save(() => JToken.FromObject(CustomLocations));
 
     public static LocationManager Load()
     {
-        var file = Functions.ObtainSaveFile(FileName);
         LocationManager ret = new();
-        if (file is not { Exists: true })
+        var data = SaveFile.Load(static (token, _) => token.ToObject<LocationData[]>() ?? throw new InvalidDataException("The file is empty."),
+            "Custom locations");
+        if (data == null)
         {
             ret.Save();
             return ret;
@@ -118,8 +102,7 @@ public class LocationManager
         try
         {
             var changes = false;
-            var text = File.ReadAllText(file.FullName);
-            foreach (var location in JsonConvert.DeserializeObject<LocationData[]>(text)!)
+            foreach (var location in data)
             {
                 ILocation? loc = location.Type switch
                 {

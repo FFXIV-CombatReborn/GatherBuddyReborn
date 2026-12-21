@@ -1,10 +1,12 @@
 using GatherBuddy.AutoGather;
 using GatherBuddy.Config;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Gui;
 using GatherBuddy.RebornUI.Settings;
 using RebornMaterial;
 using System;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 
 namespace GatherBuddy.RebornUI;
 
@@ -13,6 +15,13 @@ internal sealed partial class GatherBuddySettings
     public const string AutoGatherPageId = "settings_autogather";
     public const string GatheringPageId = "settings_gathering";
     public const string InterfacePageId = "settings_interface";
+
+    private const string AutoGatherLabel = "Auto-Gather settings";
+    private const string AutoGatherDescription = "How auto-gather moves, gathers, fishes and looks after your gear";
+    private const string GatheringLabel = "Gathering settings";
+    private const string GatheringDescription = "What /gather does, gear sets, alarms and chat messages";
+    private const string InterfaceLabel = "Interface settings";
+    private const string InterfaceDescription = "Theme, windows, overlays and colors";
 
     private readonly GatherBuddy _plugin;
     private readonly Interface _interface;
@@ -33,6 +42,14 @@ internal sealed partial class GatherBuddySettings
     public M3SettingsPage InterfacePage { get; }
     public IReadOnlyList<M3SettingsPage> Pages { get; }
 
+    public static (string Label, string Description) SourceTexts(M3SettingsPage page)
+        => page.Id switch
+        {
+            AutoGatherPageId => (AutoGatherLabel, AutoGatherDescription),
+            GatheringPageId => (GatheringLabel, GatheringDescription),
+            _ => (InterfaceLabel, InterfaceDescription),
+        };
+
     public int ResultCount
         => _results.Count;
 
@@ -48,32 +65,96 @@ internal sealed partial class GatherBuddySettings
     private static AutoGatherConfig AutoCfg
         => GatherBuddy.Config.AutoGatherConfig;
 
-    private static string Keywords(string label, string? supporting, string? keywords)
-        => $"{label} {supporting} {keywords}";
+    private static ConfigSetting<T> S<T>(Expression<Func<T>> member)
+        => ConfigSchema.Get(member);
 
-    private static M3SettingsEntry Toggle(string label, string? supporting, Func<bool> get, Action<bool> set, string? keywords = null,
-        Func<bool>? visible = null)
-        => new(Keywords(label, supporting, keywords), () => SettingRows.Switch(label, supporting, get(), set), visible);
+    private static M3SettingsEntry Entry(ConfigSetting setting, Action draw, Func<bool>? visible = null)
+        => new(() => SettingRows.SearchText(setting), draw, visible);
 
-    private static M3SettingsEntry PluginToggle(string label, string? supporting, Func<bool> get, Action<bool> set,
-        params M3PluginRequirement[] plugins)
+    private static M3SettingsEntry Toggle(Expression<Func<bool>> member, Func<bool>? visible = null)
     {
-        var names = string.Join(' ', Array.ConvertAll(plugins, p => $"{p.InternalName} {p.DisplayName}"));
-        return new M3SettingsEntry(Keywords(label, supporting, names), () => SettingRows.PluginSwitch(label, supporting, get(), set, plugins));
+        var setting = S(member);
+        return setting.Plugins.Count > 0
+            ? Entry(setting, () => SettingRows.PluginSwitch(setting), visible)
+            : Entry(setting, () => SettingRows.Switch(setting), visible);
     }
 
-    private static M3SettingsEntry Int(string label, string? supporting, Func<int> get, Action<int> set, int min, int max, int step = 1,
-        string? unit = null, string? keywords = null)
-        => new(Keywords(label, supporting, keywords), () => SettingRows.Number(label, supporting, get(), min, max, set, step, unit));
+    private static M3SettingsEntry Number(Expression<Func<int>> member)
+    {
+        var setting = S(member);
+        return Entry(setting, () => SettingRows.Number(setting));
+    }
 
-    private static M3SettingsEntry IntSlider(string label, string? supporting, Func<int> get, Action<int> set, int min, int max,
-        string? keywords = null)
-        => new(Keywords(label, supporting, keywords), () => SettingRows.Slider(label, supporting, get(), min, max, set));
+    private static M3SettingsEntry Number(Expression<Func<uint>> member)
+    {
+        var setting = S(member);
+        return Entry(setting, () => SettingRows.Number(setting));
+    }
 
-    private static M3SettingsEntry Float(string label, string? supporting, Func<float> get, Action<float> set, float min, float max, float step,
-        string format = "%.1f", string? unit = null, string? keywords = null)
-        => new(Keywords(label, supporting, keywords), () => SettingRows.Number(label, supporting, get(), min, max, set, step, format, unit));
+    private static M3SettingsEntry Number(Expression<Func<ushort>> member)
+    {
+        var setting = S(member);
+        return Entry(setting, () => SettingRows.Number(setting));
+    }
+
+    private static M3SettingsEntry Number(Expression<Func<float>> member)
+    {
+        var setting = S(member);
+        return Entry(setting, () => SettingRows.Number(setting));
+    }
+
+    private static M3SettingsEntry Slider(Expression<Func<int>> member)
+    {
+        var setting = S(member);
+        return Entry(setting, () => SettingRows.Slider(setting));
+    }
+
+    private static M3SettingsEntry Slider(Expression<Func<byte>> member)
+    {
+        var setting = S(member);
+        return Entry(setting, () => SettingRows.Slider(setting));
+    }
+
+    private static M3SettingsEntry Combo<T>(Expression<Func<T>> member, bool search = false) where T : struct, Enum
+    {
+        var setting = S(member);
+        return Entry(setting, () => SettingRows.Combo(setting, search: search));
+    }
+
+    private static M3SettingsEntry Nested(Expression<Func<bool>> parent, params M3SettingsEntry[] children)
+    {
+        var setting = S(parent);
+        return new M3SettingsEntry(() =>
+        {
+            var search = SettingRows.SearchText(setting);
+            foreach (var child in children)
+            {
+                search += $" {child.Search}";
+            }
+
+            return search;
+        }, () =>
+        {
+            if (setting.Plugins.Count > 0)
+            {
+                SettingRows.PluginSwitch(setting);
+            }
+            else
+            {
+                SettingRows.Switch(setting);
+            }
+
+            using var sub = M3SubGroup.Begin();
+            foreach (var child in children)
+            {
+                child.Draw();
+            }
+        });
+    }
 
     private static M3SettingsEntry Custom(string search, Action draw, Func<bool>? visible = null)
         => new(search, draw, visible);
+
+    private static M3SettingsEntry Custom(ConfigSetting setting, Action draw, Func<bool>? visible = null)
+        => Entry(setting, draw, visible);
 }

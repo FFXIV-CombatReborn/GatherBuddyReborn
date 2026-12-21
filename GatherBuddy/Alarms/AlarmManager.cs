@@ -1,15 +1,12 @@
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Plugin.Services;
-using FFXIVClientStructs.FFXIV.Client.Graphics.Environment;
 using FFXIVClientStructs.FFXIV.Client.UI;
-using GatherBuddy.AutoGather.Helpers;
-using GatherBuddy.AutoGather.Lists;
-using GatherBuddy.AutoGather.Movement;
 using GatherBuddy.Classes;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Interfaces;
 using GatherBuddy.Time;
 using GatherBuddy.Utility;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,6 +17,8 @@ namespace GatherBuddy.Alarms;
 public partial class AlarmManager : IDisposable
 {
     private const string FileName = "alarms.json";
+
+    private static readonly ConfigSiblingFile SaveFile = new(FileName, 1);
 
     public List<AlarmGroup> Alarms { get; init; } = [];
     internal List<(Alarm, TimeStamp)> ActiveAlarms { get; init; } = [];
@@ -41,44 +40,45 @@ public partial class AlarmManager : IDisposable
         Dirty = false;
     }
 
+    private bool _running;
+    private bool _weatherHooked;
+    private bool _hourHooked;
+
     public static void SetWeatherAlarm(Sounds sound)
-    {
-        if (GatherBuddy.Config.WeatherAlarm == sound)
-        {
-            return;
-        }
-
-        if (GatherBuddy.Config.WeatherAlarm == Sounds.None)
-        {
-            GatherBuddy.Time.WeatherChanged += TriggerWeatherAlarm;
-        }
-        else if (sound == Sounds.None)
-        {
-            GatherBuddy.Time.WeatherChanged -= TriggerWeatherAlarm;
-        }
-
-        GatherBuddy.Config.WeatherAlarm = sound;
-        GatherBuddy.Config.Save();
-    }
+        => GatherBuddy.ConfigStore.Set(ConfigSchema.Get(() => GatherBuddy.Config.WeatherAlarm), sound);
 
     public static void SetHourAlarm(Sounds sound)
+        => GatherBuddy.ConfigStore.Set(ConfigSchema.Get(() => GatherBuddy.Config.HourAlarm), sound);
+
+    public void ApplySoundAlarms()
     {
-        if (GatherBuddy.Config.HourAlarm == sound)
+        var weather = GatherBuddy.Config.WeatherAlarm != Sounds.None;
+        if (weather != _weatherHooked)
         {
-            return;
+            _weatherHooked = weather;
+            if (weather)
+            {
+                GatherBuddy.Time.WeatherChanged += TriggerWeatherAlarm;
+            }
+            else
+            {
+                GatherBuddy.Time.WeatherChanged -= TriggerWeatherAlarm;
+            }
         }
 
-        if (GatherBuddy.Config.HourAlarm == Sounds.None)
+        var hour = GatherBuddy.Config.HourAlarm != Sounds.None;
+        if (hour != _hourHooked)
         {
-            GatherBuddy.Time.HourChanged += TriggerHourAlarm;
+            _hourHooked = hour;
+            if (hour)
+            {
+                GatherBuddy.Time.HourChanged += TriggerHourAlarm;
+            }
+            else
+            {
+                GatherBuddy.Time.HourChanged -= TriggerHourAlarm;
+            }
         }
-        else if (sound == Sounds.None)
-        {
-            GatherBuddy.Time.HourChanged -= TriggerHourAlarm;
-        }
-
-        GatherBuddy.Config.HourAlarm = sound;
-        GatherBuddy.Config.Save();
     }
 
     private static void TriggerWeatherAlarm()
@@ -132,53 +132,46 @@ public partial class AlarmManager : IDisposable
     }
 
     public AlarmManager()
-    {
-        if (GatherBuddy.Config.WeatherAlarm != Sounds.None)
-        {
-            GatherBuddy.Time.WeatherChanged += TriggerWeatherAlarm;
-        }
-
-        if (GatherBuddy.Config.HourAlarm != Sounds.None)
-        {
-            GatherBuddy.Time.HourChanged += TriggerHourAlarm;
-        }
-    }
+        => ApplySoundAlarms();
 
     public void Enable()
     {
-        if (GatherBuddy.Config.AlarmsEnabled)
-        {
-            return;
-        }
-
-        GatherBuddy.Config.AlarmsEnabled = true;
-        GatherBuddy.Config.Save();
-
-        SetActiveAlarms();
-        Dalamud.Framework.Update += OnUpdate;
-        Dalamud.ClientState.Login += OnLogin;
+        GatherBuddy.ConfigStore.Set(ConfigSchema.Get(() => GatherBuddy.Config.AlarmsEnabled), true);
+        ApplyEnabled();
     }
 
     internal void ForceEnable()
-    {
-        if (GatherBuddy.Config.AlarmsEnabled)
-        {
-            SetActiveAlarms();
-            Dalamud.ClientState.Login -= OnLogin;
-            Dalamud.Framework.Update += OnUpdate;
-        }
-    }
+        => ApplyEnabled(true);
 
     public void Disable()
     {
-        if (!GatherBuddy.Config.AlarmsEnabled)
+        GatherBuddy.ConfigStore.Set(ConfigSchema.Get(() => GatherBuddy.Config.AlarmsEnabled), false);
+        ApplyEnabled();
+    }
+
+    public void ApplyEnabled(bool startup = false)
+    {
+        var enabled = GatherBuddy.Config.AlarmsEnabled;
+        if (enabled == _running)
         {
             return;
         }
 
-        GatherBuddy.Config.AlarmsEnabled = false;
-        GatherBuddy.Config.Save();
+        _running = enabled;
+        if (enabled)
+        {
+            SetActiveAlarms();
+            Dalamud.Framework.Update += OnUpdate;
+            if (!startup)
+            {
+                Dalamud.ClientState.Login += OnLogin;
+            }
+
+            return;
+        }
+
         Dalamud.Framework.Update -= OnUpdate;
+        Dalamud.ClientState.Login -= OnLogin;
         SetActiveAlarms();
         LastItemAlarm = null;
         LastFishAlarm = null;
@@ -189,7 +182,25 @@ public partial class AlarmManager : IDisposable
 
     public void Dispose()
     {
-        Disable();
+        if (_running)
+        {
+            _running = false;
+            Dalamud.Framework.Update -= OnUpdate;
+            Dalamud.ClientState.Login -= OnLogin;
+        }
+
+        if (_weatherHooked)
+        {
+            _weatherHooked = false;
+            GatherBuddy.Time.WeatherChanged -= TriggerWeatherAlarm;
+        }
+
+        if (_hourHooked)
+        {
+            _hourHooked = false;
+            GatherBuddy.Time.HourChanged -= TriggerHourAlarm;
+        }
+
         GC.SuppressFinalize(this);
     }
 
@@ -329,29 +340,13 @@ public partial class AlarmManager : IDisposable
     }
 
     public void Save()
-    {
-        var file = Functions.ObtainSaveFile(FileName);
-        if (file == null)
-        {
-            return;
-        }
-
-        try
-        {
-            var text = JsonConvert.SerializeObject(Alarms.ConvertAll(a => new AlarmGroup.Config(a)), Formatting.Indented);
-            File.WriteAllText(file.FullName, text);
-        }
-        catch (Exception e)
-        {
-            GatherBuddy.Log.Error($"Could not write gather groups to file {file.FullName}:\n{e}");
-        }
-    }
+        => SaveFile.Save(() => JToken.FromObject(Alarms.ConvertAll(a => new AlarmGroup.Config(a))));
 
     public static AlarmManager Load()
     {
         var manager = new AlarmManager();
-        var file = Functions.ObtainSaveFile(FileName);
-        if (file is not { Exists: true })
+        var data = SaveFile.Load(static (token, _) => token.ToObject<AlarmGroup.Config[]>() ?? throw new InvalidDataException("The file is empty."), "Alarms");
+        if (data == null)
         {
             manager.Save();
             return manager;
@@ -359,8 +354,6 @@ public partial class AlarmManager : IDisposable
 
         try
         {
-            var text = File.ReadAllText(file.FullName);
-            var data = JsonConvert.DeserializeObject<AlarmGroup.Config[]>(text)!;
             var changes = false;
             foreach (var alarmGroup in data)
             {
@@ -399,8 +392,7 @@ public partial class AlarmManager : IDisposable
         }
         catch (Exception e)
         {
-            GatherBuddy.Log.Error($"Error loading gather groups:\n{e}");
-            manager.Save();
+            GatherBuddy.Log.Error($"Error loading alarms:\n{e}");
         }
 
         return manager;

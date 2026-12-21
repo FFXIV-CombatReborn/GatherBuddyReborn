@@ -7,11 +7,13 @@ using Dalamud.Plugin.Services;
 using GatherBuddy.Alarms;
 using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Config;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Crafting;
 using GatherBuddy.CustomInfo;
 using GatherBuddy.FishTimer;
 using GatherBuddy.GatherHelper;
 using GatherBuddy.Gui;
+using GatherBuddy.Localization;
 using GatherBuddy.Marketboard;
 using GatherBuddy.Plugin;
 using GatherBuddy.SeFunctions;
@@ -37,6 +39,7 @@ public partial class GatherBuddy : IDalamudPlugin
     internal static readonly string Version = typeof(GatherBuddy).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
 
     public static Configuration Config { get; private set; } = null!;
+    public static ConfigStore ConfigStore { get; private set; } = null!;
     public static GameData GameData { get; private set; } = null!;
     public static Logger Log { get; private set; } = null!;
     public static ClientLanguage Language { get; private set; } = ClientLanguage.English;
@@ -95,8 +98,7 @@ public partial class GatherBuddy : IDalamudPlugin
     internal readonly GatherWindowManager GatherWindowManager;
     internal readonly AutoGatherListsManager AutoGatherListsManager;
     internal readonly WindowSystem WindowSystem;
-    private readonly RebornUI.WindowAppearanceStore _windowAppearance = new();
-    private bool _windowAppearancePending;
+    private readonly M3WindowAppearanceStore _windowAppearance = new();
     internal readonly Interface Interface;
     internal readonly Executor Executor;
     internal readonly ContextMenu ContextMenu;
@@ -111,6 +113,7 @@ public partial class GatherBuddy : IDalamudPlugin
 
     internal readonly GatherBuddyIpc Ipc;
     internal readonly AutomationIpc AutomationIpc;
+    internal readonly ConfigIpc ConfigIpc;
     //    internal readonly WotsitIpc Wotsit;
 
     public GatherBuddy(IDalamudPluginInterface pluginInterface)
@@ -121,9 +124,11 @@ public partial class GatherBuddy : IDalamudPlugin
             Icons.Init(Dalamud.Textures);
             Log = new Logger(InternalName);
             Backup.CreateAutomaticBackup(Log, pluginInterface.ConfigDirectory, GatherBuddyBackupFiles());
-            Config = Configuration.Load();
+            ConfigStore = ConfigStore.Load(pluginInterface.ConfigFile);
+            Config = ConfigStore.Config;
             RebornUI.MaterialUI.Initialize(pluginInterface, Config);
             Language = Dalamud.ClientState.ClientLanguage;
+            Loc.Update(pluginInterface, Config.UiLanguage);
             GameData = new GameData(Dalamud.GameData, Log, WorldData.WorldLocationsByNodeId, "fish_overrides.json");
             Time = new SeTime();
 
@@ -229,7 +234,9 @@ public partial class GatherBuddy : IDalamudPlugin
                 GcSupplyOverlay.Enable();
             }
 
+            ConfigStore.Changed += OnConfigChanged;
             pluginInterface.ActivePluginsChanged += OnActivePluginsChanged;
+            pluginInterface.LanguageChanged += OnDalamudLanguageChanged;
             Dalamud.PluginInterface.UiBuilder.Draw += DrawUi;
             Dalamud.PluginInterface.UiBuilder.OpenConfigUi += Interface.OpenSettings;
             Dalamud.PluginInterface.UiBuilder.OpenMainUi += Interface.Toggle;
@@ -237,6 +244,7 @@ public partial class GatherBuddy : IDalamudPlugin
 
             Ipc = new GatherBuddyIpc(this);
             AutomationIpc = new AutomationIpc(this);
+            ConfigIpc = new ConfigIpc(ConfigStore);
             CheckForOGGB();
             //Wotsit = new WotsitIpc();
         }
@@ -253,17 +261,9 @@ public partial class GatherBuddy : IDalamudPlugin
         NativeItemTooltipBridge?.BeginImGuiFrame();
         try
         {
-            if (_windowAppearance.Sync(WindowSystem, Config.WindowOpacities, Config.WindowBlurs))
-            {
-                _windowAppearancePending = true;
-            }
-
+            _windowAppearance.Update(WindowSystem, Config.WindowOpacities, Config.WindowBlurs, static () => Config.Save());
             WindowSystem.Draw();
-            if (_windowAppearancePending && !global::Dalamud.Bindings.ImGui.ImGui.IsAnyItemActive())
-            {
-                _windowAppearancePending = false;
-                Config.Save();
-            }
+            ConfigStore.UiItemActive = global::Dalamud.Bindings.ImGui.ImGui.IsAnyItemActive();
 
             GcSupplyOverlay?.Draw();
             NodeMarkerOverlay?.Draw();
@@ -289,15 +289,29 @@ public partial class GatherBuddy : IDalamudPlugin
         }
     }
 
-    private static void OnActivePluginsChanged(IActivePluginsChangedEventArgs _)
-        => Utility.ReflectionHelpers.InvalidatePluginLoadedCache();
+    private static void OnDalamudLanguageChanged(string langCode)
+        => Loc.Update(Dalamud.PluginInterface, Config.UiLanguage);
+
+    private static void OnActivePluginsChanged(IActivePluginsChangedEventArgs args)
+    {
+        Utility.ReflectionHelpers.InvalidatePluginLoadedCache();
+        if (args.Kind is not PluginListInvalidationKind.Unloaded)
+        {
+            return;
+        }
+
+        foreach (var name in args.AffectedInternalNames)
+        {
+            ConfigStore?.ClearTemporary(name);
+        }
+    }
 
     private int _lastObjectsLength = -1;
     private long _lastObjectsScanTick;
 
     private unsafe void Update(IFramework framework)
     {
-        Config.SaveIfDirty();
+        ConfigStore.Update();
         if (!Dalamud.ClientState.IsLoggedIn || Plugin.Functions.BetweenAreas())
         {
             _lastObjectsLength = -1;
@@ -378,22 +392,23 @@ public partial class GatherBuddy : IDalamudPlugin
             }
         }
 
-        if (Config != null && WindowSystem != null && (_windowAppearance.Sync(WindowSystem, Config.WindowOpacities, Config.WindowBlurs, includeClosed: true) || _windowAppearancePending))
+        if (Config != null && WindowSystem != null)
         {
-            Config.Save();
+            _windowAppearance.Flush(WindowSystem, Config.WindowOpacities, Config.WindowBlurs, static () => Config.Save());
         }
 
-        Config?.SaveIfDirty(force: true);
         MarketboardService?.Dispose();
         RaphaelSolveCoordinator?.Save();
         AutoGather?.Dispose();
         AutomationIpc?.Dispose();
+        ConfigIpc?.Dispose();
         Ipc?.Dispose();
         Dalamud.Framework?.Update -= Update;
 
         if (WindowSystem != null)
         {
             Dalamud.PluginInterface.ActivePluginsChanged -= OnActivePluginsChanged;
+            Dalamud.PluginInterface.LanguageChanged -= OnDalamudLanguageChanged;
             Dalamud.PluginInterface.UiBuilder.Draw -= DrawUi;
         }
 
@@ -410,6 +425,7 @@ public partial class GatherBuddy : IDalamudPlugin
         VendorBuyListManager?.Dispose();
         VendorPurchaseManager?.Dispose();
         NativeItemTooltipBridge?.Dispose();
+        Loc.Reset();
         NativeItemTooltipBridge = null;
         GcSupplyOverlay?.Dispose();
         GcSupplyOverlay = null;
@@ -428,6 +444,12 @@ public partial class GatherBuddy : IDalamudPlugin
         Time?.Dispose();
         HttpClient?.Dispose();
         EzIPC.Dispose();
+        if (ConfigStore != null)
+        {
+            ConfigStore.Changed -= OnConfigChanged;
+            ConfigStore.Dispose();
+        }
+
         GC.SuppressFinalize(this);
     }
 

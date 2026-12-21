@@ -29,8 +29,8 @@ public static class GatherableSources
         => item switch
         {
             Gatherable => GatherBuddy.GameData.Fishes.GetValueOrDefault(item.ItemId),
-            Fish       => GatherBuddy.GameData.Gatherables.GetValueOrDefault(item.ItemId),
-            _          => null,
+            Fish => GatherBuddy.GameData.Gatherables.GetValueOrDefault(item.ItemId),
+            _ => null,
         };
 
     public static IReadOnlyList<ILocation> Locations(IGatherable item)
@@ -101,7 +101,7 @@ public static class GatherableSources
             16 => GatheringType.Miner,
             17 => GatheringType.Botanist,
             18 => GatheringType.Fisher,
-            _  => GatheringType.Unknown,
+            _ => GatheringType.Unknown,
         };
         var minerLevel = (DiscipleOfLand.MinerLevel + 5) / 5 * 5;
         var botanistLevel = (DiscipleOfLand.BotanistLevel + 5) / 5 * 5;
@@ -165,7 +165,7 @@ public static class GatherableSources
         => item switch
         {
             Gatherable => location is GatheringNode,
-            Fish       => location is FishingSpot,
-            _          => true,
+            Fish => location is FishingSpot,
+            _ => true,
         };
 }

@@ -1,3 +1,4 @@
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Vulcan;
 using System;
 using System.Collections.Generic;
@@ -68,14 +69,24 @@ public enum VulcanSolverMode
     ProgressOnly,    // Progress-only solver (no quality actions)
 }
 
+[ConfigNode("vulcan.raphael")]
 public class RaphaelSolveCoordinatorConfig
 {
     public bool RaphaelEnabled { get; set; } = true;
+    [Setting("Max concurrent solves", "How many Raphael solves can run at the same time.")]
+    [SettingRange(1, 1000)]
     public int MaxConcurrentRaphaelProcesses { get; set; } = 1;
+    [Setting("Solve timeout", "Minutes per Raphael solve. A solve that takes longer is marked as failed and the craft is skipped.")]
+    [SettingRange(1, 60, Unit = "min")]
     public int RaphaelTimeoutMinutes { get; set; } = 5;
+    [Setting("Backload progress", "Only use progress actions at the end of the rotation. May lower the quality you can reach; turn it off for the highest quality. Changing this clears the solution cache.")]
     public bool RaphaelBackloadProgress { get; set; } = false;
+    [Setting("Allow specialist actions", "When off (the default), Raphael makes non-specialist rotations even if you are a specialist. Changing this clears the solution cache.")]
     public bool RaphaelAllowSpecialistActions { get; set; } = false;
     public bool AutoClearSolutionCache { get; set; } = true;
+    [Setting("Cache max age", "Solutions older than this are discarded when the plugin loads.")]
+    [SettingRange(1, 365, Unit = "days")]
     public int SolutionCacheMaxAgeDays { get; set; } = 30;
+    [Setting("Solver mode", "How Vulcan decides which crafting actions to use.")]
     public VulcanSolverMode SolverMode { get; set; } = VulcanSolverMode.PureRaphael;
 }

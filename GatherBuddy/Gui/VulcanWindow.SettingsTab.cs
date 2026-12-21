@@ -1,9 +1,13 @@
 ﻿using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using GatherBuddy.Config;
+using GatherBuddy.Config.Settings;
 using GatherBuddy.Crafting;
 using GatherBuddy.RebornUI.Settings;
 using RebornMaterial;
 using System;
+using System.Collections.Generic;
+using System.Linq.Expressions;
 using System.Numerics;
 
 namespace GatherBuddy.Gui;
@@ -21,20 +25,69 @@ public partial class VulcanWindow
 
     private static readonly VulcanSolverMode[] SolverModes = [VulcanSolverMode.PureRaphael, VulcanSolverMode.StandardSolver, VulcanSolverMode.ProgressOnly];
 
+    private static Configuration Cfg
+        => GatherBuddy.Config;
+
+    private static ConfigSetting<T> S<T>(Expression<Func<T>> member)
+        => ConfigSchema.Get(member);
+
+    private static ConfigSetting<int> ActionDelaySetting
+        => field ??= S(() => Cfg.VulcanExecutionDelayMs);
+
+    private static ConfigSetting<bool> ContextMenuSetting
+        => field ??= S(() => Cfg.VulcanContextMenuEntries);
+
+    private static ConfigSetting<bool> RecipeTooltipsSetting
+        => field ??= S(() => Cfg.ShowRecipeBrowserTooltips);
+
+    private static ConfigSetting<ModifiableHotkey> RecipesHotkeySetting
+        => field ??= S(() => Cfg.VulcanRecipesTabHotkey);
+
+    private static ConfigSetting<bool> MateriaSetting
+        => field ??= S(() => Cfg.VulcanMateriaConfig.Enabled);
+
+    private static ConfigSetting<bool> RetainerBellSetting
+        => field ??= S(() => Cfg.VulcanRetainerBellConfig.AutoNavigateToRetainerBell);
+
+    private static ConfigSetting<VulcanSolverMode> SolverModeSetting
+        => field ??= S(() => Cfg.RaphaelSolverConfig.SolverMode);
+
+    private static ConfigSetting<bool> RepairEnabledSetting
+        => field ??= S(() => Cfg.VulcanRepairConfig.Enabled);
+
+    private static ConfigSetting<int> RepairThresholdSetting
+        => field ??= S(() => Cfg.VulcanRepairConfig.RepairThreshold);
+
+    private static ConfigSetting<bool> PrioritizeNpcSetting
+        => field ??= S(() => Cfg.VulcanRepairConfig.PrioritizeNPCRepair);
+
+    private static ConfigSetting<uint> RepairNpcSetting
+        => field ??= S(() => Cfg.VulcanRepairConfig.PreferredRepairNPCDataId);
+
+    private static ConfigSetting<int> MaxSolvesSetting
+        => field ??= S(() => Cfg.RaphaelSolverConfig.MaxConcurrentRaphaelProcesses);
+
+    private static ConfigSetting<int> SolveTimeoutSetting
+        => field ??= S(() => Cfg.RaphaelSolverConfig.RaphaelTimeoutMinutes);
+
+    private static ConfigSetting<int> CacheAgeSetting
+        => field ??= S(() => Cfg.RaphaelSolverConfig.SolutionCacheMaxAgeDays);
+
+    private static ConfigSetting<bool> BackloadSetting
+        => field ??= S(() => Cfg.RaphaelSolverConfig.RaphaelBackloadProgress);
+
+    private static ConfigSetting<bool> SpecialistSetting
+        => field ??= S(() => Cfg.RaphaelSolverConfig.RaphaelAllowSpecialistActions);
+
     private void DrawSettingsPage()
     {
         using (M3Card.Begin("vulcan_settings_crafting", "Crafting", FontAwesomeIcon.Hammer, M3.AccentFor(0)))
         {
             DrawSolverMode();
-            SettingRows.Slider("Action delay", "Delay in milliseconds between crafting actions. 0 is instant, 1000 the most.",
-                GatherBuddy.Config.VulcanExecutionDelayMs, 0, 1000, v => GatherBuddy.Config.VulcanExecutionDelayMs = v);
-            SettingRows.Switch("Context menu entries",
-                "Show Vulcan entries (Open in Vulcan, Add to Crafting List, Add to Vendor Buy List) in the in-game right-click menu.",
-                GatherBuddy.Config.VulcanContextMenuEntries, v => GatherBuddy.Config.VulcanContextMenuEntries = v);
-            SettingRows.Switch("Show recipe browser item tooltips", "Show the game's item tooltip when hovering recipe results on the Recipes page.",
-                GatherBuddy.Config.ShowRecipeBrowserTooltips, v => GatherBuddy.Config.ShowRecipeBrowserTooltips = v);
-            SettingRows.Hotkey("Hotkey to open recipes", "Opens Vulcan straight to the Recipes page.",
-                GatherBuddy.Config.VulcanRecipesTabHotkey, v => GatherBuddy.Config.VulcanRecipesTabHotkey = v);
+            SettingRows.Slider(ActionDelaySetting);
+            SettingRows.Switch(ContextMenuSetting);
+            SettingRows.Switch(RecipeTooltipsSetting);
+            SettingRows.Hotkey(RecipesHotkeySetting);
         }
 
         using (M3Card.Begin("vulcan_settings_repair", "Repair", FontAwesomeIcon.Wrench, M3.AccentFor(1)))
@@ -44,13 +97,8 @@ public partial class VulcanWindow
 
         using (M3Card.Begin("vulcan_settings_between", "Between crafts", FontAwesomeIcon.Gem, M3.AccentFor(2)))
         {
-            var materia = GatherBuddy.Config.VulcanMateriaConfig;
-            SettingRows.Switch("Enable materia extraction", "Extract materia from fully spiritbonded gear between crafts.",
-                materia.Enabled, v => materia.Enabled = v);
-
-            var retainerBell = GatherBuddy.Config.VulcanRetainerBellConfig;
-            SettingRows.Switch("Auto-navigate to retainer bell", "Walk to the nearest retainer bell when starting a retainer restock.",
-                retainerBell.AutoNavigateToRetainerBell, v => retainerBell.AutoNavigateToRetainerBell = v);
+            SettingRows.Switch(MateriaSetting);
+            SettingRows.Switch(RetainerBellSetting);
         }
 
         using (M3Card.Begin("vulcan_settings_raphael", "Raphael solver", FontAwesomeIcon.Brain, M3.AccentFor(3)))
@@ -60,104 +108,74 @@ public partial class VulcanWindow
     }
 
     private static void DrawSolverMode()
-    {
-        var raphaelConfig = GatherBuddy.Config.RaphaelSolverConfig;
-        var index = Math.Max(0, Array.IndexOf(SolverModes, raphaelConfig.SolverMode));
-        var width = MathF.Max(M3Widgets.ComboWidthFor(SolverModeNames[1]), 160f * M3.Scale);
-        var row = M3SettingRow.Begin("Solver mode", "How Vulcan decides which crafting actions to use.", new Vector2(width, M3Widgets.ComboHeight));
-        ImGui.SetCursorScreenPos(row.ControlPosition);
-        var changed = M3Widgets.Combo("##vulcan_solver_mode", ref index, SolverModeNames.Length, i => SolverModeNames[i], width,
-            itemTooltip: i => SolverModeTooltips[i]);
-        M3SettingRow.End(row);
-
-        if (!changed || index < 0 || index >= SolverModes.Length || SolverModes[index] == raphaelConfig.SolverMode)
+        => SettingRows.Row(SolverModeSetting, static (string label, string? description, bool enabled, ref VulcanSolverMode value) =>
         {
-            return;
-        }
+            var index = Math.Max(0, Array.IndexOf(SolverModes, value));
+            var width = MathF.Max(M3Widgets.ComboWidthFor(SolverModeNames[1]), 160f * M3.Scale);
+            var row = M3SettingRow.Begin(label[..label.IndexOf("##", StringComparison.Ordinal)], description, new Vector2(width, M3Widgets.ComboHeight),
+                disabled: !enabled);
+            ImGui.SetCursorScreenPos(row.ControlPosition);
+            var changed = M3Widgets.Combo("##vulcan_solver_mode", ref index, SolverModeNames.Length, i => SolverModeNames[i], width,
+                enabled: enabled, itemTooltip: i => SolverModeTooltips[i]);
+            M3SettingRow.End(row);
+            if (!changed || index < 0 || index >= SolverModes.Length)
+            {
+                return false;
+            }
 
-        raphaelConfig.SolverMode = SolverModes[index];
-        GatherBuddy.Config.Save();
-        CraftingGameInterop.ReloadSolvers();
-    }
+            value = SolverModes[index];
+            return true;
+        });
+
+    private static readonly Func<int, string> RepairNpcLabel = static i =>
+    {
+        var npcs = RepairNPCHelper.RepairNPCs;
+        return i == 0 ? "Current Zone NPCs" : $"{npcs[i - 1].Name} - {GetTerritoryName(npcs[i - 1].TerritoryType)}";
+    };
 
     private static void DrawVulcanRepairConfig()
     {
-        var config = GatherBuddy.Config.VulcanRepairConfig;
-        SettingRows.Switch("Enable repair", "Repair your gear between crafts when needed.", config.Enabled, v => config.Enabled = v);
-        SettingRows.Slider("Repair threshold", "Repair when the lowest gear condition drops below this percentage.",
-            config.RepairThreshold, 0, 99, v => config.RepairThreshold = v);
-        SettingRows.Switch("Prioritize NPC repair", "Use an NPC mender when one is available and you have enough gil; otherwise repair yourself.",
-            config.PrioritizeNPCRepair, v => config.PrioritizeNPCRepair = v);
-
-        if (!config.PrioritizeNPCRepair)
-        {
-            return;
-        }
+        SettingRows.Switch(RepairEnabledSetting);
+        SettingRows.Slider(RepairThresholdSetting);
+        SettingRows.Switch(PrioritizeNpcSetting);
 
         using var sub = M3SubGroup.Begin();
         var npcs = RepairNPCHelper.RepairNPCs;
-        var current = config.PreferredRepairNPC;
-        var index = 0;
-        if (current != null)
+        SettingRows.Row(RepairNpcSetting, npcs, static (ConfigSetting<uint> _, List<RepairNPCData> npcs, string label, string? description, bool enabled,
+            ref uint value) =>
         {
-            var found = npcs.FindIndex(n => n.DataId == current.DataId);
-            index = found >= 0 ? found + 1 : 0;
-        }
+            var index = 0;
+            for (var i = 0; value != 0 && i < npcs.Count; ++i)
+            {
+                if (npcs[i].DataId == value)
+                {
+                    index = i + 1;
+                    break;
+                }
+            }
 
-        var supporting = npcs.Count == 0
-            ? "The list of menders is still loading."
-            : "The mender to travel to when repairs are needed. Current Zone NPCs uses any mender nearby.";
-        if (!M3Widgets.RowCombo("Preferred repair NPC", ref index, npcs.Count + 1,
-                i => i == 0 ? "Current Zone NPCs" : $"{npcs[i - 1].Name} - {GetTerritoryName(npcs[i - 1].TerritoryType)}",
-                supporting, search: true))
-        {
-            return;
-        }
+            var supporting = npcs.Count == 0 ? "The list of menders is still loading." : description;
+            if (!M3Widgets.RowCombo(label, ref index, npcs.Count + 1, RepairNpcLabel, supporting, search: true, enabled: enabled))
+            {
+                return false;
+            }
 
-        if (index <= 0 || index > npcs.Count)
-        {
-            config.PreferredRepairNPC = null;
-            config.PreferredRepairNPCDataId = 0;
-        }
-        else
-        {
-            var npc = npcs[index - 1];
-            config.PreferredRepairNPC = npc;
-            config.PreferredRepairNPCDataId = npc.DataId;
-        }
+            value = index <= 0 || index > npcs.Count ? 0u : npcs[index - 1].DataId;
+            return true;
+        });
 
-        GatherBuddy.Config.Save();
     }
 
     private static void DrawRaphaelConfig()
     {
         var coordinator = GatherBuddy.RaphaelSolveCoordinator;
-        var raphaelConfig = GatherBuddy.Config.RaphaelSolverConfig;
+        var raphaelConfig = Cfg.RaphaelSolverConfig;
 
-        SettingRows.Number("Max concurrent solves", "How many Raphael solves can run at the same time.",
-            raphaelConfig.MaxConcurrentRaphaelProcesses, 1, 1000, v => raphaelConfig.MaxConcurrentRaphaelProcesses = v);
-        SettingRows.Number("Solve timeout",
-            "Minutes per Raphael solve. A solve that takes longer is marked as failed and the craft is skipped.",
-            raphaelConfig.RaphaelTimeoutMinutes, 1, 60, v => raphaelConfig.RaphaelTimeoutMinutes = v, 1, "min");
-        SettingRows.Number("Cache max age", "Solutions older than this are discarded when the plugin loads.",
-            raphaelConfig.SolutionCacheMaxAgeDays, 1, 365, v => raphaelConfig.SolutionCacheMaxAgeDays = v, 1, "days");
-
-        if (SettingRows.Switch("Backload progress",
-                "Only use progress actions at the end of the rotation. May lower the quality you can reach; turn it off for the highest quality. "
-              + "Changing this clears the solution cache.",
-                raphaelConfig.RaphaelBackloadProgress, v => raphaelConfig.RaphaelBackloadProgress = v))
-        {
-            coordinator.Clear();
-        }
-
-        if (SettingRows.Switch("Allow specialist actions",
-                "When off (the default), Raphael makes non-specialist rotations even if you are a specialist. "
-              + "Changing this clears the solution cache.",
-                raphaelConfig.RaphaelAllowSpecialistActions, v => raphaelConfig.RaphaelAllowSpecialistActions = v))
-        {
-            coordinator.Clear();
-        }
-
+        SettingRows.Number(MaxSolvesSetting);
+        SettingRows.Number(SolveTimeoutSetting);
+        SettingRows.Number(CacheAgeSetting);
+        SettingRows.Switch(BackloadSetting);
+        SettingRows.Switch(SpecialistSetting);
         M3Widgets.SectionLabel("Status");
         var muted = M3.Scheme.OnSurfaceVariant;
         M3Widgets.RowValue("Active solves", $"{coordinator.ActiveSolves} / {raphaelConfig.MaxConcurrentRaphaelProcesses}", null,

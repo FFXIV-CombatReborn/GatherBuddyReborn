@@ -2,12 +2,12 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using GatherBuddy.Alarms;
+using GatherBuddy.Localization;
 using GatherBuddy.RebornUI;
 using GatherBuddy.Time;
 using RebornMaterial;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Numerics;
 using Functions = GatherBuddy.Plugin.Functions;
 
@@ -105,45 +105,46 @@ public partial class Interface : M3ShellWindow, IDisposable
 
     private void BuildPages()
     {
-        AddPage(new M3Page(ItemsPageId, "Gatherables", FontAwesomeIcon.Seedling, SectionBrowse,
-            "Every item miners and botanists can gather, with where and when to find it", Panels(DrawItemPage), false,
-            tooltip: "Breaking rocks with a pickaxe or felling trees counts as gathering, why do you ask?"));
-        AddPage(new M3Page(FishPageId, "Fish", FontAwesomeIcon.Fish, SectionBrowse,
-            "Every fish, with its bait, conditions and uptimes", Panels(DrawFishPage), false,
-            tooltip: "There are plenty of fish in the sea. And the air. And the sand. And the lava. And space, for some reason."));
-        AddPage(new M3Page("weather", "Weather", FontAwesomeIcon.CloudSun, SectionBrowse,
-            "The weather forecast in every zone for the coming days, and the last weather", Panels(DrawWeatherPage), false,
-            tooltip: "Yes, 'Gloom' is weather."));
-        AddPage(new M3Page("locations", "Locations", FontAwesomeIcon.MapMarkedAlt, SectionBrowse,
-            "Custom aetherytes and map marker locations for specific nodes", Panels(DrawLocationsPage), false));
+        AddPage(new M3Page(ItemsPageId, Loc.N("Gatherables"), FontAwesomeIcon.Seedling, Loc.N(SectionBrowse),
+            Loc.N("Every item miners and botanists can gather, with where and when to find it"), Panels(DrawItemPage), false,
+            tooltip: Loc.N("Breaking rocks with a pickaxe or felling trees counts as gathering, why do you ask?")));
+        AddPage(new M3Page(FishPageId, Loc.N("Fish"), FontAwesomeIcon.Fish, Loc.N(SectionBrowse),
+            Loc.N("Every fish, with its bait, conditions and uptimes"), Panels(DrawFishPage), false,
+            tooltip: Loc.N("There are plenty of fish in the sea. And the air. And the sand. And the lava. And space, for some reason.")));
+        AddPage(new M3Page("weather", Loc.N("Weather"), FontAwesomeIcon.CloudSun, Loc.N(SectionBrowse),
+            Loc.N("The weather forecast in every zone for the coming days, and the last weather"), Panels(DrawWeatherPage), false,
+            tooltip: Loc.N("Yes, 'Gloom' is weather.")));
+        AddPage(new M3Page("locations", Loc.N("Locations"), FontAwesomeIcon.MapMarkedAlt, Loc.N(SectionBrowse),
+            Loc.N("Custom aetherytes and map marker locations for specific nodes"), Panels(DrawLocationsPage), false));
 
-        AddPage(new M3Page(AutoGatherPageId, "Auto-Gather", FontAwesomeIcon.Robot, SectionPlan,
-            "Lists of items for auto-gather to collect", Panels(DrawAutoGatherPage), false,
-            tooltip: "You read that right! Auto-gather!"));
-        AddPage(new M3Page("alarms", "Alarms", FontAwesomeIcon.Bell, SectionPlan,
-            "Alarms that tell you when nodes and fish come up", Panels(DrawAlarmPage), false,
-            tooltip: "Do you often find yourself late for a very important date? Set up your very own alarm clock."));
-        AddPage(new M3Page("gather_groups", "Gather Groups", FontAwesomeIcon.LayerGroup, SectionPlan,
-            "Gather different things depending on the time of day, and share them with others", Panels(DrawGatherGroupPage), false));
-        AddPage(new M3Page("gather_window", "Gather Window", FontAwesomeIcon.ListUl, SectionPlan,
-            "Presets for the small window that shows only the items you care about", Panels(DrawGatherWindowPage), false));
+        AddPage(new M3Page(AutoGatherPageId, Loc.N("Auto-Gather"), FontAwesomeIcon.Robot, Loc.N(SectionPlan),
+            Loc.N("Lists of items for auto-gather to collect"), Panels(DrawAutoGatherPage), false,
+            tooltip: Loc.N("You read that right! Auto-gather!")));
+        AddPage(new M3Page("alarms", Loc.N("Alarms"), FontAwesomeIcon.Bell, Loc.N(SectionPlan),
+            Loc.N("Alarms that tell you when nodes and fish come up"), Panels(DrawAlarmPage), false,
+            tooltip: Loc.N("Do you often find yourself late for a very important date? Set up your very own alarm clock.")));
+        AddPage(new M3Page("gather_groups", Loc.N("Gather Groups"), FontAwesomeIcon.LayerGroup, Loc.N(SectionPlan),
+            Loc.N("Gather different things depending on the time of day, and share them with others"), Panels(DrawGatherGroupPage), false));
+        AddPage(new M3Page("gather_window", Loc.N("Gather Window"), FontAwesomeIcon.ListUl, Loc.N(SectionPlan),
+            Loc.N("Presets for the small window that shows only the items you care about"), Panels(DrawGatherWindowPage), false));
 
-        AddPage(new M3Page("fish_records", "Fish Records", FontAwesomeIcon.Book, SectionFishing,
-            "Find, clean up and share the fishing data you have collected", Panels(DrawRecordPage), false));
-        AddPage(new M3Page("fish_stats", "Fishing Spot Stats", FontAwesomeIcon.ChartBar, SectionFishing,
-            "Your fish records summed up per fishing spot", Panels(DrawStatsPage), false, () => GatherBuddy.Config.EnableFishStats));
+        AddPage(new M3Page("fish_records", Loc.N("Fish Records"), FontAwesomeIcon.Book, Loc.N(SectionFishing),
+            Loc.N("Find, clean up and share the fishing data you have collected"), Panels(DrawRecordPage), false));
+        AddPage(new M3Page("fish_stats", Loc.N("Fishing Spot Stats"), FontAwesomeIcon.ChartBar, Loc.N(SectionFishing),
+            Loc.N("Your fish records summed up per fishing spot"), Panels(DrawStatsPage), false, () => GatherBuddy.Config.EnableFishStats));
 
         foreach (var page in _settings.Pages)
         {
-            AddPage(new M3Page(page.Id, page.Label, page.Icon, SectionSettings, page.Description, page.Draw));
+            var (label, description) = GatherBuddySettings.SourceTexts(page);
+            AddPage(new M3Page(page.Id, label, page.Icon, SectionSettings, description, page.Draw));
         }
 
-        AddPage(new M3Page(ConfigPresetsPageId, "Config Presets", FontAwesomeIcon.SlidersH, SectionSettings,
-            "Which actions and consumables auto-gather uses, for which items", DrawConfigPresetsPage, false));
+        AddPage(new M3Page(ConfigPresetsPageId, Loc.N("Config Presets"), FontAwesomeIcon.SlidersH, Loc.N(SectionSettings),
+            Loc.N("Which actions and consumables auto-gather uses, for which items"), DrawConfigPresetsPage, false));
 
-        AddPage(new M3Page("debug", "Debug", FontAwesomeIcon.Bug, SectionTools,
-            "Internal data, for troubleshooting", Panels(DrawDebugPage), false, tool: true,
-            tooltip: "I really hope there is a good reason for you seeing this."));
+        AddPage(new M3Page("debug", Loc.N("Debug"), FontAwesomeIcon.Bug, Loc.N(SectionTools),
+            Loc.N("Internal data, for troubleshooting"), Panels(DrawDebugPage), false, tool: true,
+            tooltip: Loc.N("I really hope there is a good reason for you seeing this.")));
     }
 
     private static Action Panels(Action draw)

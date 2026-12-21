@@ -1,6 +1,8 @@
 using Dalamud.Interface;
 using GatherBuddy.AutoGather;
 using GatherBuddy.Classes;
+using GatherBuddy.Config.Settings;
+using GatherBuddy.Localization;
 using GatherBuddy.RebornUI.Settings;
 using Lumina.Excel.Sheets;
 using RebornMaterial;
@@ -18,7 +20,7 @@ internal sealed partial class GatherBuddySettings
 
     private static readonly M3Segment[] AutoHookPresetSegments =
     [
-        new("GBR generated", FontAwesomeIcon.Magic, "GBR builds an AutoHook preset for each fish from its bait, hooksets and your config presets."),
+        new(Loc.N("GBR generated"), FontAwesomeIcon.Magic, Loc.N("GBR builds an AutoHook preset for each fish from its bait, hooksets and your config presets.")),
         new("My presets", FontAwesomeIcon.User,
             "Use your own AutoHook presets named after the fish's item ID (for example '46188' for Goldentail); find fish IDs by hovering over fish in the Fish page. "
           + "Fish without a matching preset fall back to a GBR-generated one. Your presets are never deleted; only GBR-generated presets are cleaned up."),
@@ -27,6 +29,7 @@ internal sealed partial class GatherBuddySettings
     ];
 
     private List<(uint Id, string Name)> _mounts = [];
+    private Func<int, string>? _mountName;
     private DateTime _mountsRefreshed = DateTime.MinValue;
 
     private Fish[]? _presetFish;
@@ -35,159 +38,51 @@ internal sealed partial class GatherBuddySettings
     private string _presetName = string.Empty;
 
     private M3SettingsPage BuildAutoGatherPage()
-        => new(AutoGatherPageId, "Auto-Gather settings", FontAwesomeIcon.Robot, "How auto-gather moves, gathers, fishes and looks after your gear",
-            new M3SettingsGroup("general", "General", FontAwesomeIcon.Leaf, null,
-                Custom("Select mount mount roulette", DrawMountSelector),
-                Float("Mount up distance", "The distance at which you will mount up to move to a node.",
-                    () => AutoCfg.MountUpDistance, v => AutoCfg.MountUpDistance = v, 0.1f, 100f, 0.5f, unit: "y"),
-                Float("Landing distance",
-                    "The fixed distance from the node at which you will try to land. Used when random landing positions are disabled, "
-                  + "or when no collected data is available. Low values make it harder to dismount; high values may produce odd paths. "
-                  + "Reasonable values are between 4 and 8 yalms.",
-                    () => AutoCfg.LandingDistance, v => AutoCfg.LandingDistance = v, 0f, 50f, 0.5f, unit: "y"),
-                Toggle("Move while mounting up", "Begin pathfinding to the next node while summoning a mount.",
-                    () => AutoCfg.MoveWhileMounting, v => AutoCfg.MoveWhileMounting = v),
-                Custom("Play a sound when done gathering honk playback volume", () =>
-                {
-                    SettingRows.Switch("Play a sound when done gathering",
-                        "Play a sound when auto-gathering shuts down because your list is complete.",
-                        AutoCfg.HonkMode, v => AutoCfg.HonkMode = v);
-                    if (!AutoCfg.HonkMode)
-                    {
-                        return;
-                    }
-
-                    using var sub = M3SubGroup.Begin();
-                    SettingRows.Slider("Playback volume", null, AutoCfg.SoundPlaybackVolume, 0, 100, v => AutoCfg.SoundPlaybackVolume = v);
-                }),
-                PluginToggle("Check retainer inventories", "Use Allagan Tools to check retainer inventories when doing inventory calculations.",
-                    () => AutoCfg.CheckRetainers, v => AutoCfg.CheckRetainers = v, AllaganTools),
-                Toggle("Teleport to next timed item",
-                    "Teleport to an upcoming timed node or fishing spot and wait at the aetheryte when there is nothing else to gather. "
-                  + "This option has priority over going home when idle.",
-                    () => AutoCfg.TeleportToNextNode, v => AutoCfg.TeleportToNextNode = v),
-                PluginToggle("Go home when done", "Uses the '/li auto' command to take you home when done gathering.",
-                    () => AutoCfg.GoHomeWhenDone, v => AutoCfg.GoHomeWhenDone = v, Lifestream),
-                PluginToggle("Go home when idle", "Uses the '/li auto' command to take you home when waiting for timed nodes.",
-                    () => AutoCfg.GoHomeWhenIdle, v => AutoCfg.GoHomeWhenIdle = v, Lifestream),
-                Toggle("Gather any crystals when The Giving Land is off cooldown",
-                    "Gather random crystals on any regular node when The Giving Land is available, regardless of the current target item.",
-                    () => AutoCfg.UseGivingLandOnCooldown, v => AutoCfg.UseGivingLandOnCooldown = v),
-                Toggle("Use skills for fallback items", "Use skills when gathering items from fallback presets.",
-                    () => AutoCfg.UseSkillsForFallbackItems, v => AutoCfg.UseSkillsForFallbackItems = v),
-                Toggle("Abandon nodes without needed items",
-                    "Stop gathering and abandon the node when you have gathered enough items, or if the node didn't have any needed items in the first place.",
-                    () => AutoCfg.AbandonNodes, v => AutoCfg.AbandonNodes = v),
-                Toggle("Always gather maps when available", "GBR always gathers a map first when a node has one.",
-                    () => AutoCfg.AlwaysGatherMaps, v => AutoCfg.AlwaysGatherMaps = v)),
-            new M3SettingsGroup("fishing", "Fishing", FontAwesomeIcon.Fish, null,
-                Custom("AutoHook preset mode GBR generated my presets existing global preset fish ID", DrawAutoHookPresetMode),
-                IntSlider("Max fishing spot minutes", "The maximum number of minutes you will fish at a fishing spot.",
-                    () => AutoCfg.MaxFishingSpotMinutes, v => AutoCfg.MaxFishingSpotMinutes = v, 1, 40),
-                Toggle("Opt in to fishing data collection",
-                    "Whenever you catch a fish, the data for that fish is uploaded to a remote server, to make a usable auto-fishing feature possible. "
-                  + "No personal information about you or your character is collected, only data relevant to the caught fish. You can opt out again at any time.",
-                    () => AutoCfg.FishDataCollection, v => AutoCfg.FishDataCollection = v, "share"),
-                Toggle("Auto collectables", "Auto accept or decline collectable fish based on minimum collectability.",
-                    () => AutoCfg.AutoCollectablesFishing, v => AutoCfg.AutoCollectablesFishing = v),
-                Toggle("Defer repairs during fishing buffs",
-                    "Prevents GBR from stopping fishing for repairs while you have active fishing buffs, like Patience, Surface Slap, Identical Cast or Prize Catch.",
-                    () => AutoCfg.DeferRepairDuringFishingBuffs, v => AutoCfg.DeferRepairDuringFishingBuffs = v),
-                Toggle("Defer aetherial reduction during fishing buffs",
-                    "Prevents GBR from stopping fishing for aetherial reduction while you have active fishing buffs.",
-                    () => AutoCfg.DeferReductionDuringFishingBuffs, v => AutoCfg.DeferReductionDuringFishingBuffs = v),
-                Toggle("Defer materia extraction during fishing buffs",
-                    "Prevents GBR from stopping fishing for materia extraction while you have active fishing buffs.",
-                    () => AutoCfg.DeferMateriaExtractionDuringFishingBuffs, v => AutoCfg.DeferMateriaExtractionDuringFishingBuffs = v),
-                PluginToggle("Use hook timers in AutoHook presets", "Enable bite timer windows in generated AutoHook presets.",
-                    () => AutoCfg.UseHookTimers, v => AutoCfg.UseHookTimers = v, AutoHook),
+        => new(AutoGatherPageId, Loc.N(AutoGatherLabel), FontAwesomeIcon.Robot, Loc.N(AutoGatherDescription),
+            new M3SettingsGroup("general", Loc.N("General"), FontAwesomeIcon.Leaf, null,
+                Custom(MountSetting, DrawMountSelector),
+                Number(() => AutoCfg.MountUpDistance),
+                Number(() => AutoCfg.LandingDistance),
+                Toggle(() => AutoCfg.MoveWhileMounting),
+                Nested(() => AutoCfg.HonkMode, Slider(() => AutoCfg.SoundPlaybackVolume)),
+                Toggle(() => AutoCfg.CheckRetainers),
+                Toggle(() => AutoCfg.TeleportToNextNode),
+                Toggle(() => AutoCfg.GoHomeWhenDone),
+                Toggle(() => AutoCfg.GoHomeWhenIdle),
+                Toggle(() => AutoCfg.UseGivingLandOnCooldown),
+                Toggle(() => AutoCfg.UseSkillsForFallbackItems),
+                Toggle(() => AutoCfg.AbandonNodes),
+                Toggle(() => AutoCfg.AlwaysGatherMaps)),
+            new M3SettingsGroup("fishing", Loc.N("Fishing"), FontAwesomeIcon.Fish, null,
+                Custom(AutoHookModeSetting, DrawAutoHookPresetMode),
+                Slider(() => AutoCfg.MaxFishingSpotMinutes),
+                Toggle(() => AutoCfg.FishDataCollection),
+                Toggle(() => AutoCfg.AutoCollectablesFishing),
+                Toggle(() => AutoCfg.DeferRepairDuringFishingBuffs),
+                Toggle(() => AutoCfg.DeferReductionDuringFishingBuffs),
+                Toggle(() => AutoCfg.DeferMateriaExtractionDuringFishingBuffs),
+                Toggle(() => AutoCfg.UseHookTimers),
                 Custom("Manual preset generator AutoHook preset generate fish", DrawManualPresetGenerator)),
-            new M3SettingsGroup("advanced", "Advanced", FontAwesomeIcon.Wrench, null,
-                Custom("Repair gear when needed repair threshold durability", () =>
-                {
-                    SettingRows.Switch("Repair gear when needed", "Repair gear when it is almost broken.",
-                        AutoCfg.DoRepair, v => AutoCfg.DoRepair = v);
-                    if (!AutoCfg.DoRepair)
-                    {
-                        return;
-                    }
-
-                    using var sub = M3SubGroup.Begin();
-                    SettingRows.Slider("Repair threshold", "The percentage of durability at which you will repair your gear.",
-                        AutoCfg.RepairThreshold, 1, 100, v => AutoCfg.RepairThreshold = v);
-                }),
-                Toggle("Enable materia extraction", "Automatically extract materia from items with a complete spiritbond.",
-                    () => AutoCfg.DoMaterialize, v => AutoCfg.DoMaterialize = v),
-                Custom("Enable aetherial reduction always reduce all items", () =>
-                {
-                    SettingRows.Switch("Enable aetherial reduction",
-                        "Automatically perform aetherial reduction when idling, or if the number of free inventory slots drops below 20.",
-                        AutoCfg.DoReduce, v => AutoCfg.DoReduce = v);
-                    if (!AutoCfg.DoReduce)
-                    {
-                        return;
-                    }
-
-                    using var sub = M3SubGroup.Begin();
-                    SettingRows.Switch("Always reduce all items",
-                        "When free inventory slots drop below 20 while gathering, emergency reduction is performed for all items at once "
-                      + "instead of only one item type.",
-                        AutoCfg.AlwaysReduceAllItems, v => AutoCfg.AlwaysReduceAllItems = v);
-                }),
-                Custom("Wait for AutoRetainer multi-mode threshold seconds delay timed nodes", () =>
-                {
-                    SettingRows.PluginSwitch("Wait for AutoRetainer multi-mode",
-                        "Pause GBR automatically when AutoRetainer has retainers to process during multi-mode.",
-                        AutoCfg.AutoRetainerMultiMode, v => AutoCfg.AutoRetainerMultiMode = v, AutoRetainer);
-                    if (!AutoCfg.AutoRetainerMultiMode)
-                    {
-                        return;
-                    }
-
-                    using var sub = M3SubGroup.Begin();
-                    SettingRows.Number("AutoRetainer threshold",
-                        "How many seconds before a retainer venture completes GBR should pause and wait for multi-mode.",
-                        AutoCfg.AutoRetainerMultiModeThreshold, 0, 3600, v => AutoCfg.AutoRetainerMultiModeThreshold = v, 10, "s");
-                    SettingRows.Switch("Delay AutoRetainer for timed nodes",
-                        "Wait to process retainers until after active and upcoming timed nodes are gathered.",
-                        AutoCfg.AutoRetainerDelayForTimedNodes, v => AutoCfg.AutoRetainerDelayForTimedNodes = v);
-                }),
-                Toggle("Diadem auto-aethercannon",
-                    "Automatically target and fire the aethercannon at nearby enemies when the gauge is ready (200 or more). "
-                  + "Only fires while not pathing, with a 2 second cooldown between uses.",
-                    () => AutoCfg.DiademAutoAetherCannon, v => AutoCfg.DiademAutoAetherCannon = v),
-                Toggle("Diadem windmire jumps",
-                    "Use windmires to jump between islands in the Diadem when they save a significant distance over normal movement.",
-                    () => AutoCfg.DiademWindmireJumps, v => AutoCfg.DiademWindmireJumps = v),
-                Toggle("Re-enter the Diadem to reset clouded nodes",
-                    "After gathering umbral items from a clouded node, re-enter the instance to make the node reappear.",
-                    () => AutoCfg.DiademFarmCloudedNodes, v => AutoCfg.DiademFarmCloudedNodes = v),
-                Custom("Item sorting method location none", () => SettingRows.Combo("Item sorting method",
-                    "What method to use when sorting items internally.", AutoCfg.SortingMethod, v => AutoCfg.SortingMethod = v)),
-                Custom("Lifestream command auto", () => SettingRows.Text("Lifestream command",
-                    "The command used when idling or done gathering. Do not include '/li'. Be careful when changing this; GBR does not validate it.",
-                    AutoCfg.LifestreamCommand, v => AutoCfg.LifestreamCommand = string.IsNullOrEmpty(v) ? "auto" : v, "auto", 100)),
-                Float("Anti-stuck cooldown", "The time in seconds before the navigation system resets if you are stuck.",
-                    () => AutoCfg.NavResetCooldown, v => AutoCfg.NavResetCooldown = v, 0.1f, 10f, 0.1f, unit: "s"),
-                Float("Stuck threshold", "The time in seconds before the navigation system considers you stuck.",
-                    () => AutoCfg.NavResetThreshold, v => AutoCfg.NavResetThreshold = v, 0.1f, 10f, 0.1f, unit: "s"),
-                Int("Timed node precognition", "How many seconds before a node is actually up GBR should consider it up.",
-                    () => AutoCfg.TimedNodePrecog, v => AutoCfg.TimedNodePrecog = v, 0, 600, 5, "s", "seconds"),
-                Int("Execution delay", "Delay executing each action by this amount.",
-                    () => (int)AutoCfg.ExecutionDelay, v => AutoCfg.ExecutionDelay = (uint)Math.Clamp(v, 0, 10000), 0, 10000, 50, "ms", "milliseconds"),
-                Toggle("Enable gathering window interaction",
-                    "Automatically gather items. Disable this for navigation-only mode; disabling it is unsupported.",
-                    () => AutoCfg.DoGathering, v => AutoCfg.DoGathering = v, "nav only mode"),
-                Toggle("Disable map marker navigation", "Whether or not to navigate using map markers (timed nodes only).",
-                    () => AutoCfg.DisableFlagPathing, v => AutoCfg.DisableFlagPathing = v, "flag"),
-                Toggle("Use navmesh navigation", "Use NavReborn or vnavmesh navigation to move your character automatically. NavReborn is preferred when both are loaded.",
-                    () => AutoCfg.UseNavigation, v => AutoCfg.UseNavigation = v),
-                Toggle("Force walking", "Force walking to nodes instead of using mounts.",
-                    () => AutoCfg.ForceWalking, v => AutoCfg.ForceWalking = v),
-                Toggle("Disable random landing positions",
-                    "GBR collects the positions where players were seen gathering and lands at one of them at random. "
-                  + "Turn this on to use the fixed landing distance instead.",
-                    () => AutoCfg.DisableRandomLandingPositions, v => AutoCfg.DisableRandomLandingPositions = v, "offsets")));
+            new M3SettingsGroup("advanced", Loc.N("Advanced"), FontAwesomeIcon.Wrench, null,
+                Nested(() => AutoCfg.DoRepair, Slider(() => AutoCfg.RepairThreshold)),
+                Toggle(() => AutoCfg.DoMaterialize),
+                Nested(() => AutoCfg.DoReduce, Toggle(() => AutoCfg.AlwaysReduceAllItems)),
+                Nested(() => AutoCfg.AutoRetainerMultiMode, Number(() => AutoCfg.AutoRetainerMultiModeThreshold),
+                    Toggle(() => AutoCfg.AutoRetainerDelayForTimedNodes)),
+                Toggle(() => AutoCfg.DiademAutoAetherCannon),
+                Toggle(() => AutoCfg.DiademWindmireJumps),
+                Toggle(() => AutoCfg.DiademFarmCloudedNodes),
+                Combo(() => AutoCfg.SortingMethod),
+                Custom(LifestreamSetting, () => SettingRows.Text(LifestreamSetting, "auto", 100)),
+                Number(() => AutoCfg.NavResetCooldown),
+                Number(() => AutoCfg.NavResetThreshold),
+                Number(() => AutoCfg.TimedNodePrecog),
+                Number(() => AutoCfg.ExecutionDelay),
+                Toggle(() => AutoCfg.DoGathering),
+                Toggle(() => AutoCfg.DisableFlagPathing),
+                Toggle(() => AutoCfg.UseNavigation),
+                Toggle(() => AutoCfg.ForceWalking),
+                Toggle(() => AutoCfg.DisableRandomLandingPositions)));
 
     private unsafe void RefreshMounts()
     {
@@ -226,42 +121,57 @@ internal sealed partial class GatherBuddySettings
         _mounts = mounts;
     }
 
+    private static ConfigSetting<string> LifestreamSetting
+        => field ??= S(() => AutoCfg.LifestreamCommand);
+
+    private static ConfigSetting<uint> MountSetting
+        => field ??= S(() => AutoCfg.AutoGatherMountId);
+
+    private static ConfigSetting<AutoHookPresetMode> AutoHookModeSetting
+        => field ??= S(() => AutoCfg.AutoHookPresetMode);
+
+    private static readonly AutoHookPresetMode[] AutoHookPresetModes = [AutoHookPresetMode.Generated, AutoHookPresetMode.Existing, AutoHookPresetMode.Global];
+
     private static void DrawAutoHookPresetMode()
     {
+        var setting = AutoHookModeSetting;
         var available = Plugin.AutoHook.Enabled;
-        var supporting = "Which AutoHook preset rod fishing uses. Spearfishing always uses GBR-generated AutoGig presets.";
-        if (!available)
-        {
-            supporting += " Requires AutoHook.";
-        }
-
-        var index = (int)AutoCfg.AutoHookPresetMode;
-        if (!M3Widgets.RowSegmented("AutoHook preset", ref index, AutoHookPresetSegments, supporting, available)
-         || index == (int)AutoCfg.AutoHookPresetMode)
-        {
-            return;
-        }
-
-        AutoCfg.AutoHookPresetMode = (AutoHookPresetMode)index;
-        Config.Save();
+        SettingRows.Segmented(setting, AutoHookPresetModes, AutoHookPresetSegments, available,
+            available ? null : $"{setting.Description} {Loc.T("Requires AutoHook.")}");
     }
 
     private void DrawMountSelector()
     {
         RefreshMounts();
-        var current = AutoCfg.AutoGatherMountId;
-        var index = Math.Max(0, _mounts.FindIndex(m => m.Id == current));
-        if (M3Widgets.RowCombo("Mount", ref index, _mounts.Count, i => _mounts[i].Name, "The mount auto-gather summons.", search: true)
-         && index >= 0 && index < _mounts.Count && _mounts[index].Id != current)
+        _mountName ??= i => _mounts[i].Name;
+        SettingRows.Row(MountSetting, (Mounts: _mounts, Name: _mountName), static (ConfigSetting<uint> _,
+            (List<(uint Id, string Name)> Mounts, Func<int, string> Name) state, string label, string? description, bool enabled, ref uint value) =>
         {
-            AutoCfg.AutoGatherMountId = _mounts[index].Id;
-            Config.Save();
-        }
+            var mounts = state.Mounts;
+            var index = 0;
+            for (var i = 0; i < mounts.Count; ++i)
+            {
+                if (mounts[i].Id == value)
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            if (!M3Widgets.RowCombo(label, ref index, mounts.Count, state.Name, description, search: true, enabled: enabled)
+             || index < 0 || index >= mounts.Count)
+            {
+                return false;
+            }
+
+            value = mounts[index].Id;
+            return true;
+        });
     }
 
     private void DrawManualPresetGenerator()
     {
-        M3Widgets.SectionLabel("Manual preset generator");
+        M3Widgets.SectionLabel(Loc.T("Manual preset generator"));
         if (_presetFish == null)
         {
             var fishes = new List<Fish>();
