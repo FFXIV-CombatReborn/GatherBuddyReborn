@@ -209,15 +209,16 @@ public partial class AutoGatherListsManager : IDisposable
 
     public static AutoGatherListsManager Load()
     {
-        static AutoGatherList.Config[] Parse(JToken token, int _)
-            => token.ToObject<AutoGatherList.Config[]>() ?? throw new InvalidDataException("The file is empty.");
+        static AutoGatherListsManager Parse(JToken token, int _)
+            => new(token.ToObject<AutoGatherList.Config[]>() ?? throw new InvalidDataException("The file is empty."));
 
-        var configs = SaveFile.Load(Parse, "Auto-gather lists");
-        if (configs == null && !SaveFile.Exists)
+        var existed = SaveFile.Exists;
+        var manager = SaveFile.Load(Parse, "Auto-gather lists");
+        if (manager == null && !existed)
         {
-            configs = new ConfigSiblingFile(FileNameFallback, 1).Load(Parse, "Auto-gather lists from the gather window", false);
+            manager = new ConfigSiblingFile(FileNameFallback, 1).Load(Parse, "Auto-gather lists from the gather window", false);
         }
 
-        return configs != null ? new AutoGatherListsManager(configs) : new AutoGatherListsManager();
+        return manager ?? new AutoGatherListsManager();
     }
 }
