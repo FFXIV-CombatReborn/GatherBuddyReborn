@@ -300,13 +300,12 @@ public class AutoHookPresetBuilder
             var predatorPresetName = $"{presetName}_Predators";
             var targetPresetName = $"{presetName}_Target";
 
-            var predatorPreset = BuildPredatorPreset(predatorPresetName, targetPresetName, fishArray, gbrPreset, multiHookConfig);
-            presets.Add(predatorPreset);
-
             MultiHookConfig? targetMultiHookConfig = multiHookConfig == null
                 ? null
                 : new MultiHookConfig(MultiHookAction.None, 0, true);
             var targetPreset = BuildTargetPreset(targetPresetName, predatorPresetName, fishArray, gbrPreset, targetMultiHookConfig);
+            var predatorPreset = BuildPredatorPreset(predatorPresetName, targetPresetName, targetPreset.ExtraCfg?.ForcedBaitId ?? 0, fishArray, gbrPreset, multiHookConfig);
+            presets.Add(predatorPreset);
             presets.Add(targetPreset);
         }
         else
@@ -324,7 +323,7 @@ public class AutoHookPresetBuilder
         return presets[0];
     }
 
-    private static AHCustomPresetConfig BuildPredatorPreset(string presetName, string targetPresetName, Fish[] targetFish, ConfigPreset? gbrPreset, MultiHookConfig? multiHookConfig)
+    private static AHCustomPresetConfig BuildPredatorPreset(string presetName, string targetPresetName, uint targetBaitId, Fish[] targetFish, ConfigPreset? gbrPreset, MultiHookConfig? multiHookConfig)
     {
         var preset = new AHCustomPresetConfig(presetName);
 
@@ -364,7 +363,7 @@ public class AutoHookPresetBuilder
             (f.Mooches.Length > 0 ? fishWithMooch : fishWithBait).Add(f);
         }
 
-        uint? actualBaitId = null;
+        var effectiveBaitIds = new Dictionary<uint, uint>();
 
         var baitGroups = fishWithBait.GroupInOrder(f => f.InitialBait.Id);
         foreach (var group in baitGroups)
@@ -376,20 +375,19 @@ public class AutoHookPresetBuilder
             }
 
             var effectiveBaitId = ResolveEffectiveBaitId(baitId);
+            effectiveBaitIds[baitId] = effectiveBaitId;
 
-            if (actualBaitId == null)
+            var hookConfig = preset.ListOfBaits.Find(config => config.BaitFish.Id == (int)effectiveBaitId);
+            if (hookConfig == null)
             {
-                actualBaitId = effectiveBaitId;
+                hookConfig = new AHHookConfig((int)effectiveBaitId);
+                preset.ListOfBaits.Add(hookConfig);
             }
-
-            var hookConfig = new AHHookConfig((int)effectiveBaitId);
 
             foreach (var fish in group.Items)
             {
                 ConfigureHookForFish(hookConfig, fish, gbrPreset, multiHookConfig);
             }
-
-            preset.ListOfBaits.Add(hookConfig);
         }
 
         var moochGroups = fishWithMooch.GroupInOrder(f => f.Mooches[^1].ItemId);
@@ -406,7 +404,7 @@ public class AutoHookPresetBuilder
             preset.ListOfMooch.Add(hookConfig);
         }
 
-        var finalPredatorFish = new HashSet<Fish>();
+        var requiredCatches = new Dictionary<Fish, int>();
         foreach (var target in targetFish)
         {
             if (target.Predators.Length == 0)
@@ -414,30 +412,107 @@ public class AutoHookPresetBuilder
                 continue;
             }
 
-            foreach (var (predatorFish, _) in target.Predators)
+            foreach (var (predatorFish, count) in target.Predators)
             {
                 if (!predatorFish.IsSpearFish)
                 {
-                    finalPredatorFish.Add(predatorFish);
+                    requiredCatches[predatorFish] = Math.Max(count, requiredCatches.GetValueOrDefault(predatorFish));
                 }
             }
         }
 
         foreach (var fish in predators)
         {
-            AddFishConfig(preset, fish, [.. finalPredatorFish], predators, gbrPreset);
+            AddFishConfig(preset, fish, [.. requiredCatches.Keys], predators, gbrPreset);
         }
 
-        ConfigureExtraCfg(preset, actualBaitId);
+        foreach (var fish in requiredCatches.Keys)
+        {
+            if (!preset.ListOfFish.Exists(config => config.Fish.Id == (int)fish.ItemId))
+            {
+                preset.ListOfFish.Add(new AHFishConfig((int)fish.ItemId));
+            }
+        }
 
-        preset.ExtraCfg ??= new AHExtraCfg { Enabled = true };
-        preset.ExtraCfg.SwapPresetIntuitionGain = true;
-        preset.ExtraCfg.PresetToSwapIntuitionGain = targetPresetName;
+        preset.ExtraCfg = new AHExtraCfg
+        {
+            Enabled = true,
+            Triggers =
+            [
+                CreateIntuitionTrigger(true, targetPresetName, targetBaitId),
+                .. CreatePredatorBaitTriggers(requiredCatches, effectiveBaitIds),
+            ],
+        };
 
         ConfigureAutoCasts(preset, [.. predators], gbrPreset);
 
         return preset;
     }
+
+    private static AHExtraTrigger CreateIntuitionTrigger(bool intuitionActive, string presetToSwap, uint baitId)
+        => new()
+        {
+            ConditionSet = new() { Groups = [new() { Conditions = [CreateIntuitionCondition(intuitionActive)] }] },
+            SwapPreset = true,
+            PresetToSwap = presetToSwap,
+            SwapBait = baitId != 0,
+            BaitToSwap = baitId != 0 ? new AHBaitFishClass(baitId) : new AHBaitFishClass(),
+            ResetFishCaughtCounter = true,
+        };
+
+    private static List<AHExtraTrigger> CreatePredatorBaitTriggers(Dictionary<Fish, int> requiredCatches, Dictionary<uint, uint> effectiveBaitIds)
+    {
+        var catchable = new List<(uint BaitId, uint FishId, int Count)>();
+        foreach (var (fish, count) in requiredCatches)
+        {
+            if (effectiveBaitIds.TryGetValue(fish.InitialBait.Id, out var baitId))
+            {
+                catchable.Add((baitId, fish.ItemId, count));
+            }
+        }
+
+        var stages = catchable.GroupInOrder(entry => entry.BaitId);
+        var triggers = new List<AHExtraTrigger>(stages.Count);
+        var completed = new List<AHCondition>();
+        for (var i = 0; i < stages.Count; ++i)
+        {
+            var (baitId, catches) = stages[i];
+            var conditionSet = new AHConditionSet
+            {
+                Groups = [new() { Conditions = [CreateIntuitionCondition(false), .. completed] }],
+            };
+
+            if (i < stages.Count - 1)
+            {
+                conditionSet.Groups.Add(new()
+                {
+                    CombineMode = AHConditionGroup.CombineAny,
+                    Conditions = catches.ConvertAll(entry => CreateCatchCountCondition(entry.FishId, entry.Count, "<")),
+                });
+            }
+
+            triggers.Add(new()
+            {
+                ConditionSet = conditionSet,
+                SwapBait = true,
+                BaitToSwap = new AHBaitFishClass(baitId),
+            });
+            completed.AddRange(catches.ConvertAll(entry => CreateCatchCountCondition(entry.FishId, entry.Count, ">=")));
+        }
+
+        return triggers;
+    }
+
+    private static AHCondition CreateIntuitionCondition(bool active)
+        => new("IntuitionActiveCD", active ? [] : new Dictionary<string, object> { ["inv"] = true });
+
+    private static AHCondition CreateCatchCountCondition(uint fishId, int count, string op)
+        => new("FishCountCD", new Dictionary<string, object>
+        {
+            ["id"] = fishId,
+            ["val"] = count,
+            ["op"] = op,
+        });
 
     private static AHCustomPresetConfig BuildTargetPreset(string presetName, string predatorPresetName, Fish[] targetFish, ConfigPreset? gbrPreset, MultiHookConfig? multiHookConfig)
     {
@@ -511,8 +586,7 @@ public class AutoHookPresetBuilder
         ConfigureExtraCfg(preset, actualBaitId);
 
         preset.ExtraCfg ??= new AHExtraCfg { Enabled = true };
-        preset.ExtraCfg.SwapPresetIntuitionLost = true;
-        preset.ExtraCfg.PresetToSwapIntuitionLost = predatorPresetName;
+        preset.ExtraCfg.Triggers.Add(CreateIntuitionTrigger(false, predatorPresetName, 0));
 
         ConfigureAutoCasts(preset, targetFish, gbrPreset);
 

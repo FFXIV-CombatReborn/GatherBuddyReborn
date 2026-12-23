@@ -19,14 +19,14 @@ public partial class FishingParser
             fishingSpotName += $" ({cosmicMissionHack.Value:D5})";
         }
 
-        if (FishingSpotNames.TryGetValue(fishingSpotName, out var fishingSpot))
+        if (TryGetFishingSpot(fishingSpotName, out var fishingSpot))
         {
             BeganFishing?.Invoke(fishingSpot);
         }
         // Hack against 'The' special cases.
         else if (GatherBuddy.Language == ClientLanguage.English
               && fishingSpotName.StartsWith("the ")
-              && FishingSpotNames.TryGetValue(fishingSpotName[4..], out fishingSpot))
+              && TryGetFishingSpot(fishingSpotName[4..], out fishingSpot))
         {
             BeganFishing?.Invoke(fishingSpot);
         }
@@ -39,14 +39,14 @@ public partial class FishingParser
     private void HandleSpotDiscoveredMatch(Match match)
     {
         var fishingSpotName = match.Groups["FishingSpot"].Value.ToLowerInvariant();
-        if (FishingSpotNames.TryGetValue(fishingSpotName, out var fishingSpot))
+        if (TryGetFishingSpot(fishingSpotName, out var fishingSpot))
         {
             IdentifiedSpot?.Invoke(fishingSpot);
         }
         // Hack against 'The' special cases.
         else if (GatherBuddy.Language == ClientLanguage.English
               && fishingSpotName.StartsWith("the ")
-              && FishingSpotNames.TryGetValue(fishingSpotName[4..], out fishingSpot))
+              && TryGetFishingSpot(fishingSpotName[4..], out fishingSpot))
         {
             IdentifiedSpot?.Invoke(fishingSpot);
         }

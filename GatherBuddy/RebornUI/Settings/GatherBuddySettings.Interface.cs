@@ -70,7 +70,6 @@ internal sealed partial class GatherBuddySettings
                 Custom("Reset window", DrawResetWindow)),
             new M3SettingsGroup("main_window", Loc.N("Main window"), FontAwesomeIcon.WindowMaximize, null,
                 Toggle(() => Config.OpenOnStart),
-                Toggle(() => Config.CloseOnEscape),
                 Toggle(() => Config.MainWindowLockResize),
                 Custom(MainHotkeySetting, () => SettingRows.Hotkey(MainHotkeySetting)),
                 Toggle(() => Config.ShowWeatherNames),

@@ -67,7 +67,7 @@ public partial class Interface
 
     private string GenerateSpotReport()
     {
-        var spotRecords = _records.FindAll(r => r.SpotId == _selectedSpot.Id && r is { HasCatch: true, HasBait: true });
+        var spotRecords = _records.FindAll(r => r.SpotId == _selectedSpot.Id && r is { HasCatch: true, HasBait: true, IsOceanCatchAtWrongSpot: false });
         var recordsAtSpot = new List<(Bait Bait, List<FishRecord> Records, int Index)>();
         foreach (var (_, baitGroupRecords) in GroupRecords(spotRecords, static r => r.BaitId))
         {
@@ -395,7 +395,7 @@ public partial class Interface
 
     private void DrawFishInfo()
     {
-        var recordsAtSpot = _records.FindAll(r => r.HasSpot && r.SpotId == _selectedSpot.Id && r.HasCatch && r.HasBait);
+        var recordsAtSpot = _records.FindAll(r => r.HasSpot && r.SpotId == _selectedSpot.Id && r.HasCatch && r.HasBait && !r.IsOceanCatchAtWrongSpot);
 
         // Group by FishId
         var fishGroups = GroupRecords(recordsAtSpot, static r => r.CatchId);

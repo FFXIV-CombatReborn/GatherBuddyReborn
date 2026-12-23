@@ -85,9 +85,6 @@ public partial class Configuration : IPluginConfiguration
     [Node("interface")]
     [Setting("Lock window size", "Stop the main window from being resized.", Keywords = "lock config ui size")]
     public bool MainWindowLockResize { get; set; } = false;
-    [Node("interface")]
-    [Setting("Escape closes main window", "Pressing Escape while the main window is focused closes it.")]
-    public bool CloseOnEscape { get; set; } = true;
     [Node("general")]
     [Setting("Enable gear change", "Automatically switch to the correct job gear for a node, using the miner, botanist and fisher sets below.")]
     public bool UseGearChange { get; set; } = true;

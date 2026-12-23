@@ -20,7 +20,8 @@ public unsafe partial class FishingParser : IDisposable
 
     public FishingParser(IGameInteropProvider provider)
     {
-        FishingSpotNames = SetupFishingSpotNames();
+        FishingSpotNames = SetupFishingSpotNames(false);
+        OceanFishingSpotNames = SetupFishingSpotNames(true);
 
         _catchHook = provider.HookFromAddress<AgentCatch.Delegates.UpdateCatch>(
             (nint)AgentCatch.MemberFunctionPointers.UpdateCatch,

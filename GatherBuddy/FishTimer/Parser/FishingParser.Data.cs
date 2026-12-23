@@ -2,26 +2,44 @@
 using Dalamud.Game.Text.SeStringHandling;
 using Lumina.Excel.Sheets;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using FishingSpot = GatherBuddy.Classes.FishingSpot;
 
 namespace GatherBuddy.FishTimer.Parser;
 
 public partial class FishingParser
 {
+    private const uint OceanFishingIntendedUse = 46;
+
     public readonly Dictionary<string, FishingSpot> FishingSpotNames;
+    public readonly Dictionary<string, FishingSpot> OceanFishingSpotNames;
     private readonly Regexes _regexes = Regexes.FromLanguage(GatherBuddy.Language);
 
-    private static Dictionary<string, FishingSpot> SetupFishingSpotNames()
-        => GatherBuddy.Language == ClientLanguage.German
-            ? SetupFishingSpotNamesGerman()
-            : SetupFishingSpotNamesDefault();
+    private static bool IsOceanFishingSpot(FishingSpot spot)
+        => spot.Territory.Data.TerritoryIntendedUse.RowId is OceanFishingIntendedUse;
 
-    private static Dictionary<string, FishingSpot> SetupFishingSpotNamesDefault()
+    private static bool IsOnOceanFishingTrip()
+        => Dalamud.GameData.GetExcelSheet<TerritoryType>().GetRowOrDefault(Dalamud.ClientState.TerritoryType)?.TerritoryIntendedUse.RowId is OceanFishingIntendedUse;
+
+    private bool TryGetFishingSpot(string lowerName, [NotNullWhen(true)] out FishingSpot? fishingSpot)
+    {
+        var (preferred, other) = IsOnOceanFishingTrip()
+            ? (OceanFishingSpotNames, FishingSpotNames)
+            : (FishingSpotNames, OceanFishingSpotNames);
+        return preferred.TryGetValue(lowerName, out fishingSpot) || other.TryGetValue(lowerName, out fishingSpot);
+    }
+
+    private static Dictionary<string, FishingSpot> SetupFishingSpotNames(bool ocean)
+        => GatherBuddy.Language == ClientLanguage.German
+            ? SetupFishingSpotNamesGerman(ocean)
+            : SetupFishingSpotNamesDefault(ocean);
+
+    private static Dictionary<string, FishingSpot> SetupFishingSpotNamesDefault(bool ocean)
     {
         var ret = new Dictionary<string, FishingSpot>();
         foreach (var fs in GatherBuddy.GameData.FishingSpots.Values)
         {
-            if (!fs.Spearfishing)
+            if (!fs.Spearfishing && IsOceanFishingSpot(fs) == ocean)
             {
                 ret.TryAdd(fs.Name.ToLowerInvariant(), fs);
             }
@@ -31,14 +49,14 @@ public partial class FishingParser
     }
 
     // German has some weird rules for fishing spot names, thus special consideration.
-    private static Dictionary<string, FishingSpot> SetupFishingSpotNamesGerman()
+    private static Dictionary<string, FishingSpot> SetupFishingSpotNamesGerman(bool ocean)
     {
         var ret = new Dictionary<string, FishingSpot>();
         var placeNameSheet = Dalamud.GameData.GetExcelSheet<PlaceName>(ClientLanguage.German);
 
         foreach (var fs in GatherBuddy.GameData.FishingSpots.Values)
         {
-            if (fs.Spearfishing)
+            if (fs.Spearfishing || IsOceanFishingSpot(fs) != ocean)
             {
                 continue;
             }

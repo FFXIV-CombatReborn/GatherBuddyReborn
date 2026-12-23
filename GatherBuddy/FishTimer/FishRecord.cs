@@ -226,6 +226,12 @@ public partial class FishRecord
     public bool HasCatch
         => _catch != 0;
 
+    [NotMapped]
+    [IgnoreMember]
+    [JsonIgnore]
+    public bool IsOceanCatchAtWrongSpot
+        => Catch is { OceanFish: true } && FishingSpot is { } spot && !Array.Exists(spot.Items, f => f.OceanFish);
+
     public void SetTugHook(BiteType bite, HookSet set)
     {
         var b = bite switch
