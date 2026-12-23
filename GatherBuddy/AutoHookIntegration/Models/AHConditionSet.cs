@@ -17,6 +17,8 @@ public class AHConditionSet
 
 public class AHConditionGroup
 {
+    public const int CombineAny = 1;
+
     [JsonProperty("m")]
     public int CombineMode { get; set; }
 

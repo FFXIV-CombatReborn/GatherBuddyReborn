@@ -19,6 +19,7 @@ public partial class FishRecorder
     public const string RemoteUrl = "https://sevxzz9056.execute-api.us-east-1.amazonaws.com/fishwrap";
     public const string RemoteFishRecordsFileName = "GatherBuddy.CustomInfo.fish_records.json";
     private const int RecordsPerRequest = 100;
+    private const float MislabelledShipRadius = 50f;
     internal List<FishRecord> RemoteRecords = [];
     internal Queue<FishRecord> RecordsToUpload = new();
     public Task RemoteRecordsUploadTask { get; private set; } = Task.CompletedTask;
@@ -37,6 +38,7 @@ public partial class FishRecorder
     public void QueueHistoricalRecords()
     {
         var records = Records.FindAll(r => r.PositionDataValid);
+        RemoveMislabelledOceanRecords(records);
         foreach (var record in records)
         {
             RecordsToUpload.Enqueue(record);
@@ -121,6 +123,26 @@ public partial class FishRecorder
         return (selectedRecord.Position, selectedRecord.RotationAngle);
     }
 
+    private static void RemoveMislabelledOceanRecords(List<FishRecord> records)
+    {
+        var shipPositions = new List<(ushort SpotId, Vector3 Position)>();
+        foreach (var record in records)
+        {
+            if (record.IsOceanCatchAtWrongSpot)
+            {
+                shipPositions.Add((record.SpotId, record.Position));
+            }
+        }
+
+        if (shipPositions.Count == 0)
+        {
+            return;
+        }
+
+        records.RemoveAll(r => r.IsOceanCatchAtWrongSpot
+            || !r.HasCatch && shipPositions.Exists(p => p.SpotId == r.SpotId && Vector3.Distance(p.Position, r.Position) < MislabelledShipRadius));
+    }
+
     private List<FishRecord> GetValidRecords(FishingSpot spot, IReadOnlyCollection<Vector3>? excludedPositions)
     {
         var result = new List<FishRecord>();
@@ -135,6 +157,7 @@ public partial class FishRecorder
             AddIfValid(r);
         }
 
+        RemoveMislabelledOceanRecords(result);
         return result;
 
         void AddIfValid(FishRecord r)
