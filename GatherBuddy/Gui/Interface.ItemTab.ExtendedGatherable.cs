@@ -126,10 +126,11 @@ public partial class Interface
                 GatherBuddy.Log.Debug($"[GatherablesTab] Gatherable {Data.ItemId} has mixed leveling classification across nodes.");
             }
 
-            NotTrackedByGatheringLog = Data.ItemData.IsCollectable
-             || Data.ItemData.AlwaysCollectable
-             || Data.IsTreasureMap
-             || Data.ItemData.ItemSearchCategory.RowId == 0;
+            NotTrackedByGatheringLog = !Data.IsInLevelGatheringLog
+             && (Data.ItemData.IsCollectable
+                 || Data.ItemData.AlwaysCollectable
+                 || Data.IsTreasureMap
+                 || Data.ItemData.ItemSearchCategory.RowId == 0);
 
             UpdateGatheredStatus();
         }

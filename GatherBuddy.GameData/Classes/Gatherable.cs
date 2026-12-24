@@ -16,6 +16,8 @@ public class Gatherable : IComparable<Gatherable>, IGatherable
     public MultiString Name { get; }
     public List<GatheringNode> NodeList { get; } = [];
 
+    public bool IsInLevelGatheringLog { get; }
+
     public int InternalLocationId { get; internal set; }
 
     public IReadOnlyList<ILocation> Locations
@@ -40,8 +42,9 @@ public class Gatherable : IComparable<Gatherable>, IGatherable
 
     public Weather UmbralWeather => NodeList.Count > 0 ? NodeList[0].UmbralWeather : Weather.Invalid;
 
-    public Gatherable(GameData gameData, GatheringItem gatheringData)
+    public Gatherable(GameData gameData, GatheringItem gatheringData, bool isInLevelGatheringLog)
     {
+        IsInLevelGatheringLog = isInLevelGatheringLog;
         GatheringData = gatheringData;
         var itemSheet = gameData.DataManager.GetExcelSheet<Item>();
         ItemData = itemSheet.GetRowOrDefault(gatheringData.Item.RowId) ?? new Item();
