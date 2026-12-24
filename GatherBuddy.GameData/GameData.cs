@@ -24,6 +24,8 @@ namespace GatherBuddy;
 
 public class GameData
 {
+    private const uint FirstSpecialGatheringLogRow = 2000;
+
     public readonly string OverrideFile;
     internal IDataManager DataManager { get; }
     internal FrozenDictionary<byte, CumulativeWeatherRates> CumulativeWeatherRates = FrozenDictionary<byte, CumulativeWeatherRates>.Empty;
@@ -158,10 +160,24 @@ public class GameData
                 }
             }
 
+            var levelLogItems = new HashSet<uint>();
+            foreach (var page in DataManager.GetExcelSheet<GatheringNotebookList>())
+            {
+                if (page.RowId >= FirstSpecialGatheringLogRow)
+                {
+                    continue;
+                }
+
+                foreach (var gatheringItem in page.GatheringItem)
+                {
+                    levelLogItems.Add(gatheringItem.RowId);
+                }
+            }
+
             var gatherables = new Dictionary<uint, Gatherable>(newestGatheringItems.Count);
             foreach (var (itemId, gatheringItem) in newestGatheringItems)
             {
-                gatherables.Add(itemId, new Gatherable(this, gatheringItem));
+                gatherables.Add(itemId, new Gatherable(this, gatheringItem, levelLogItems.Contains(gatheringItem.RowId)));
             }
 
             Gatherables = gatherables.ToFrozenDictionary();
