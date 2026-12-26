@@ -25,13 +25,13 @@ namespace GatherBuddy.AutoGather
     public partial class AutoGather
     {
         public static bool IsPathing
-            => GatherBuddy.Config.AutoGatherConfig.UseNavigation && VNavmesh.Path.IsRunning();
+            => VNavmesh.Path.IsRunning();
 
         public bool IsPathGenerating
             => _navState.task != null;
 
         public static bool NavReady
-            => GatherBuddy.Config.AutoGatherConfig.UseNavigation && VNavmesh.Nav.IsReady();
+            => VNavmesh.Nav.IsReady();
 
         private bool IsBlacklisted(Vector3 g)
         {

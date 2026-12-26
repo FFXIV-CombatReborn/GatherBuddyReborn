@@ -23,18 +23,22 @@ public sealed class ConfigIpc : IDisposable
         => ConfigSchema.FindPath(path) is { } setting ? ConfigJson.Format(setting.GetBoxed(_store.Config)) : null;
 
     [EzIPC("Config.Set")]
-    public bool Set(string path, string value)
-        => ConfigSchema.FindPath(path) is { } setting && ConfigJson.TryParse(setting, value, out var parsed, out _) && _store.Set(setting, parsed);
+    public bool Set(string path, string? value)
+        => value != null
+         && ConfigSchema.FindPath(path) is { } setting
+         && ConfigJson.TryParse(setting, value, out var parsed, out _)
+         && OnFrameworkThread(() => _store.Set(setting, parsed));
 
     [EzIPC("Config.SetTemporary")]
-    public bool SetTemporary(string owner, string path, string value)
-        => ConfigSchema.FindPath(path) is { } setting
+    public bool SetTemporary(string owner, string path, string? value)
+        => value != null
+         && ConfigSchema.FindPath(path) is { } setting
          && ConfigJson.TryParse(setting, value, out var parsed, out _)
-         && _store.SetTemporary(owner, setting, parsed);
+         && OnFrameworkThread(() => _store.SetTemporary(owner, setting, parsed));
 
     [EzIPC("Config.ClearTemporary")]
     public int ClearTemporary(string owner)
-        => _store.ClearTemporary(owner);
+        => OnFrameworkThread(() => _store.ClearTemporary(owner));
 
     [EzIPC("Config.Reset")]
     public bool Reset(string path)
@@ -44,8 +48,11 @@ public sealed class ConfigIpc : IDisposable
             return false;
         }
 
-        _store.Reset(setting);
-        return true;
+        return OnFrameworkThread(() =>
+        {
+            _store.Reset(setting);
+            return true;
+        });
     }
 
     public void Dispose()
@@ -56,6 +63,9 @@ public sealed class ConfigIpc : IDisposable
             token.Dispose();
         }
     }
+
+    private static T OnFrameworkThread<T>(Func<T> action)
+        => Dalamud.Framework.RunOnFrameworkThread(action).GetAwaiter().GetResult();
 
     private void OnChanged(ConfigSetting setting)
     {
