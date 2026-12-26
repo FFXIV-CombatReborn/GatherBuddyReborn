@@ -28,6 +28,14 @@ internal sealed partial class GatherBuddySettings
             "Clear AutoHook's selected custom preset and let AutoHook use its built-in Global Preset. Bait checks are skipped, since GBR can't know what the Global Preset uses."),
     ];
 
+    internal static readonly M3Segment[] NavigationPluginSegments =
+    [
+        new(Loc.N("Auto"), FontAwesomeIcon.Magic, Loc.N("Use the first one loaded: NavReborn, MappingTheRealm, then vnavmesh.")),
+        new("NavReborn", FontAwesomeIcon.Route),
+        new("MappingTheRealm", FontAwesomeIcon.MapMarkedAlt),
+        new("vnavmesh", FontAwesomeIcon.ProjectDiagram),
+    ];
+
     private List<(uint Id, string Name)> _mounts = [];
     private Func<int, string>? _mountName;
     private DateTime _mountsRefreshed = DateTime.MinValue;
@@ -80,7 +88,7 @@ internal sealed partial class GatherBuddySettings
                 Number(() => AutoCfg.ExecutionDelay),
                 Toggle(() => AutoCfg.DoGathering),
                 Toggle(() => AutoCfg.DisableFlagPathing),
-                Toggle(() => AutoCfg.UseNavigation),
+                Custom(NavigationPluginSetting, DrawNavigationPlugin),
                 Toggle(() => AutoCfg.ForceWalking),
                 Toggle(() => AutoCfg.DisableRandomLandingPositions)));
 
@@ -129,6 +137,21 @@ internal sealed partial class GatherBuddySettings
 
     private static ConfigSetting<AutoHookPresetMode> AutoHookModeSetting
         => field ??= S(() => AutoCfg.AutoHookPresetMode);
+
+    private static ConfigSetting<NavigationPlugin> NavigationPluginSetting
+        => field ??= S(() => AutoCfg.NavigationPlugin);
+
+    private static readonly NavigationPlugin[] NavigationPlugins =
+        [NavigationPlugin.Auto, NavigationPlugin.NavReborn, NavigationPlugin.MappingTheRealm, NavigationPlugin.VNavmesh];
+
+    private static void DrawNavigationPlugin()
+    {
+        var setting = NavigationPluginSetting;
+        var status = Plugin.VNavmesh.Enabled
+            ? Loc.F("Currently using {0}.", Plugin.VNavmesh.ActivePluginName)
+            : Loc.T("The selected navigation plugin is not loaded.");
+        SettingRows.Segmented(setting, NavigationPlugins, NavigationPluginSegments, true, $"{setting.Description} {status}");
+    }
 
     private static readonly AutoHookPresetMode[] AutoHookPresetModes = [AutoHookPresetMode.Generated, AutoHookPresetMode.Existing, AutoHookPresetMode.Global];
 

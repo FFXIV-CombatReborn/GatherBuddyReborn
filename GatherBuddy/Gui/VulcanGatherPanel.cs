@@ -6,6 +6,7 @@ using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Classes;
 using GatherBuddy.Crafting;
 using GatherBuddy.Interfaces;
+using GatherBuddy.Localization;
 using GatherBuddy.Plugin;
 using GatherBuddy.RebornUI;
 using GatherBuddy.Time;
@@ -190,7 +191,7 @@ public class VulcanGatherPanel
     private List<Warning> GetCachedWarnings(IReadOnlyList<IGatherable> items)
     {
         var cfg = GatherBuddy.Config.AutoGatherConfig;
-        var useNav = cfg.UseNavigation;
+        var useNav = VNavmesh.Enabled;
         var fishData = cfg.FishDataCollection;
         var autoHook = AutoHook.Enabled;
         var nowUtc = DateTime.UtcNow;
@@ -221,9 +222,9 @@ public class VulcanGatherPanel
         var list = new List<Warning>();
         var cfg = GatherBuddy.Config.AutoGatherConfig;
 
-        if (!cfg.UseNavigation)
+        if (!VNavmesh.Enabled)
         {
-            list.Add(new Warning("vnavmesh navigation is off — character will not path automatically.", false));
+            list.Add(new Warning("The selected navigation plugin is not loaded — character will not path automatically.", false));
         }
 
         var hasFish = false;
@@ -298,10 +299,13 @@ public class VulcanGatherPanel
             }
         }
 
-        var useNav = cfg.UseNavigation;
-        if (M3Widgets.LabeledCheckbox("Use vnavmesh##vgNav", ref useNav, tooltip: "Let Auto-Gather move your character with vnavmesh.") && useNav != cfg.UseNavigation)
+        var navigationPlugin = (int)cfg.NavigationPlugin;
+        var navigationSegments = Loc.T(GatherBuddySettings.NavigationPluginSegments);
+        ImGui.TextUnformatted(Loc.T("Navigation plugin"));
+        var pickedPlugin = M3Widgets.SegmentedButtons("##vgNav", navigationSegments, navigationPlugin, M3Widgets.SegmentedWidth(navigationSegments));
+        if (pickedPlugin >= 0 && pickedPlugin != navigationPlugin)
         {
-            cfg.UseNavigation = useNav;
+            cfg.NavigationPlugin = (NavigationPlugin)pickedPlugin;
             GatherBuddy.Config.Save();
             InvalidateCache();
         }

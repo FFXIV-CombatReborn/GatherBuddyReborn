@@ -332,6 +332,17 @@ internal static class EzIPC
             return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
         }
 
+        if (delegateType.GetMethod("Invoke") is { } signature)
+        {
+            var isAction = signature.ReturnType == typeof(void);
+            Type[] types = isAction ? [.. genericArgs, typeof(object)] : genericArgs;
+            var getSubMethod = FindPluginInterfaceMethod("GetIpcSubscriber", types.Length)
+                .MakeGenericMethod(types);
+            var provider = getSubMethod.Invoke(Dalamud.PluginInterface, [name]);
+            var invokeMethod = getSubMethod.ReturnType.GetMethod(isAction ? "InvokeAction" : "InvokeFunc");
+            return Delegate.CreateDelegate(delegateType, provider, invokeMethod!);
+        }
+
         return null;
     }
 

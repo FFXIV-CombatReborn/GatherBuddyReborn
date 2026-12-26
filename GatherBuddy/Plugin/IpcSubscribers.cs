@@ -1,3 +1,4 @@
+using GatherBuddy.AutoGather;
 using GatherBuddy.Utility;
 using System;
 using System.Collections.Generic;
@@ -17,14 +18,26 @@ namespace GatherBuddy.Plugin
 
     internal static class NavReborn
     {
+        static NavReborn()
+        {
+            EzIPC.Init(typeof(NavReborn), "NavReborn");
+            Debug.Assert(ApiVersion != null);
+        }
+
         internal static bool Enabled
             => IPCSubscriber.IsReady("NavReborn");
+
+        [EzIPC("NavReborn.ApiVersion", applyPrefix: false)]
+        internal static readonly Func<(int Major, int Minor)> ApiVersion;
 
         internal static class Mesh
         {
             static Mesh()
             {
                 EzIPC.Init(typeof(Mesh), "NavReborn");
+                Debug.Assert(IsVolumeLoading != null);
+                Debug.Assert(HasVolume != null);
+                Debug.Assert(CurrentKey != null);
                 Debug.Assert(IsReady != null);
                 Debug.Assert(BuildProgress != null);
                 Debug.Assert(Reload != null);
@@ -42,6 +55,15 @@ namespace GatherBuddy.Plugin
 
             [EzIPC("NavReborn.Mesh.Rebuild", applyPrefix: false)]
             internal static readonly Func<bool> Rebuild;
+
+            [EzIPC("NavReborn.Mesh.IsVolumeLoading", applyPrefix: false)]
+            internal static readonly Func<bool> IsVolumeLoading;
+
+            [EzIPC("NavReborn.Mesh.HasVolume", applyPrefix: false)]
+            internal static readonly Func<bool> HasVolume;
+
+            [EzIPC("NavReborn.Mesh.CurrentKey", applyPrefix: false)]
+            internal static readonly Func<string> CurrentKey;
         }
 
         internal static class Pathfind
@@ -49,6 +71,11 @@ namespace GatherBuddy.Plugin
             static Pathfind()
             {
                 EzIPC.Init(typeof(Pathfind), "NavReborn");
+                Debug.Assert(RunningCount != null);
+                Debug.Assert(ComputeAvoiding != null);
+                Debug.Assert(ComputeEx != null);
+                Debug.Assert(ComputeTyped != null);
+                Debug.Assert(ComputeTypedEx != null);
                 Debug.Assert(Compute != null);
                 Debug.Assert(ComputeInRange != null);
                 Debug.Assert(ComputeCancelable != null);
@@ -74,6 +101,21 @@ namespace GatherBuddy.Plugin
 
             [EzIPC("NavReborn.Pathfind.QueuedCount", applyPrefix: false)]
             internal static readonly Func<int> QueuedCount;
+
+            [EzIPC("NavReborn.Pathfind.RunningCount", applyPrefix: false)]
+            internal static readonly Func<int> RunningCount;
+
+            [EzIPC("NavReborn.Pathfind.ComputeAvoiding", applyPrefix: false)]
+            internal static readonly Func<Vector3, Vector3, bool, Vector3, float, Task<List<Vector3>>> ComputeAvoiding;
+
+            [EzIPC("NavReborn.Pathfind.ComputeEx", applyPrefix: false)]
+            internal static readonly Func<Vector3, Vector3, bool, float, Vector3?, float, CancellationToken, Task<List<Vector3>>> ComputeEx;
+
+            [EzIPC("NavReborn.Pathfind.ComputeTyped", applyPrefix: false)]
+            internal static readonly Func<Vector3, Vector3, bool, Task<List<(Vector3 Position, byte Type)>>> ComputeTyped;
+
+            [EzIPC("NavReborn.Pathfind.ComputeTypedEx", applyPrefix: false)]
+            internal static readonly Func<Vector3, Vector3, bool, float, Vector3?, float, CancellationToken, Task<List<(Vector3 Position, byte Type)>>> ComputeTypedEx;
         }
 
         internal static class Query
@@ -85,6 +127,9 @@ namespace GatherBuddy.Plugin
                     EzIPC.Init(typeof(Mesh), "NavReborn");
                     Debug.Assert(FindNearestPoint != null);
                     Debug.Assert(FindPointOnFloor != null);
+                    Debug.Assert(IsPointOnMesh != null);
+                    Debug.Assert(HasLineOfSight != null);
+                    Debug.Assert(FindMapFlagPoint != null);
                 }
 
                 [EzIPC("NavReborn.Query.Mesh.FindNearestPoint", applyPrefix: false)]
@@ -92,6 +137,35 @@ namespace GatherBuddy.Plugin
 
                 [EzIPC("NavReborn.Query.Mesh.FindPointOnFloor", applyPrefix: false)]
                 internal static readonly Func<Vector3, float, bool, Vector3?> FindPointOnFloor;
+
+                [EzIPC("NavReborn.Query.Mesh.IsPointOnMesh", applyPrefix: false)]
+                internal static readonly Func<Vector3, float, bool, bool> IsPointOnMesh;
+
+                [EzIPC("NavReborn.Query.Mesh.HasLineOfSight", applyPrefix: false)]
+                internal static readonly Func<Vector3, Vector3, bool, bool> HasLineOfSight;
+
+                [EzIPC("NavReborn.Query.Mesh.FindMapFlagPoint", applyPrefix: false)]
+                internal static readonly Func<Vector3?> FindMapFlagPoint;
+            }
+
+            internal static class Volume
+            {
+                static Volume()
+                {
+                    EzIPC.Init(typeof(Volume), "NavReborn");
+                    Debug.Assert(FindNearestPoint != null);
+                    Debug.Assert(IsPointEmpty != null);
+                    Debug.Assert(HasLineOfSight != null);
+                }
+
+                [EzIPC("NavReborn.Query.Volume.FindNearestPoint", applyPrefix: false)]
+                internal static readonly Func<Vector3, float, float, Vector3?> FindNearestPoint;
+
+                [EzIPC("NavReborn.Query.Volume.IsPointEmpty", applyPrefix: false)]
+                internal static readonly Func<Vector3, bool> IsPointEmpty;
+
+                [EzIPC("NavReborn.Query.Volume.HasLineOfSight", applyPrefix: false)]
+                internal static readonly Func<Vector3, Vector3, bool> HasLineOfSight;
             }
         }
 
@@ -100,6 +174,18 @@ namespace GatherBuddy.Plugin
             static Move()
             {
                 EzIPC.Init(typeof(Move), "NavReborn");
+                Debug.Assert(GetDestinationTolerance != null);
+                Debug.Assert(SetDestinationTolerance != null);
+                Debug.Assert(ToAvoiding != null);
+                Debug.Assert(ToMapFlag != null);
+                Debug.Assert(FollowWaypointsInRange != null);
+                Debug.Assert(FollowTypedWaypoints != null);
+                Debug.Assert(FollowTypedWaypointsInRange != null);
+                Debug.Assert(IsActive != null);
+                Debug.Assert(IsFlying != null);
+                Debug.Assert(Destination != null);
+                Debug.Assert(RemainingDistance != null);
+                Debug.Assert(GetTypedWaypoints != null);
                 Debug.Assert(To != null);
                 Debug.Assert(ToInRange != null);
                 Debug.Assert(FollowWaypoints != null);
@@ -149,6 +235,42 @@ namespace GatherBuddy.Plugin
 
             [EzIPC("NavReborn.Move.SetWaypointTolerance", applyPrefix: false)]
             internal static readonly Action<float> SetWaypointTolerance;
+
+            [EzIPC("NavReborn.Move.GetDestinationTolerance", applyPrefix: false)]
+            internal static readonly Func<float> GetDestinationTolerance;
+
+            [EzIPC("NavReborn.Move.SetDestinationTolerance", applyPrefix: false)]
+            internal static readonly Action<float> SetDestinationTolerance;
+
+            [EzIPC("NavReborn.Move.ToAvoiding", applyPrefix: false)]
+            internal static readonly Func<Vector3, bool, float, Vector3, float, bool> ToAvoiding;
+
+            [EzIPC("NavReborn.Move.ToMapFlag", applyPrefix: false)]
+            internal static readonly Func<bool, bool> ToMapFlag;
+
+            [EzIPC("NavReborn.Move.FollowWaypointsInRange", applyPrefix: false)]
+            internal static readonly Action<List<Vector3>, bool, float> FollowWaypointsInRange;
+
+            [EzIPC("NavReborn.Move.FollowTypedWaypoints", applyPrefix: false)]
+            internal static readonly Action<List<(Vector3 Position, byte Type)>, bool> FollowTypedWaypoints;
+
+            [EzIPC("NavReborn.Move.FollowTypedWaypointsInRange", applyPrefix: false)]
+            internal static readonly Action<List<(Vector3 Position, byte Type)>, bool, float> FollowTypedWaypointsInRange;
+
+            [EzIPC("NavReborn.Move.IsActive", applyPrefix: false)]
+            internal static readonly Func<bool> IsActive;
+
+            [EzIPC("NavReborn.Move.IsFlying", applyPrefix: false)]
+            internal static readonly Func<bool> IsFlying;
+
+            [EzIPC("NavReborn.Move.Destination", applyPrefix: false)]
+            internal static readonly Func<Vector3?> Destination;
+
+            [EzIPC("NavReborn.Move.RemainingDistance", applyPrefix: false)]
+            internal static readonly Func<float> RemainingDistance;
+
+            [EzIPC("NavReborn.Move.GetTypedWaypoints", applyPrefix: false)]
+            internal static readonly Func<List<(Vector3 Position, byte Type)>> GetTypedWaypoints;
         }
 
         internal static class Config
@@ -156,6 +278,26 @@ namespace GatherBuddy.Plugin
             static Config()
             {
                 EzIPC.Init(typeof(Config), "NavReborn");
+                Debug.Assert(GetAlignCameraHeight != null);
+                Debug.Assert(SetAlignCameraHeight != null);
+                Debug.Assert(GetCancelOnUserInput != null);
+                Debug.Assert(SetCancelOnUserInput != null);
+                Debug.Assert(GetStopOnStuck != null);
+                Debug.Assert(SetStopOnStuck != null);
+                Debug.Assert(GetStuckTolerance != null);
+                Debug.Assert(SetStuckTolerance != null);
+                Debug.Assert(GetStuckTimeoutMs != null);
+                Debug.Assert(SetStuckTimeoutMs != null);
+                Debug.Assert(GetRetryOnStuck != null);
+                Debug.Assert(SetRetryOnStuck != null);
+                Debug.Assert(GetSmoothPath != null);
+                Debug.Assert(SetSmoothPath != null);
+                Debug.Assert(GetSmoothCornerRadius != null);
+                Debug.Assert(SetSmoothCornerRadius != null);
+                Debug.Assert(GetRandomnessMultiplier != null);
+                Debug.Assert(SetRandomnessMultiplier != null);
+                Debug.Assert(GetShowWaypoints != null);
+                Debug.Assert(SetShowWaypoints != null);
                 Debug.Assert(GetAutoLoad != null);
                 Debug.Assert(SetAutoLoad != null);
                 Debug.Assert(GetAlignCamera != null);
@@ -181,6 +323,66 @@ namespace GatherBuddy.Plugin
 
             [EzIPC("NavReborn.Config.SetShowDTR", applyPrefix: false)]
             internal static readonly Action<bool> SetShowDTR;
+
+            [EzIPC("NavReborn.Config.GetAlignCameraHeight", applyPrefix: false)]
+            internal static readonly Func<float> GetAlignCameraHeight;
+
+            [EzIPC("NavReborn.Config.SetAlignCameraHeight", applyPrefix: false)]
+            internal static readonly Action<float> SetAlignCameraHeight;
+
+            [EzIPC("NavReborn.Config.GetCancelOnUserInput", applyPrefix: false)]
+            internal static readonly Func<bool> GetCancelOnUserInput;
+
+            [EzIPC("NavReborn.Config.SetCancelOnUserInput", applyPrefix: false)]
+            internal static readonly Action<bool> SetCancelOnUserInput;
+
+            [EzIPC("NavReborn.Config.GetStopOnStuck", applyPrefix: false)]
+            internal static readonly Func<bool> GetStopOnStuck;
+
+            [EzIPC("NavReborn.Config.SetStopOnStuck", applyPrefix: false)]
+            internal static readonly Action<bool> SetStopOnStuck;
+
+            [EzIPC("NavReborn.Config.GetStuckTolerance", applyPrefix: false)]
+            internal static readonly Func<float> GetStuckTolerance;
+
+            [EzIPC("NavReborn.Config.SetStuckTolerance", applyPrefix: false)]
+            internal static readonly Action<float> SetStuckTolerance;
+
+            [EzIPC("NavReborn.Config.GetStuckTimeoutMs", applyPrefix: false)]
+            internal static readonly Func<int> GetStuckTimeoutMs;
+
+            [EzIPC("NavReborn.Config.SetStuckTimeoutMs", applyPrefix: false)]
+            internal static readonly Action<int> SetStuckTimeoutMs;
+
+            [EzIPC("NavReborn.Config.GetRetryOnStuck", applyPrefix: false)]
+            internal static readonly Func<bool> GetRetryOnStuck;
+
+            [EzIPC("NavReborn.Config.SetRetryOnStuck", applyPrefix: false)]
+            internal static readonly Action<bool> SetRetryOnStuck;
+
+            [EzIPC("NavReborn.Config.GetSmoothPath", applyPrefix: false)]
+            internal static readonly Func<bool> GetSmoothPath;
+
+            [EzIPC("NavReborn.Config.SetSmoothPath", applyPrefix: false)]
+            internal static readonly Action<bool> SetSmoothPath;
+
+            [EzIPC("NavReborn.Config.GetSmoothCornerRadius", applyPrefix: false)]
+            internal static readonly Func<float> GetSmoothCornerRadius;
+
+            [EzIPC("NavReborn.Config.SetSmoothCornerRadius", applyPrefix: false)]
+            internal static readonly Action<float> SetSmoothCornerRadius;
+
+            [EzIPC("NavReborn.Config.GetRandomnessMultiplier", applyPrefix: false)]
+            internal static readonly Func<float> GetRandomnessMultiplier;
+
+            [EzIPC("NavReborn.Config.SetRandomnessMultiplier", applyPrefix: false)]
+            internal static readonly Action<float> SetRandomnessMultiplier;
+
+            [EzIPC("NavReborn.Config.GetShowWaypoints", applyPrefix: false)]
+            internal static readonly Func<bool> GetShowWaypoints;
+
+            [EzIPC("NavReborn.Config.SetShowWaypoints", applyPrefix: false)]
+            internal static readonly Action<bool> SetShowWaypoints;
         }
 
         internal static class Window
@@ -188,6 +390,7 @@ namespace GatherBuddy.Plugin
             static Window()
             {
                 EzIPC.Init(typeof(Window), "NavReborn");
+                Debug.Assert(Toggle != null);
                 Debug.Assert(IsOpen != null);
                 Debug.Assert(SetOpen != null);
             }
@@ -197,7 +400,69 @@ namespace GatherBuddy.Plugin
 
             [EzIPC("NavReborn.Window.SetOpen", applyPrefix: false)]
             internal static readonly Action<bool> SetOpen;
+
+            [EzIPC("NavReborn.Window.Toggle", applyPrefix: false)]
+            internal static readonly Action Toggle;
         }
+    }
+
+    internal static class MappingTheRealm
+    {
+        static MappingTheRealm()
+        {
+            EzIPC.Init(typeof(MappingTheRealm), "MappingTheRealm");
+            Debug.Assert(IsReady != null);
+            Debug.Assert(IsMoving != null);
+            Debug.Assert(IsPathfinding != null);
+            Debug.Assert(GetMeshStatus != null);
+            Debug.Assert(GetJumpsEnabled != null);
+            Debug.Assert(GetNearestPointOnMesh != null);
+            Debug.Assert(GetFloor != null);
+            Debug.Assert(CalculatePath != null);
+            Debug.Assert(MoveTo != null);
+            Debug.Assert(MoveAlongPath != null);
+            Debug.Assert(StopAsync != null);
+            Debug.Assert(Stop != null);
+        }
+
+        internal static bool Enabled
+            => IPCSubscriber.IsReady("MappingTheRealm");
+
+        [EzIPC("MappingTheRealm.IsReady", applyPrefix: false)]
+        internal static readonly Func<bool> IsReady;
+
+        [EzIPC("MappingTheRealm.IsMoving", applyPrefix: false)]
+        internal static readonly Func<bool> IsMoving;
+
+        [EzIPC("MappingTheRealm.IsPathfinding", applyPrefix: false)]
+        internal static readonly Func<bool> IsPathfinding;
+
+        [EzIPC("MappingTheRealm.GetMeshStatus", applyPrefix: false)]
+        internal static readonly Func<(uint TerritoryId, bool GroundReady, bool FlightReady, bool JumpsReady, bool IsBuilding, float Progress)> GetMeshStatus;
+
+        [EzIPC("MappingTheRealm.GetJumpsEnabled", applyPrefix: false)]
+        internal static readonly Func<bool> GetJumpsEnabled;
+
+        [EzIPC("MappingTheRealm.GetNearestPointOnMesh", applyPrefix: false)]
+        internal static readonly Func<Vector3, float, float, Vector3?> GetNearestPointOnMesh;
+
+        [EzIPC("MappingTheRealm.GetFloor", applyPrefix: false)]
+        internal static readonly Func<Vector3, bool, float, Vector3?> GetFloor;
+
+        [EzIPC("MappingTheRealm.CalculatePath", applyPrefix: false)]
+        internal static readonly Func<Vector3, Vector3, bool, CancellationToken, Task<Vector3[]>> CalculatePath;
+
+        [EzIPC("MappingTheRealm.MoveTo", applyPrefix: false)]
+        internal static readonly Func<Vector3, bool, Task> MoveTo;
+
+        [EzIPC("MappingTheRealm.MoveAlongPath", applyPrefix: false)]
+        internal static readonly Func<Vector3[], bool, Task> MoveAlongPath;
+
+        [EzIPC("MappingTheRealm.StopAsync", applyPrefix: false)]
+        internal static readonly Func<Task> StopAsync;
+
+        [EzIPC("MappingTheRealm.Stop", applyPrefix: false)]
+        internal static readonly Action Stop;
     }
 
     internal static class VNavmesh
@@ -206,11 +471,14 @@ namespace GatherBuddy.Plugin
         {
             None,
             NavReborn,
+            MappingTheRealm,
             VNavmesh,
         }
 
         private const long BackendCacheTtlMs = 1000;
         private static int _cachedBackend;
+        private static int _cachedPreference;
+        private static int _movingBackend;
         private static long _backendCacheTicks;
 
         internal static NavBackend ActiveBackend
@@ -218,19 +486,65 @@ namespace GatherBuddy.Plugin
             get
             {
                 var now = Environment.TickCount64;
+                var preference = GatherBuddy.Config?.AutoGatherConfig.NavigationPlugin ?? NavigationPlugin.Auto;
                 var lastCheck = Volatile.Read(ref _backendCacheTicks);
-                if (lastCheck != 0 && now - lastCheck < BackendCacheTtlMs)
+                if (lastCheck != 0 && now - lastCheck < BackendCacheTtlMs && Volatile.Read(ref _cachedPreference) == (int)preference)
                 {
                     return (NavBackend)Volatile.Read(ref _cachedBackend);
                 }
 
-                var backend = NavReborn.Enabled ? NavBackend.NavReborn
-                    : Raw.Enabled ? NavBackend.VNavmesh
-                    : NavBackend.None;
+                var backend = Resolve(preference);
                 Volatile.Write(ref _cachedBackend, (int)backend);
+                Volatile.Write(ref _cachedPreference, (int)preference);
                 Volatile.Write(ref _backendCacheTicks, now);
+                StopReplacedBackend(backend);
                 return backend;
             }
+        }
+
+        private static NavBackend Resolve(NavigationPlugin preference)
+            => preference switch
+            {
+                NavigationPlugin.NavReborn => NavReborn.Enabled ? NavBackend.NavReborn : NavBackend.None,
+                NavigationPlugin.MappingTheRealm => MappingTheRealm.Enabled ? NavBackend.MappingTheRealm : NavBackend.None,
+                NavigationPlugin.VNavmesh => Raw.Enabled ? NavBackend.VNavmesh : NavBackend.None,
+                _ => NavReborn.Enabled ? NavBackend.NavReborn
+                    : MappingTheRealm.Enabled ? NavBackend.MappingTheRealm
+                    : Raw.Enabled ? NavBackend.VNavmesh
+                    : NavBackend.None,
+            };
+
+        private static void StopReplacedBackend(NavBackend backend)
+        {
+            var moving = Volatile.Read(ref _movingBackend);
+            if (moving != (int)NavBackend.None && moving != (int)backend
+             && Interlocked.CompareExchange(ref _movingBackend, (int)NavBackend.None, moving) == moving)
+            {
+                _ = Dalamud.Framework.RunOnFrameworkThread(() => StopBackend((NavBackend)moving));
+            }
+        }
+
+        private static void StopBackend(NavBackend backend)
+        {
+            switch (backend)
+            {
+                case NavBackend.NavReborn when NavReborn.Enabled:
+                NavReborn.Move.Stop();
+                break;
+                case NavBackend.MappingTheRealm when MappingTheRealm.Enabled:
+                MappingTheRealmNavigation.Stop();
+                break;
+                case NavBackend.VNavmesh when Raw.Enabled:
+                Raw.Path.Stop();
+                break;
+            }
+        }
+
+        private static NavBackend BeginMoving()
+        {
+            var backend = ActiveBackend;
+            Volatile.Write(ref _movingBackend, (int)backend);
+            return backend;
         }
 
         internal static bool Enabled
@@ -240,6 +554,7 @@ namespace GatherBuddy.Plugin
             => ActiveBackend switch
             {
                 NavBackend.NavReborn => "NavReborn",
+                NavBackend.MappingTheRealm => "MappingTheRealm",
                 NavBackend.VNavmesh => "vnavmesh",
                 _ => "None",
             };
@@ -434,6 +749,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<bool> IsReady = () => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Mesh.IsReady(),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.IsReady(),
                 NavBackend.VNavmesh => Raw.Nav.IsReady(),
                 _ => false,
             };
@@ -441,6 +757,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<float> BuildProgress = () => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Mesh.BuildProgress(),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.BuildProgress(),
                 NavBackend.VNavmesh => Raw.Nav.BuildProgress(),
                 _ => -1f,
             };
@@ -462,6 +779,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<Vector3, Vector3, bool, Task<List<Vector3>>> Pathfind = (from, to, fly) => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Pathfind.Compute(from, to, fly),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.Pathfind(from, to, fly, CancellationToken.None),
                 NavBackend.VNavmesh => Raw.Nav.Pathfind(from, to, fly),
                 _ => Task.FromResult(new List<Vector3>()),
             };
@@ -469,6 +787,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<Vector3, Vector3, bool, float, Task<List<Vector3>>> PathfindWithTolerance = (from, to, fly, range) => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Pathfind.ComputeInRange(from, to, fly, range),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.Pathfind(from, to, fly, CancellationToken.None),
                 NavBackend.VNavmesh => Raw.Nav.PathfindWithTolerance(from, to, fly, range),
                 _ => Task.FromResult(new List<Vector3>()),
             };
@@ -476,6 +795,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>> PathfindCancelable = (from, to, fly, cancel) => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Pathfind.ComputeCancelable(from, to, fly, cancel),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.Pathfind(from, to, fly, cancel),
                 NavBackend.VNavmesh => Raw.Nav.PathfindCancelable(from, to, fly, cancel),
                 _ => Task.FromResult(new List<Vector3>()),
             };
@@ -496,6 +816,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<bool> PathfindInProgress = () => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Pathfind.IsInProgress(),
+                NavBackend.MappingTheRealm => MappingTheRealm.IsPathfinding(),
                 NavBackend.VNavmesh => Raw.Nav.PathfindInProgress(),
                 _ => false,
             };
@@ -539,6 +860,7 @@ namespace GatherBuddy.Plugin
                 internal static readonly Func<Vector3, float, float, Vector3?> NearestPoint = (point, halfExtentXZ, halfExtentY) => ActiveBackend switch
                 {
                     NavBackend.NavReborn => NavReborn.Query.Mesh.FindNearestPoint(point, halfExtentXZ, halfExtentY, true),
+                    NavBackend.MappingTheRealm => MappingTheRealm.GetNearestPointOnMesh(point, halfExtentXZ, halfExtentY),
                     NavBackend.VNavmesh => Raw.Query.Mesh.NearestPoint(point, halfExtentXZ, halfExtentY),
                     _ => null,
                 };
@@ -550,6 +872,7 @@ namespace GatherBuddy.Plugin
                 internal static readonly Func<Vector3, bool, float, Vector3?> PointOnFloor = (point, allowUnreachable, halfExtentXZ) => ActiveBackend switch
                 {
                     NavBackend.NavReborn => NavReborn.Query.Mesh.FindPointOnFloor(point, halfExtentXZ, allowUnreachable),
+                    NavBackend.MappingTheRealm => MappingTheRealm.GetFloor(point, allowUnreachable, halfExtentXZ),
                     NavBackend.VNavmesh => Raw.Query.Mesh.PointOnFloor(point, allowUnreachable, halfExtentXZ),
                     _ => null,
                 };
@@ -560,10 +883,13 @@ namespace GatherBuddy.Plugin
         {
             internal static readonly Action<List<Vector3>, bool> MoveTo = (waypoints, fly) =>
             {
-                switch (ActiveBackend)
+                switch (BeginMoving())
                 {
                     case NavBackend.NavReborn:
                     NavReborn.Move.FollowWaypoints(waypoints, fly);
+                    break;
+                    case NavBackend.MappingTheRealm:
+                    MappingTheRealmNavigation.MoveAlong(waypoints, fly);
                     break;
                     case NavBackend.VNavmesh:
                     Raw.Path.MoveTo(waypoints, fly);
@@ -573,20 +899,14 @@ namespace GatherBuddy.Plugin
 
             internal static readonly Action Stop = () =>
             {
-                switch (ActiveBackend)
-                {
-                    case NavBackend.NavReborn:
-                    NavReborn.Move.Stop();
-                    break;
-                    case NavBackend.VNavmesh:
-                    Raw.Path.Stop();
-                    break;
-                }
+                Volatile.Write(ref _movingBackend, (int)NavBackend.None);
+                StopBackend(ActiveBackend);
             };
 
             internal static readonly Func<bool> IsRunning = () => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Move.IsFollowing(),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.IsRunning(),
                 NavBackend.VNavmesh => Raw.Path.IsRunning(),
                 _ => false,
             };
@@ -594,6 +914,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<int> NumWaypoints = () => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Move.WaypointCount(),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.NumWaypoints(),
                 NavBackend.VNavmesh => Raw.Path.NumWaypoints(),
                 _ => 0,
             };
@@ -601,6 +922,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<List<Vector3>> ListWaypoints = () => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Move.GetWaypoints(),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.ListWaypoints(),
                 NavBackend.VNavmesh => Raw.Path.ListWaypoints(),
                 _ => [],
             };
@@ -608,6 +930,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<bool> GetMovementAllowed = () => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Move.GetMovementAllowed(),
+                NavBackend.MappingTheRealm => true,
                 NavBackend.VNavmesh => Raw.Path.GetMovementAllowed(),
                 _ => false,
             };
@@ -668,16 +991,18 @@ namespace GatherBuddy.Plugin
 
         internal static class SimpleMove
         {
-            internal static readonly Func<Vector3, bool, bool> PathfindAndMoveTo = (destination, fly) => ActiveBackend switch
+            internal static readonly Func<Vector3, bool, bool> PathfindAndMoveTo = (destination, fly) => BeginMoving() switch
             {
                 NavBackend.NavReborn => NavReborn.Move.To(destination, fly),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.MoveTo(destination, fly),
                 NavBackend.VNavmesh => Raw.SimpleMove.PathfindAndMoveTo(destination, fly),
                 _ => false,
             };
 
-            internal static readonly Func<Vector3, bool, float, bool> PathfindAndMoveCloseTo = (destination, fly, range) => ActiveBackend switch
+            internal static readonly Func<Vector3, bool, float, bool> PathfindAndMoveCloseTo = (destination, fly, range) => BeginMoving() switch
             {
                 NavBackend.NavReborn => NavReborn.Move.ToInRange(destination, fly, range),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.MoveTo(destination, fly),
                 NavBackend.VNavmesh => Raw.SimpleMove.PathfindAndMoveCloseTo(destination, fly, range),
                 _ => false,
             };
@@ -685,6 +1010,7 @@ namespace GatherBuddy.Plugin
             internal static readonly Func<bool> PathfindInProgress = () => ActiveBackend switch
             {
                 NavBackend.NavReborn => NavReborn.Move.IsPathfinding(),
+                NavBackend.MappingTheRealm => MappingTheRealmNavigation.IsPlanning(),
                 NavBackend.VNavmesh => Raw.SimpleMove.PathfindInProgress(),
                 _ => false,
             };

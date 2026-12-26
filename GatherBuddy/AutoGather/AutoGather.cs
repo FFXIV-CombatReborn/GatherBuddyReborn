@@ -837,7 +837,7 @@ namespace GatherBuddy.AutoGather
                     }
                     ResetPendingFishingTargetChange();
 
-                    if (GatherBuddy.Config.AutoGatherConfig.UseNavigation)
+                    if (VNavmesh.Enabled)
                     {
                         DoFishMovement(fish);
                     }
@@ -1125,7 +1125,7 @@ namespace GatherBuddy.AutoGather
                 return;
             }
 
-            if (!GatherBuddy.Config.AutoGatherConfig.UseNavigation)
+            if (!VNavmesh.Enabled)
             {
                 AutoStatus = "Waiting for Gathering Point... (No Nav Mode)";
                 return;

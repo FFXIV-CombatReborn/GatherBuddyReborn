@@ -89,8 +89,13 @@ public static class ConfigSchema
     public static ConfigNodeInfo? FindNode(string key)
         => NodesByKey.GetValueOrDefault(key);
 
-    public static ConfigSetting? FindPath(string path)
+    public static ConfigSetting? FindPath(string? path)
     {
+        if (path == null)
+        {
+            return null;
+        }
+
         if (ByPath.TryGetValue(path, out var found))
         {
             return found;

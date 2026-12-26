@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace GatherBuddy.AutoGather
 {
-    [ConfigNode("autogather")]
+    [ConfigNode("autogather", Retired = ["UseNavigation"])]
     public class AutoGatherConfig
     {
         [Setting("Mount up distance", "The distance at which you will mount up to move to a node.")]
@@ -97,8 +97,8 @@ namespace GatherBuddy.AutoGather
         [Setting("Max fishing spot minutes", "The maximum number of minutes you will fish at a fishing spot. 0 has no limit.")]
         [SettingRange(0, 40, Unit = "min")]
         public int MaxFishingSpotMinutes { get; set; } = 0;
-        [Setting("Use navmesh navigation", "Use NavReborn or vnavmesh navigation to move your character automatically. NavReborn is preferred when both are loaded.")]
-        public bool UseNavigation { get; set; } = true;
+        [Setting("Navigation plugin", "Which plugin moves your character. Auto uses the first one loaded, in this order: NavReborn, MappingTheRealm, vnavmesh.", Keywords = "navmesh pathfinding")]
+        public NavigationPlugin NavigationPlugin { get; set; } = NavigationPlugin.Auto;
         public bool UseAutoHook { get; set; } = true;
         public bool DisableAutoHookOnStop { get; set; } = false;
         [Setting("AutoHook preset", "Which AutoHook preset rod fishing uses. Spearfishing always uses GBR-generated AutoGig presets.", Keywords = "GBR generated my presets existing global preset fish ID")]
@@ -164,7 +164,7 @@ namespace GatherBuddy.AutoGather
             Uptime = 2,
         }
 
-        [Setting("Highlight next node", "Marks the next node while Auto-Gather is running. Works without NavReborn or vnavmesh.", Keywords = "marker overlay")]
+        [Setting("Highlight next node", "Marks the next node while Auto-Gather is running. Works without a navigation plugin.", Keywords = "marker overlay")]
         public bool HighlightNextNode { get; set; } = false;
 
         [Setting("Line from character", "Draws a line from your character to the node.", Keywords = "marker overlay")]
@@ -203,6 +203,14 @@ namespace GatherBuddy.AutoGather
             LegacyUseExistingAutoHookPresets = null;
             return true;
         }
+    }
+
+    public enum NavigationPlugin
+    {
+        Auto = 0,
+        NavReborn = 1,
+        MappingTheRealm = 2,
+        VNavmesh = 3,
     }
 
     public enum AutoHookPresetMode
