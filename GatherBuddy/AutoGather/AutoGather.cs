@@ -837,7 +837,7 @@ namespace GatherBuddy.AutoGather
                     }
                     ResetPendingFishingTargetChange();
 
-                    if (VNavmesh.Enabled)
+                    if (NavigationEnabled)
                     {
                         DoFishMovement(fish);
                     }
@@ -1022,7 +1022,7 @@ namespace GatherBuddy.AutoGather
                 }
 
                 var waitAtAetheryte = false;
-                if (GatherBuddy.Config.AutoGatherConfig.TeleportToNextNode)
+                if (GatherBuddy.Config.AutoGatherConfig.TeleportBetweenZones && GatherBuddy.Config.AutoGatherConfig.TeleportToNextNode)
                 {
                     var nextTimed = _activeItemList.PeekNextTimed();
                     waitAtAetheryte = nextTimed != default;
@@ -1125,7 +1125,7 @@ namespace GatherBuddy.AutoGather
                 return;
             }
 
-            if (!VNavmesh.Enabled)
+            if (!NavigationEnabled)
             {
                 AutoStatus = "Waiting for Gathering Point... (No Nav Mode)";
                 return;
@@ -1133,6 +1133,18 @@ namespace GatherBuddy.AutoGather
 
             var territoryId = currentTerritory;
             var targetTerritoryId = next.Location.Territory.Id;
+
+            var canWalkToDiadem = territoryId == 886 && targetTerritoryId == Diadem.Territory.Id;
+            if (!GatherBuddy.Config.AutoGatherConfig.TeleportBetweenZones && targetTerritoryId != territoryId && !canWalkToDiadem)
+            {
+                if (CurrentDestination != default)
+                {
+                    StopNavigation();
+                }
+
+                AutoStatus = $"Teleport is disabled, travel to {next.Location.Territory.Name} manually";
+                return;
+            }
 
             if ((territoryId == 129 && targetTerritoryId == 128
              || territoryId == 128 && targetTerritoryId == 129
@@ -1319,7 +1331,7 @@ namespace GatherBuddy.AutoGather
                 if (dutyNpc != null && dutyNpc.Position.DistanceToPlayer() > 3)
                 {
                     AutoStatus = "Moving to Diadem NPC...";
-                    var point = VNavmesh.Query.Mesh.NearestPoint(dutyNpc.Position, 10, 10000).GetValueOrDefault(dutyNpc.Position);
+                    var point = Navigation.Query.Mesh.NearestPoint(dutyNpc.Position, 10, 10000).GetValueOrDefault(dutyNpc.Position);
                     if (CurrentDestination != point || !isPathing && !isPathGenerating)
                     {
                         Navigate(point, false);
@@ -1719,6 +1731,20 @@ namespace GatherBuddy.AutoGather
                         return true;
                     });
                 }
+                else if (!GatherBuddy.Config.AutoGatherConfig.TeleportBetweenZones)
+                {
+                    GatherBuddy.Log.Warning($"[AutoGather] Persistent amiss (count: {_consecutiveAmissCount}) - teleport is disabled, waiting at the current location...");
+
+                    AutoStatus = "Persistent amiss! Teleport is disabled, waiting...";
+                    QueueQuitFishingTasks();
+                    TaskManager.DelayNext(10000);
+                    TaskManager.Enqueue(() =>
+                    {
+                        _consecutiveAmissCount = 0;
+                        _processingFishingToast = false;
+                        return true;
+                    });
+                }
                 else
                 {
                     GatherBuddy.Log.Warning($"[AutoGather] Persistent amiss (count: {_consecutiveAmissCount}) - teleporting out of zone to clear state...");
@@ -1995,7 +2021,7 @@ namespace GatherBuddy.AutoGather
 
                     var stepSize = 1.0f;
                     var testPos = Player.Position + forwardDirection * stepSize;
-                    var meshPoint = VNavmesh.Query.Mesh.NearestPoint(testPos, 0.5f, 1.0f);
+                    var meshPoint = Navigation.Query.Mesh.NearestPoint(testPos, 0.5f, 1.0f);
                     if (meshPoint.HasValue)
                     {
                         newPos = meshPoint.Value;
@@ -2367,7 +2393,7 @@ namespace GatherBuddy.AutoGather
                         return;
                     }
 
-                    var destination = VNavmesh.Query.Mesh.NearestPoint(shadowMarker, 10, 10000).GetValueOrDefault(shadowMarker);
+                    var destination = Navigation.Query.Mesh.NearestPoint(shadowMarker, 10, 10000).GetValueOrDefault(shadowMarker);
                     Navigate(destination, ShouldFly(destination));
                     return;
                 }
@@ -2430,7 +2456,7 @@ namespace GatherBuddy.AutoGather
                 if (selectedFarNode.Position == default || Vector2.DistanceSquared(mapMarker.Value, selectedFarNode.Position.ToVector2()) > 10 * 10)
                 {
                     var point = new Vector3(mapMarker.Value.X, 0, mapMarker.Value.Y);
-                    selectedFarNode = (null, VNavmesh.Query.Mesh.NearestPoint(point, 10, 10000).GetValueOrDefault(point));
+                    selectedFarNode = (null, Navigation.Query.Mesh.NearestPoint(point, 10, 10000).GetValueOrDefault(point));
                 }
             }
             else

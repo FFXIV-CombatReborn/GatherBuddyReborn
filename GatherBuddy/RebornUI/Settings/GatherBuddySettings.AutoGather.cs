@@ -54,7 +54,7 @@ internal sealed partial class GatherBuddySettings
                 Toggle(() => AutoCfg.MoveWhileMounting),
                 Nested(() => AutoCfg.HonkMode, Slider(() => AutoCfg.SoundPlaybackVolume)),
                 Toggle(() => AutoCfg.CheckRetainers),
-                Toggle(() => AutoCfg.TeleportToNextNode),
+                Nested(() => AutoCfg.TeleportBetweenZones, Toggle(() => AutoCfg.TeleportToNextNode)),
                 Toggle(() => AutoCfg.GoHomeWhenDone),
                 Toggle(() => AutoCfg.GoHomeWhenIdle),
                 Toggle(() => AutoCfg.UseGivingLandOnCooldown),
@@ -88,7 +88,7 @@ internal sealed partial class GatherBuddySettings
                 Number(() => AutoCfg.ExecutionDelay),
                 Toggle(() => AutoCfg.DoGathering),
                 Toggle(() => AutoCfg.DisableFlagPathing),
-                Custom(NavigationPluginSetting, DrawNavigationPlugin),
+                Nested(() => AutoCfg.UseNavigation, Custom(NavigationPluginSetting, DrawNavigationPlugin)),
                 Toggle(() => AutoCfg.ForceWalking),
                 Toggle(() => AutoCfg.DisableRandomLandingPositions)));
 
@@ -147,10 +147,11 @@ internal sealed partial class GatherBuddySettings
     private static void DrawNavigationPlugin()
     {
         var setting = NavigationPluginSetting;
-        var status = Plugin.VNavmesh.Enabled
-            ? Loc.F("Currently using {0}.", Plugin.VNavmesh.ActivePluginName)
+        var status = Plugin.Navigation.Enabled
+            ? Loc.F("Currently using {0}.", Plugin.Navigation.ActivePluginName)
             : Loc.T("The selected navigation plugin is not loaded.");
-        SettingRows.Segmented(setting, NavigationPlugins, NavigationPluginSegments, true, $"{setting.Description} {status}");
+        SettingRows.Segmented(setting, NavigationPlugins, NavigationPluginSegments, true, $"{setting.Description} {status}",
+            Plugin.Navigation.IsAvailable);
     }
 
     private static readonly AutoHookPresetMode[] AutoHookPresetModes = [AutoHookPresetMode.Generated, AutoHookPresetMode.Existing, AutoHookPresetMode.Global];

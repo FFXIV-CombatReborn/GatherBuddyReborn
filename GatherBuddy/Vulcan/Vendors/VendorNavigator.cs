@@ -221,17 +221,17 @@ public class VendorNavigator
              && aetheryte != null
              && horizontalDistance > AetheryteSourceStopApproachDistance)
             {
-                if (VNavmesh.Path.IsRunning() || VNavmesh.SimpleMove.PathfindInProgress())
+                if (Navigation.Path.IsRunning() || Navigation.SimpleMove.PathfindInProgress())
                 {
                     return true;
                 }
 
-                if (!VNavmesh.Nav.IsReady())
+                if (!Navigation.IsReady())
                 {
                     return true;
                 }
 
-                if (!VNavmesh.SimpleMove.PathfindAndMoveTo(aetheryte.Position, false))
+                if (!Navigation.SimpleMove.PathfindAndMoveTo(aetheryte.Position, false))
                 {
                     LogHousingEntryStatus($"[VendorNavigator] Failed to start movement toward Foundation aetheryte '{aetheryte.Name.TextValue}' before Firmament entry ({distance:F1}m)");
                 }
@@ -239,18 +239,18 @@ public class VendorNavigator
                 return true;
             }
 
-            if (VNavmesh.Path.IsRunning())
+            if (Navigation.Path.IsRunning())
             {
-                VNavmesh.Path.Stop();
+                Navigation.Path.Stop();
             }
 
             LogHousingEntryStatus($"[VendorNavigator] Waiting to reach Foundation aetheryte {FirmamentAetheryteId} before entering the Firmament (active={Lifestream.ActiveAetheryteId})");
             return true;
         }
 
-        if (VNavmesh.Path.IsRunning())
+        if (Navigation.Path.IsRunning())
         {
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
         }
 
         if (Lifestream.TryEnterFirmament())
@@ -1097,7 +1097,7 @@ public class VendorNavigator
             return;
         }
 
-        if (!VNavmesh.Nav.IsReady())
+        if (!Navigation.IsReady())
         {
             return;
         }
@@ -1154,7 +1154,7 @@ public class VendorNavigator
             return;
         }
 
-        StartVNavmesh(destination, usingLiveNpc, destinationMode);
+        StartPathing(destination, usingLiveNpc, destinationMode);
     }
 
     private bool HandlePendingHousingShardTeleport()
@@ -1177,17 +1177,17 @@ public class VendorNavigator
                          || (!sourceReady && sourceHorizontalDistance > AetheryteSourceStopApproachDistance);
         if (needsApproach)
         {
-            if (VNavmesh.Path.IsRunning() || VNavmesh.SimpleMove.PathfindInProgress())
+            if (Navigation.Path.IsRunning() || Navigation.SimpleMove.PathfindInProgress())
             {
                 return true;
             }
 
-            if (!VNavmesh.Nav.IsReady() || !CanIssueHousingEntryAction())
+            if (!Navigation.IsReady() || !CanIssueHousingEntryAction())
             {
                 return true;
             }
 
-            var started = VNavmesh.SimpleMove.PathfindAndMoveTo(sourceAetheryte.Position, false);
+            var started = Navigation.SimpleMove.PathfindAndMoveTo(sourceAetheryte.Position, false);
             if (started)
             {
                 _lastHousingEntryActionTime = DateTime.UtcNow;
@@ -1198,9 +1198,9 @@ public class VendorNavigator
             return true;
         }
 
-        if (VNavmesh.Path.IsRunning())
+        if (Navigation.Path.IsRunning())
         {
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
         }
 
         if (Lifestream.Enabled && Lifestream.IsBusy())
@@ -1261,17 +1261,17 @@ public class VendorNavigator
                          || (!sourceReady && sourceHorizontalDistance > AetheryteSourceStopApproachDistance);
         if (needsApproach)
         {
-            if (VNavmesh.Path.IsRunning() || VNavmesh.SimpleMove.PathfindInProgress())
+            if (Navigation.Path.IsRunning() || Navigation.SimpleMove.PathfindInProgress())
             {
                 return true;
             }
 
-            if (!VNavmesh.Nav.IsReady() || !CanIssueTeleportRequest())
+            if (!Navigation.IsReady() || !CanIssueTeleportRequest())
             {
                 return true;
             }
 
-            var started = VNavmesh.SimpleMove.PathfindAndMoveTo(sourceAetheryte.Position, false);
+            var started = Navigation.SimpleMove.PathfindAndMoveTo(sourceAetheryte.Position, false);
             if (started)
             {
                 return true;
@@ -1281,9 +1281,9 @@ public class VendorNavigator
             return true;
         }
 
-        if (VNavmesh.Path.IsRunning())
+        if (Navigation.Path.IsRunning())
         {
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
         }
 
         if (Lifestream.IsBusy() || !CanIssueTeleportRequest())
@@ -1422,7 +1422,7 @@ public class VendorNavigator
             $"[VendorNavigator] Teleport wait still in progress for {_target?.NpcName ?? "vendor"} after {waitSeconds:F1}s: currentTerritory={Dalamud.ClientState.TerritoryType}, targetTerritory={_target?.TerritoryId ?? 0}, pendingAethernet={_pendingAethernetName ?? "none"}, needsSourceApproach={_pendingAethernetNeedsSourceApproach}, pendingHousingEntry={_pendingHousingEntry}, pendingFirmamentEntry={_pendingFirmamentEntry}, pendingHousingShard={_pendingHousingShardTeleportName ?? "none"}, awaitingForcedHousingExit={_awaitingForcedHousingOriginExit}, betweenAreas={betweenAreas}, screenReady={screenReady}, lifestreamBusy={lifestreamBusy}");
     }
 
-    private void StartVNavmesh(Vector3 destination, bool usingLiveNpc, NavigationDestinationMode destinationMode)
+    private void StartPathing(Vector3 destination, bool usingLiveNpc, NavigationDestinationMode destinationMode)
     {
         var player = Dalamud.Objects.LocalPlayer;
         if (player == null)
@@ -1494,12 +1494,12 @@ public class VendorNavigator
         {
             _navigationDestinationTolerance = destinationTolerance;
             _pathCancellationTokenSource = new CancellationTokenSource();
-            _pathTask = VNavmesh.Nav.PathfindCancelable(player.Position, destination, false, _pathCancellationTokenSource.Token);
+            _pathTask = Navigation.PathfindCancelable(player.Position, destination, false, _pathCancellationTokenSource.Token);
             return;
         }
 
         _pathCancellationTokenSource = new CancellationTokenSource();
-        _pathTask = VNavmesh.Nav.PathfindCancelable(player.Position, destination, _pathUsesFlight, _pathCancellationTokenSource.Token);
+        _pathTask = Navigation.PathfindCancelable(player.Position, destination, _pathUsesFlight, _pathCancellationTokenSource.Token);
     }
 
     private void UpdateNavigating()
@@ -1558,7 +1558,7 @@ public class VendorNavigator
                     {
                         _forceInteractionRangeApproachUntil = DateTime.UtcNow.AddSeconds(VendorInteractionRangeFallbackDurationSeconds);
                         GatherBuddy.Log.Debug($"[VendorNavigator] Reached live NPC staging point near {GetDisplayName(liveNpc)}, falling back to direct interaction-range navigation");
-                        StartVNavmesh(GetLiveNpcFallbackDestination(liveNpc), true, NavigationDestinationMode.TargetInteractionRange);
+                        StartPathing(GetLiveNpcFallbackDestination(liveNpc), true, NavigationDestinationMode.TargetInteractionRange);
                         return;
                     }
                 }
@@ -1567,7 +1567,7 @@ public class VendorNavigator
             }
             if (Dalamud.Conditions[ConditionFlag.InFlight] || Dalamud.Conditions[ConditionFlag.Diving])
             {
-                if (VNavmesh.Path.IsRunning() || _pathTask != null)
+                if (Navigation.Path.IsRunning() || _pathTask != null)
                 {
                     return;
                 }
@@ -1589,7 +1589,7 @@ public class VendorNavigator
 
         if (ShouldRepath(destination, usingLiveNpc, destinationMode))
         {
-            StartVNavmesh(destination, usingLiveNpc, destinationMode);
+            StartPathing(destination, usingLiveNpc, destinationMode);
             return;
         }
         if (HandleMovementMode(playerPos, destination, usingLiveNpc, destinationMode))
@@ -1608,9 +1608,9 @@ public class VendorNavigator
             return;
         }
 
-        if (!VNavmesh.Path.IsRunning() && _pathTask == null)
+        if (!Navigation.Path.IsRunning() && _pathTask == null)
         {
-            StartVNavmesh(destination, usingLiveNpc, destinationMode);
+            StartPathing(destination, usingLiveNpc, destinationMode);
         }
     }
 
@@ -1851,7 +1851,7 @@ public class VendorNavigator
         {
             if (Dalamud.Conditions[ConditionFlag.Mounted] || !CanMountForDestination(destination))
             {
-                StartVNavmesh(destination, usingLiveNpc, destinationMode);
+                StartPathing(destination, usingLiveNpc, destinationMode);
                 return true;
             }
             if (CanRetryMountAttempt())
@@ -1866,10 +1866,10 @@ public class VendorNavigator
         {
             _mountingUp = false;
 
-            if (VNavmesh.Path.IsRunning())
+            if (Navigation.Path.IsRunning())
             {
                 var playerXZ = new Vector2(playerPosition.X, playerPosition.Z);
-                var waypoints = VNavmesh.Path.ListWaypoints();
+                var waypoints = Navigation.Path.ListWaypoints();
                 var skipped = 0;
                 while (skipped < waypoints.Count && Vector2.DistanceSquared(playerXZ, new Vector2(waypoints[skipped].X, waypoints[skipped].Z)) < 16f)
                 {
@@ -1880,12 +1880,12 @@ public class VendorNavigator
 
                 if (path.Count == 0)
                 {
-                    StartVNavmesh(destination, usingLiveNpc, destinationMode);
+                    StartPathing(destination, usingLiveNpc, destinationMode);
                     return true;
                 }
 
-                VNavmesh.Path.Stop();
-                VNavmesh.Path.MoveTo(path, true);
+                Navigation.Path.Stop();
+                Navigation.Path.MoveTo(path, true);
                 return true;
             }
         }
@@ -1894,7 +1894,7 @@ public class VendorNavigator
          && !Dalamud.Conditions[ConditionFlag.Diving])
         {
             GatherBuddy.Log.Debug("[VendorNavigator] Lost mounted state during flight navigation, recalculating path");
-            StartVNavmesh(destination, usingLiveNpc, destinationMode);
+            StartPathing(destination, usingLiveNpc, destinationMode);
             return true;
         }
 
@@ -1905,13 +1905,13 @@ public class VendorNavigator
     {
         if (_pathUsesCombinedApproach && _landingWaypointCount > 0 && !Dalamud.Conditions[ConditionFlag.Diving])
         {
-            var remainingPath = new List<Vector3>(VNavmesh.Path.ListWaypoints());
+            var remainingPath = new List<Vector3>(Navigation.Path.ListWaypoints());
             if (remainingPath.Count < _landingWaypointCount)
             {
-                VNavmesh.Path.Stop();
+                Navigation.Path.Stop();
                 if (remainingPath.Count > 0)
                 {
-                    VNavmesh.Path.MoveTo(remainingPath, false);
+                    Navigation.Path.MoveTo(remainingPath, false);
                 }
 
                 _pathUsesFlight = false;
@@ -1961,12 +1961,12 @@ public class VendorNavigator
                     _pathUsesCombinedApproach = false;
                     _landingWaypointCount = 0;
                     _pathCancellationTokenSource = new CancellationTokenSource();
-                    _pathTask = VNavmesh.Nav.PathfindCancelable(player.Position, _navigationDestination, true, _pathCancellationTokenSource.Token);
+                    _pathTask = Navigation.PathfindCancelable(player.Position, _navigationDestination, true, _pathCancellationTokenSource.Token);
                     GatherBuddy.Log.Debug($"[VendorNavigator] Combined pathfinding failed for {_navigationDestination}, falling back to direct flight path");
                     return;
                 }
             }
-            GatherBuddy.Log.Error($"[VendorNavigator] VNavmesh failed to find a path to {_navigationDestination}");
+            GatherBuddy.Log.Error($"[VendorNavigator] Navigation failed to find a path to {_navigationDestination}");
             StopPathing();
             _state = State.Failed;
             return;
@@ -1984,7 +1984,7 @@ public class VendorNavigator
             _landingWaypointCount = 0;
         }
 
-        if (VNavmesh.Path.IsRunning())
+        if (Navigation.Path.IsRunning())
         {
             RemovePassedWaypoints(path);
         }
@@ -1995,15 +1995,15 @@ public class VendorNavigator
             return;
         }
 
-        VNavmesh.Path.Stop();
-        VNavmesh.Path.MoveTo(path, _pathUsesFlight && !_mountingUp);
+        Navigation.Path.Stop();
+        Navigation.Path.MoveTo(path, _pathUsesFlight && !_mountingUp);
     }
 
     private void StopPathing()
     {
-        if (VNavmesh.Enabled && VNavmesh.Path.IsRunning())
+        if (Navigation.Enabled && Navigation.Path.IsRunning())
         {
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
         }
 
         _landingWaypointCount = 0;
@@ -2165,9 +2165,9 @@ public class VendorNavigator
             return false;
         }
 
-        if (VNavmesh.Path.IsRunning())
+        if (Navigation.Path.IsRunning())
         {
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
         }
 
         targetSystem->Target = (GameObjectStruct*)aetheryte.Address;
@@ -2189,7 +2189,7 @@ public class VendorNavigator
             return false;
         }
 
-        if (VNavmesh.Path.IsRunning() || VNavmesh.SimpleMove.PathfindInProgress())
+        if (Navigation.Path.IsRunning() || Navigation.SimpleMove.PathfindInProgress())
         {
             return true;
         }
@@ -2199,7 +2199,7 @@ public class VendorNavigator
             return false;
         }
 
-        var started = VNavmesh.SimpleMove.PathfindAndMoveTo(aetheryte.Position, false);
+        var started = Navigation.SimpleMove.PathfindAndMoveTo(aetheryte.Position, false);
         if (started)
         {
             _lastHousingEntryActionTime = DateTime.UtcNow;
@@ -2560,7 +2560,7 @@ public class VendorNavigator
     }
 
     private static Vector3 SnapToMesh(Vector3 position)
-        => VNavmesh.Query.Mesh.NearestPoint(position, 3, 10000).GetValueOrDefault(position);
+        => Navigation.Query.Mesh.NearestPoint(position, 3, 10000).GetValueOrDefault(position);
 
     private Vector3 GetLiveNpcFallbackDestination(IGameObject liveNpc)
         => ResolveLiveNpcFallbackDestination(liveNpc, out _);
@@ -2568,14 +2568,14 @@ public class VendorNavigator
     private Vector3 ResolveLiveNpcFallbackDestination(IGameObject liveNpc, out bool usesProjectedDestination)
     {
         usesProjectedDestination = false;
-        var pointOnFloor = VNavmesh.Query.Mesh.PointOnFloor;
+        var pointOnFloor = Navigation.Query.Mesh.PointOnFloor;
         var snapped = pointOnFloor != null
             ? pointOnFloor(liveNpc.Position, true, VendorFallbackFloorSearchRadius)
             : null;
         var snapSource = "PointOnFloor";
         if (!snapped.HasValue)
         {
-            snapped = VNavmesh.Query.Mesh.NearestPoint(liveNpc.Position, VendorApproachMeshSearchRadius, VendorApproachFloorSearchHeight);
+            snapped = Navigation.Query.Mesh.NearestPoint(liveNpc.Position, VendorApproachMeshSearchRadius, VendorApproachFloorSearchHeight);
             snapSource = "NearestPoint";
         }
         if (!snapped.HasValue)
@@ -2819,11 +2819,11 @@ public class VendorNavigator
 
         try
         {
-            var pointOnFloor = VNavmesh.Query.Mesh.PointOnFloor;
+            var pointOnFloor = Navigation.Query.Mesh.PointOnFloor;
             var snapped = pointOnFloor != null
                 ? pointOnFloor(candidate, true, VendorApproachFloorSearchHeight)
                 : null;
-            snapped ??= VNavmesh.Query.Mesh.NearestPoint(candidate, VendorApproachMeshSearchRadius, VendorApproachFloorSearchHeight);
+            snapped ??= Navigation.Query.Mesh.NearestPoint(candidate, VendorApproachMeshSearchRadius, VendorApproachFloorSearchHeight);
             if (!snapped.HasValue)
             {
                 failureReason = $"no floor projection (candidate={candidate})";
@@ -2869,7 +2869,7 @@ public class VendorNavigator
     private bool TryRecoverStalledGroundApproach(Vector3 playerPosition, IGameObject? liveNpc, Vector3 destination, bool usingLiveNpc, NavigationDestinationMode destinationMode, string navigationReason)
     {
         var isGroundApproachMode = destinationMode is NavigationDestinationMode.FinalApproachPoint or NavigationDestinationMode.TargetInteractionRange;
-        if (!usingLiveNpc || !isGroundApproachMode || _pathUsesFlight || _waitingForMount || _pathTask != null || !VNavmesh.Path.IsRunning())
+        if (!usingLiveNpc || !isGroundApproachMode || _pathUsesFlight || _waitingForMount || _pathTask != null || !Navigation.Path.IsRunning())
         {
             ClearGroundApproachProgress();
             return false;
@@ -2912,7 +2912,7 @@ public class VendorNavigator
             _forceInteractionRangeApproachUntil = now.AddSeconds(VendorInteractionRangeFallbackDurationSeconds);
             GatherBuddy.Log.Debug($"[VendorNavigator] Ground approach stalled for {GetDisplayName(liveNpc)} at {destinationDistance:F1}m from the approach point, falling back to direct interaction-range navigation for {VendorInteractionRangeFallbackDurationSeconds:F1}s");
             UpdateGroundApproachProgress(playerPosition, liveNpc.Position);
-            StartVNavmesh(GetLiveNpcFallbackDestination(liveNpc), true, NavigationDestinationMode.TargetInteractionRange);
+            StartPathing(GetLiveNpcFallbackDestination(liveNpc), true, NavigationDestinationMode.TargetInteractionRange);
             return true;
         }
         if (stalledSeconds < VendorGroundProgressTimeout
@@ -2928,7 +2928,7 @@ public class VendorNavigator
         _lastGroundRetryTime = now;
         GatherBuddy.Log.Debug($"[VendorNavigator] Ground approach stalled for {_target?.NpcName ?? "vendor"} at {destinationDistance:F1}m from the approach point, restarting path using {navigationReason} (retry {_groundRetryCount})");
         UpdateGroundApproachProgress(playerPosition, destination);
-        StartVNavmesh(destination, usingLiveNpc, destinationMode);
+        StartPathing(destination, usingLiveNpc, destinationMode);
         return true;
     }
 
@@ -3006,15 +3006,15 @@ public class VendorNavigator
 
     private static async Task<List<Vector3>> FindCombinedVendorPath(Vector3 player, Vector3 target, float landingDistance, bool flying, CancellationToken token)
     {
-        var pointOnFloor = flying && VNavmesh.Query.Mesh.PointOnFloor != null
-            ? VNavmesh.Query.Mesh.PointOnFloor(player, false, 5f)
+        var pointOnFloor = flying && Navigation.Query.Mesh.PointOnFloor != null
+            ? Navigation.Query.Mesh.PointOnFloor(player, false, 5f)
             : player;
         if (pointOnFloor == null)
         {
             return [];
         }
 
-        var groundPath = await VNavmesh.Nav.PathfindCancelable(pointOnFloor.Value, target, false, token);
+        var groundPath = await Navigation.PathfindCancelable(pointOnFloor.Value, target, false, token);
         if (groundPath.Count == 0)
         {
             return [];
@@ -3027,13 +3027,13 @@ public class VendorNavigator
 
         var intersectionIndex = FindIntersection(groundPath, target, landingDistance);
         var landingWaypoint = GetPointAtRadius(groundPath[intersectionIndex], groundPath[intersectionIndex + 1], target, landingDistance);
-        var meshLandingWaypoint = VNavmesh.Query.Mesh.NearestPoint(landingWaypoint, landingDistance, 10f);
+        var meshLandingWaypoint = Navigation.Query.Mesh.NearestPoint(landingWaypoint, landingDistance, 10f);
         if (meshLandingWaypoint == null || MathF.Abs(target.Y - meshLandingWaypoint.Value.Y) > 10f)
         {
             return [];
         }
 
-        var flyPath = await VNavmesh.Nav.PathfindCancelable(player, meshLandingWaypoint.Value, true, token);
+        var flyPath = await Navigation.PathfindCancelable(player, meshLandingWaypoint.Value, true, token);
         if (flyPath.Count == 0)
         {
             return [];

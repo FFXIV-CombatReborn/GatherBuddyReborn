@@ -693,6 +693,10 @@ public class VulcanMateriaConfig
 public class VulcanRetainerBellConfig
 {
     [Setting("Auto-navigate to retainer bell", "Walk to the nearest retainer bell when starting a retainer restock.")]
+    [RequiresPlugin("NavReborn", "NavReborn")]
+    [RequiresPlugin("MappingTheRealm", "MappingTheRealm")]
+    [RequiresPlugin("vnavmesh", "vnavmesh")]
+    [AnyPlugin]
     public bool AutoNavigateToRetainerBell { get; set; } = true;
 }
 
@@ -707,6 +711,10 @@ public class VulcanRepairConfig
     public int RepairThreshold { get; set; } = 10;
     [Setting("Prioritize NPC repair", "Use an NPC mender when one is available and you have enough gil; otherwise repair yourself.")]
     [DependsOn(nameof(Enabled))]
+    [RequiresPlugin("NavReborn", "NavReborn")]
+    [RequiresPlugin("MappingTheRealm", "MappingTheRealm")]
+    [RequiresPlugin("vnavmesh", "vnavmesh")]
+    [AnyPlugin]
     public bool PrioritizeNPCRepair { get; set; } = true;
 
     [JsonIgnore]

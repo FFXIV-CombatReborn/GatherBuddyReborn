@@ -170,7 +170,7 @@ public sealed class CollectablesWindow : M3PanelWindow
         using var card = M3Card.Begin("collectables_automation", "Automation", FontAwesomeIcon.Robot, M3.AccentFor(1));
 
         var turnInsAvailable = CollectableTurnInRequirements.IsAvailable;
-        SettingRows.PluginSwitch(AutoTurnInSetting, true, turnInsAvailable || config.AutoTurnInCollectables,
+        SettingRows.PluginSwitch(AutoTurnInSetting, turnInsAvailable || config.AutoTurnInCollectables,
             description: turnInsAvailable ? null : CollectableTurnInRequirements.UnavailableHelpText);
         SettingRows.Switch(BuyAfterCollectSetting);
         SettingRows.Switch(GoHomeWhenIdleSetting, "Return home after Vulcan queue turn-ins",

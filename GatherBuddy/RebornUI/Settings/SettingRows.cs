@@ -109,12 +109,68 @@ internal static class SettingRows
     }
 
     public static bool Switch(ConfigSetting<bool> setting, string? label = null, string? description = null)
-        => Row(setting, 0, static (ConfigSetting<bool> _, int _, string l, string? d, bool e, ref bool v) => M3Widgets.RowSwitch(l, ref v, d, e), label,
-            description);
+        => setting.Plugins.Count > 0
+            ? PluginSwitch(setting, label: label, description: description)
+            : Row(setting, 0, static (ConfigSetting<bool> _, int _, string l, string? d, bool e, ref bool v) => M3Widgets.RowSwitch(l, ref v, d, e), label,
+                description);
 
-    public static bool PluginSwitch(ConfigSetting<bool> setting, bool any = false, bool enabled = true, string? label = null, string? description = null)
-        => Row(setting, any, static (ConfigSetting<bool> s, bool any, string l, string? d, bool e, ref bool v)
-            => M3Widgets.RowPluginSwitch(l, ref v, Plugins(s), d, any, e), label, description, enabled);
+    public static bool PluginSwitch(ConfigSetting<bool> setting, bool enabled = true, string? label = null, string? description = null)
+        => Row(setting, 0, static (ConfigSetting<bool> s, int _, string l, string? d, bool e, ref bool v)
+            => M3Widgets.RowPluginSwitch(l, ref v, Plugins(s), d, s.AnyPlugin, e), label, description, enabled);
+
+    private static M3RowInfo BeginPluginRow(ConfigSetting setting, string? description, Vector2 control, bool enabled)
+    {
+        var plugins = Plugins(setting);
+        var pill = M3Widgets.PluginPillSize(plugins, setting.AnyPlugin);
+        var size = new Vector2(pill.X + M3.Space2 + control.X, MathF.Max(pill.Y, control.Y));
+        var row = M3SettingRow.Begin(setting.Label, description, size, disabled: !enabled);
+        var origin = row.ControlPosition;
+        ImGui.SetCursorScreenPos(origin + new Vector2(0f, (size.Y - pill.Y) * 0.5f));
+        M3Widgets.PluginPill($"{setting.FieldId}_plugins", plugins, setting.AnyPlugin);
+        ImGui.SetCursorScreenPos(origin + new Vector2(pill.X + M3.Space2, (size.Y - control.Y) * 0.5f));
+        return row;
+    }
+
+    private static float PluginRowWidth(ConfigSetting setting)
+        => M3SettingRow.MaxControlWidth() - M3Widgets.PluginPillSize(Plugins(setting), setting.AnyPlugin).X - M3.Space2;
+
+    public static int SegmentedButtons(string id, M3Segment[] segments, int selectedIndex, float width, ReadOnlySpan<bool> available, bool enabled = true)
+    {
+        if (!enabled || !available.Contains(false))
+        {
+            return M3Widgets.SegmentedButtons(id, segments, selectedIndex, width, enabled: enabled);
+        }
+
+        var origin = ImGui.GetCursorScreenPos();
+        var segmentWidth = width / segments.Length;
+        var edge = 2f * M3.Scale;
+        var unavailable = Array.ConvertAll(segments, s => s with { Tooltip = Loc.T("Not installed or not enabled.") });
+        var picked = -1;
+        for (var start = 0; start < segments.Length;)
+        {
+            var usable = available[start];
+            var end = start + 1;
+            while (end < segments.Length && available[end] == usable)
+            {
+                ++end;
+            }
+
+            var min = new Vector2(origin.X + segmentWidth * start - (start == 0 ? edge : 0f), origin.Y - edge);
+            var max = new Vector2(origin.X + segmentWidth * end + (end == segments.Length ? edge : 0f), origin.Y + M3Widgets.SegmentedHeight + edge);
+            ImGui.SetCursorScreenPos(origin);
+            ImGui.PushClipRect(min, max, true);
+            var clicked = M3Widgets.SegmentedButtons($"{id}_{start}", usable ? segments : unavailable, selectedIndex, width, enabled: usable);
+            ImGui.PopClipRect();
+            if (usable && clicked >= start && clicked < end)
+            {
+                picked = clicked;
+            }
+
+            start = end;
+        }
+
+        return picked;
+    }
 
     public static bool Number(ConfigSetting<int> setting)
         => Row(setting, 0, static (ConfigSetting<int> s, int _, string l, string? d, bool e, ref int v) =>
@@ -215,12 +271,36 @@ internal static class SettingRows
             return true;
         }, description: description, enabled: enabled);
 
-    public static bool Segmented<T>(ConfigSetting<T> setting, IReadOnlyList<T> values, M3Segment[] segments, bool enabled = true, string? description = null)
-        => Row(setting, (Values: values, Segments: segments), static (ConfigSetting<T> _, (IReadOnlyList<T> Values, M3Segment[] Segments) state, string l,
-            string? d, bool e, ref T v) =>
+    public static bool Segmented<T>(ConfigSetting<T> setting, IReadOnlyList<T> values, M3Segment[] segments, bool enabled = true, string? description = null,
+        Func<T, bool>? available = null)
+        => Row(setting, (Values: values, Segments: segments, Available: available), static (ConfigSetting<T> s,
+            (IReadOnlyList<T> Values, M3Segment[] Segments, Func<T, bool>? Available) state, string l, string? d, bool e, ref T v) =>
         {
             var index = Math.Max(0, IndexOf(state.Values, v));
-            if (!M3Widgets.RowSegmented(l, ref index, Loc.T(state.Segments), d, e) || index < 0 || index >= state.Values.Count)
+            var segments = Loc.T(state.Segments);
+            if (s.Plugins.Count == 0 && state.Available == null)
+            {
+                if (!M3Widgets.RowSegmented(l, ref index, segments, d, e))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                Span<bool> usable = stackalloc bool[segments.Length];
+                for (var i = 0; i < usable.Length; ++i)
+                {
+                    usable[i] = state.Available?.Invoke(state.Values[i]) ?? true;
+                }
+
+                var width = MathF.Min(M3Widgets.SegmentedWidth(segments), s.Plugins.Count > 0 ? PluginRowWidth(s) : M3SettingRow.MaxControlWidth());
+                var size = new Vector2(width, M3Widgets.SegmentedHeight);
+                var row = s.Plugins.Count > 0 ? BeginPluginRow(s, d, size, e) : M3SettingRow.Begin(s.Label, d, size, disabled: !e);
+                index = SegmentedButtons($"{s.FieldId}_segments", segments, index, width, usable, e);
+                M3SettingRow.End(row);
+            }
+
+            if (index < 0 || index >= state.Values.Count)
             {
                 return false;
             }
@@ -230,8 +310,20 @@ internal static class SettingRows
         }, description: description, enabled: enabled);
 
     public static bool Text(ConfigSetting<string> setting, string? hint = null, int maxLength = 256)
-        => Row(setting, (Hint: hint, MaxLength: maxLength), static (ConfigSetting<string> _, (string? Hint, int MaxLength) state, string l, string? d, bool e,
-            ref string v) => M3Widgets.RowText(l, ref v, state.Hint, d, state.MaxLength, e));
+        => Row(setting, (Hint: hint, MaxLength: maxLength), static (ConfigSetting<string> s, (string? Hint, int MaxLength) state, string l, string? d, bool e,
+            ref string v) =>
+        {
+            if (s.Plugins.Count == 0)
+            {
+                return M3Widgets.RowText(l, ref v, state.Hint, d, state.MaxLength, e);
+            }
+
+            var width = MathF.Min(240f * M3.Scale, PluginRowWidth(s) * 0.6f);
+            var row = BeginPluginRow(s, d, new Vector2(width, M3TextField.Height), e);
+            var changed = M3TextField.Draw(s.FieldId, state.Hint ?? string.Empty, ref v, width, state.MaxLength, false, M3TextFieldStyle.Filled, e);
+            M3SettingRow.End(row);
+            return changed;
+        });
 
     public static bool FormatText(ConfigSetting<string> setting)
         => Row(setting, 0, static (ConfigSetting<string> s, int _, string label, string? description, bool _, ref string value) =>

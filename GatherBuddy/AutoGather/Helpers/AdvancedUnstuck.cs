@@ -148,7 +148,7 @@ namespace GatherBuddy.AutoGather.Movement
 
         private void StartFishing()
         {
-            if (!VNavmesh.Enabled || VNavmesh.Query.Mesh.PointOnFloor == null)
+            if (!Navigation.Enabled || Navigation.Query.Mesh.PointOnFloor == null)
             {
                 GatherBuddy.Log.Error("Navigation mesh query not available, cannot unstuck for fishing safely");
                 return;
@@ -172,7 +172,7 @@ namespace GatherBuddy.AutoGather.Movement
 
                     try
                     {
-                        var floorPosition = VNavmesh.Query.Mesh.PointOnFloor.Invoke(testPosition, true, 50f);
+                        var floorPosition = Navigation.Query.Mesh.PointOnFloor.Invoke(testPosition, true, 50f);
 
                         if (floorPosition.HasValue && floorPosition.Value != default)
                         {

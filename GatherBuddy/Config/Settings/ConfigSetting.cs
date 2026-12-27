@@ -22,6 +22,7 @@ public abstract class ConfigSetting
         Range = member.GetCustomAttribute<SettingRangeAttribute>();
         DependsOnKey = member.GetCustomAttribute<DependsOnAttribute>()?.Setting;
         Plugins = [.. member.GetCustomAttributes<RequiresPluginAttribute>()];
+        AnyPlugin = member.IsDefined(typeof(AnyPluginAttribute));
         FormerKeys = member.GetCustomAttribute<FormerKeysAttribute>()?.Keys ?? [];
         AllowsNull = ComputeAllowsNull(member, valueType);
     }
@@ -36,6 +37,7 @@ public abstract class ConfigSetting
     public string? DependsOnKey { get; }
     public ConfigSetting? DependsOn { get; internal set; }
     public IReadOnlyList<RequiresPluginAttribute> Plugins { get; }
+    public bool AnyPlugin { get; }
     public IReadOnlyList<string> FormerKeys { get; }
     public bool AllowsNull { get; }
     public JToken DefaultToken { get; internal set; } = JValue.CreateNull();

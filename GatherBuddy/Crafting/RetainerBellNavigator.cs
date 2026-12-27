@@ -52,7 +52,7 @@ public class RetainerBellNavigator
 
         try
         {
-            VNavmesh.SimpleMove.PathfindAndMoveTo(bell.Position, false);
+            Navigation.SimpleMove.PathfindAndMoveTo(bell.Position, false);
             _state = NavigationState.Navigating;
             _stateStartTime = DateTime.UtcNow;
             _nextRestartAttempt = DateTime.MinValue;
@@ -92,7 +92,7 @@ public class RetainerBellNavigator
 
             if (distance <= ArrivalDistance)
             {
-                VNavmesh.Path.Stop();
+                Navigation.Path.Stop();
                 _state = NavigationState.Arrived;
                 return;
             }
@@ -100,12 +100,12 @@ public class RetainerBellNavigator
             if ((DateTime.UtcNow - _stateStartTime).TotalSeconds > NavigationTimeout)
             {
                 GatherBuddy.Log.Error($"[RetainerBellNavigator] Navigation timeout - still {distance:F1}m away");
-                VNavmesh.Path.Stop();
+                Navigation.Path.Stop();
                 _state = NavigationState.Failed;
                 return;
             }
 
-            if (!VNavmesh.Path.IsRunning())
+            if (!Navigation.Path.IsRunning())
             {
                 if (DateTime.UtcNow < _nextRestartAttempt)
                 {
@@ -122,7 +122,7 @@ public class RetainerBellNavigator
                 _nextRestartAttempt = DateTime.UtcNow.AddSeconds(RestartCooldownSeconds);
                 try
                 {
-                    VNavmesh.SimpleMove.PathfindAndMoveTo(_targetBell.Position, false);
+                    Navigation.SimpleMove.PathfindAndMoveTo(_targetBell.Position, false);
                 }
                 catch (Exception ex)
                 {
@@ -145,7 +145,7 @@ public class RetainerBellNavigator
     {
         if (_state == NavigationState.Navigating)
         {
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
         }
         _state = NavigationState.Idle;
         _targetBell = null;

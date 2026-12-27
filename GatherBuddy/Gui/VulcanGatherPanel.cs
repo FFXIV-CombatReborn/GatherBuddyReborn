@@ -9,6 +9,7 @@ using GatherBuddy.Interfaces;
 using GatherBuddy.Localization;
 using GatherBuddy.Plugin;
 using GatherBuddy.RebornUI;
+using GatherBuddy.RebornUI.Settings;
 using GatherBuddy.Time;
 using RebornMaterial;
 using System;
@@ -191,7 +192,7 @@ public class VulcanGatherPanel
     private List<Warning> GetCachedWarnings(IReadOnlyList<IGatherable> items)
     {
         var cfg = GatherBuddy.Config.AutoGatherConfig;
-        var useNav = VNavmesh.Enabled;
+        var useNav = cfg.UseNavigation && Navigation.Enabled;
         var fishData = cfg.FishDataCollection;
         var autoHook = AutoHook.Enabled;
         var nowUtc = DateTime.UtcNow;
@@ -222,7 +223,11 @@ public class VulcanGatherPanel
         var list = new List<Warning>();
         var cfg = GatherBuddy.Config.AutoGatherConfig;
 
-        if (!VNavmesh.Enabled)
+        if (!cfg.UseNavigation)
+        {
+            list.Add(new Warning("Navigation plugins are turned off, so your character will not move automatically.", false));
+        }
+        else if (!Navigation.Enabled)
         {
             list.Add(new Warning("The selected navigation plugin is not loaded — character will not path automatically.", false));
         }
@@ -299,15 +304,36 @@ public class VulcanGatherPanel
             }
         }
 
-        var navigationPlugin = (int)cfg.NavigationPlugin;
-        var navigationSegments = Loc.T(GatherBuddySettings.NavigationPluginSegments);
-        ImGui.TextUnformatted(Loc.T("Navigation plugin"));
-        var pickedPlugin = M3Widgets.SegmentedButtons("##vgNav", navigationSegments, navigationPlugin, M3Widgets.SegmentedWidth(navigationSegments));
-        if (pickedPlugin >= 0 && pickedPlugin != navigationPlugin)
+        var useNavigation = cfg.UseNavigation;
+        if (M3Widgets.LabeledCheckbox($"{Loc.T("Use navigation plugins to move")}##vgUseNav", ref useNavigation) && useNavigation != cfg.UseNavigation)
         {
-            cfg.NavigationPlugin = (NavigationPlugin)pickedPlugin;
+            cfg.UseNavigation = useNavigation;
             GatherBuddy.Config.Save();
             InvalidateCache();
+        }
+
+        if (cfg.UseNavigation)
+        {
+            ImGui.Indent();
+
+            var navigationPlugin = (int)cfg.NavigationPlugin;
+            var navigationSegments = Loc.T(GatherBuddySettings.NavigationPluginSegments);
+            ImGui.TextUnformatted(Loc.T("Navigation plugin"));
+            var pickedPlugin = SettingRows.SegmentedButtons("##vgNav", navigationSegments, navigationPlugin, M3Widgets.SegmentedWidth(navigationSegments),
+                [
+                    Navigation.IsAvailable(NavigationPlugin.Auto),
+                    Navigation.IsAvailable(NavigationPlugin.NavReborn),
+                    Navigation.IsAvailable(NavigationPlugin.MappingTheRealm),
+                    Navigation.IsAvailable(NavigationPlugin.VNavmesh),
+                ]);
+            if (pickedPlugin >= 0 && pickedPlugin != navigationPlugin)
+            {
+                cfg.NavigationPlugin = (NavigationPlugin)pickedPlugin;
+                GatherBuddy.Config.Save();
+                InvalidateCache();
+            }
+
+            ImGui.Unindent();
         }
 
         var highlight = cfg.HighlightNextNode;
@@ -347,7 +373,10 @@ public class VulcanGatherPanel
         }
 
         var tpNext = cfg.TeleportToNextNode;
-        if (M3Widgets.LabeledCheckbox("Teleport to next timed##vgTpNext", ref tpNext, tooltip: "Teleport to the next timed node or fish and wait at the aetheryte.") && tpNext != cfg.TeleportToNextNode)
+        var tpNextTooltip = cfg.TeleportBetweenZones
+            ? "Teleport to the next timed node or fish and wait at the aetheryte."
+            : Loc.F("Turn on '{0}' to change this.", Loc.T("Teleport between zones"));
+        if (M3Widgets.LabeledCheckbox("Teleport to next timed##vgTpNext", ref tpNext, cfg.TeleportBetweenZones, tooltip: tpNextTooltip) && tpNext != cfg.TeleportToNextNode)
         {
             cfg.TeleportToNextNode = tpNext;
             GatherBuddy.Config.Save();

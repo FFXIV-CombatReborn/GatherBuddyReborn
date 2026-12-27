@@ -181,21 +181,21 @@ public class RepairNPCNavigator
         }
 
         GatherBuddy.Log.Information($"[RepairNPCNavigator] Zone loaded, starting navigation");
-        StartVNavmeshNavigation();
+        StartPathing();
     }
 
-    private void StartVNavmeshNavigation()
+    private void StartPathing()
     {
         try
         {
-            GatherBuddy.Log.Information($"[RepairNPCNavigator] Starting VNavmesh navigation to {_targetNPC!.Position}");
-            VNavmesh.SimpleMove.PathfindAndMoveTo(_targetNPC!.Position, false);
+            GatherBuddy.Log.Information($"[RepairNPCNavigator] Starting navigation to {_targetNPC!.Position}");
+            Navigation.SimpleMove.PathfindAndMoveTo(_targetNPC!.Position, false);
             _state = NavigationState.Navigating;
             _stateStartTime = DateTime.UtcNow;
         }
         catch (Exception ex)
         {
-            GatherBuddy.Log.Error($"[RepairNPCNavigator] Failed to start VNavmesh: {ex.Message}");
+            GatherBuddy.Log.Error($"[RepairNPCNavigator] Failed to start navigation: {ex.Message}");
             _state = NavigationState.Failed;
         }
     }
@@ -221,7 +221,7 @@ public class RepairNPCNavigator
         if (distance <= 7f)
         {
             GatherBuddy.Log.Information($"[RepairNPCNavigator] Arrived at repair NPC ({distance:F1}m)");
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
             _state = NavigationState.Arrived;
             return;
         }
@@ -229,17 +229,17 @@ public class RepairNPCNavigator
         if ((DateTime.UtcNow - _stateStartTime).TotalSeconds > NavigationTimeout)
         {
             GatherBuddy.Log.Error($"[RepairNPCNavigator] Navigation timeout - still {distance:F1}m away");
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
             _state = NavigationState.Failed;
             return;
         }
 
-        if (!VNavmesh.Path.IsRunning())
+        if (!Navigation.Path.IsRunning())
         {
             GatherBuddy.Log.Debug($"[RepairNPCNavigator] Path stopped, restarting navigation ({distance:F1}m remaining)");
             try
             {
-                VNavmesh.SimpleMove.PathfindAndMoveTo(_targetNPC.Position, false);
+                Navigation.SimpleMove.PathfindAndMoveTo(_targetNPC.Position, false);
             }
             catch (Exception ex)
             {
@@ -278,7 +278,7 @@ public class RepairNPCNavigator
     {
         if (_state == NavigationState.Navigating)
         {
-            VNavmesh.Path.Stop();
+            Navigation.Path.Stop();
         }
         _state = NavigationState.Idle;
         _targetNPC = null;
