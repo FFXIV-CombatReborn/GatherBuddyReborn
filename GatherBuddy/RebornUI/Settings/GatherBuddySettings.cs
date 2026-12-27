@@ -74,9 +74,7 @@ internal sealed partial class GatherBuddySettings
     private static M3SettingsEntry Toggle(Expression<Func<bool>> member, Func<bool>? visible = null)
     {
         var setting = S(member);
-        return setting.Plugins.Count > 0
-            ? Entry(setting, () => SettingRows.PluginSwitch(setting), visible)
-            : Entry(setting, () => SettingRows.Switch(setting), visible);
+        return Entry(setting, () => SettingRows.Switch(setting), visible);
     }
 
     private static M3SettingsEntry Number(Expression<Func<int>> member)
@@ -135,14 +133,7 @@ internal sealed partial class GatherBuddySettings
             return search;
         }, () =>
         {
-            if (setting.Plugins.Count > 0)
-            {
-                SettingRows.PluginSwitch(setting);
-            }
-            else
-            {
-                SettingRows.Switch(setting);
-            }
+            SettingRows.Switch(setting);
 
             using var sub = M3SubGroup.Begin();
             foreach (var child in children)

@@ -10,9 +10,13 @@ public class CollectableConfig
     [Setting("Auto turn in collectables", "Lets Auto-Gather and Vulcan queues run collectable turn-ins automatically.")]
     [RequiresPlugin("InventoryTools", "Allagan Tools")]
     [RequiresPlugin("AllaganItemSearch", "Allagan Item Search")]
+    [AnyPlugin]
     public bool AutoTurnInCollectables { get; set; } = false;
     public string AutoTurnInHardFailReason { get; set; } = string.Empty;
     [Setting("Run vendor purchase list after turn-in", "Runs the selected buy list after turn-ins, or during scrip-cap recovery if space must be cleared.")]
+    [RequiresPlugin("InventoryTools", "Allagan Tools")]
+    [RequiresPlugin("AllaganItemSearch", "Allagan Item Search")]
+    [AnyPlugin]
     public bool BuyAfterEachCollect { get; set; } = false;
     [Setting("Reserve scrips", "Keep at least this many of each scrip when buy lists spend scrips.")]
     [SettingRange(0, 4000, Step = 50)]

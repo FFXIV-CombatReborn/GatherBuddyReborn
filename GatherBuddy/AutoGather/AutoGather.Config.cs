@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace GatherBuddy.AutoGather
 {
-    [ConfigNode("autogather", Retired = ["UseNavigation"])]
+    [ConfigNode("autogather")]
     public class AutoGatherConfig
     {
         [Setting("Mount up distance", "The distance at which you will mount up to move to a node.")]
@@ -66,7 +66,10 @@ namespace GatherBuddy.AutoGather
         public bool HonkMode { get; set; } = true;
         [Setting("Item sorting method", "What method to use when sorting items internally.", Keywords = "location none")]
         public SortingType SortingMethod { get; set; } = SortingType.Location;
+        [Setting("Teleport between zones", "Let auto-gather travel to other zones by teleport, aethernet and Lifestream. When off, auto-gather waits until you travel there yourself. Going home has its own settings, and /gather uses 'Enable teleport' instead.", Keywords = "aetheryte housing firmament")]
+        public bool TeleportBetweenZones { get; set; } = true;
         [Setting("Teleport to next timed item", "Teleport to an upcoming timed node or fishing spot and wait at the aetheryte when there is nothing else to gather. This option has priority over going home when idle.")]
+        [DependsOn(nameof(TeleportBetweenZones))]
         public bool TeleportToNextNode { get; set; } = false;
         [Setting("Go home when idle", "Uses the '/li auto' command to take you home when waiting for timed nodes.")]
         [RequiresPlugin("Lifestream", "Lifestream")]
@@ -85,6 +88,7 @@ namespace GatherBuddy.AutoGather
         [RequiresPlugin("InventoryTools", "Allagan Tools")]
         public bool CheckRetainers { get; set; } = false;
         [Setting("Lifestream command", "The command used when idling or done gathering. Do not include '/li'. Be careful when changing this; GBR does not validate it.", Keywords = "auto", EmptyMeansDefault = true)]
+        [RequiresPlugin("Lifestream", "Lifestream")]
         public string LifestreamCommand { get; set; } = "auto";
         [Setting("Playback volume", "How loud the sound is when auto-gathering is done.", Keywords = "honk volume")]
         [SettingRange(0, 100, Unit = "%")]
@@ -97,7 +101,14 @@ namespace GatherBuddy.AutoGather
         [Setting("Max fishing spot minutes", "The maximum number of minutes you will fish at a fishing spot. 0 has no limit.")]
         [SettingRange(0, 40, Unit = "min")]
         public int MaxFishingSpotMinutes { get; set; } = 0;
+        [Setting("Use navigation plugins to move", "Let auto-gather move your character with a navigation plugin. When off, auto-gather doesn't move or teleport you to items.", Keywords = "navmesh navigation pathfinding NavReborn MappingTheRealm vnavmesh")]
+        [RequiresPlugin("NavReborn", "NavReborn")]
+        [RequiresPlugin("MappingTheRealm", "MappingTheRealm")]
+        [RequiresPlugin("vnavmesh", "vnavmesh")]
+        [AnyPlugin]
+        public bool UseNavigation { get; set; } = true;
         [Setting("Navigation plugin", "Which plugin moves your character. Auto uses the first one loaded, in this order: NavReborn, MappingTheRealm, vnavmesh.", Keywords = "navmesh pathfinding")]
+        [DependsOn(nameof(UseNavigation))]
         public NavigationPlugin NavigationPlugin { get; set; } = NavigationPlugin.Auto;
         public bool UseAutoHook { get; set; } = true;
         public bool DisableAutoHookOnStop { get; set; } = false;

@@ -50,6 +50,9 @@ public sealed class RequiresPluginAttribute(string internalName, string displayN
 }
 
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
+public sealed class AnyPluginAttribute : Attribute;
+
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
 public sealed class FormerKeysAttribute(params string[] keys) : Attribute
 {
     public string[] Keys { get; } = keys;

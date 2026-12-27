@@ -156,7 +156,7 @@ namespace GatherBuddy.AutoGather
 
         private void ForceLandAndDismount()
         {
-            var floor = VNavmesh.Query.Mesh.NearestPoint(Player.Position, 5, 5);
+            var floor = Navigation.Query.Mesh.NearestPoint(Player.Position, 5, 5);
             if (floor != null)
             {
                 Navigate(floor.Value, true, direct: true);
@@ -206,9 +206,9 @@ namespace GatherBuddy.AutoGather
             StopPathfinding();
 
             _navState = default;
-            if (VNavmesh.Enabled)
+            if (Navigation.Enabled)
             {
-                VNavmesh.Path.Stop();
+                Navigation.Path.Stop();
             }
         }
 
@@ -282,7 +282,7 @@ namespace GatherBuddy.AutoGather
 
             if (_navState.direct)
             {
-                _navState.task = VNavmesh.Nav.PathfindCancelable(Player.Position, offsettedDestination, shouldFly, _navState.cts.Token);
+                _navState.task = Navigation.PathfindCancelable(Player.Position, offsettedDestination, shouldFly, _navState.cts.Token);
                 GatherBuddy.Log.Debug($"Starting direct pathfinding to {offsettedDestination} (original: {destination}), flying: {shouldFly}.");
             }
             else
@@ -301,18 +301,24 @@ namespace GatherBuddy.AutoGather
                 return;
             }
 
+            if (!NavigationEnabled)
+            {
+                StopNavigation();
+                return;
+            }
+
             var landingDistance = GatherBuddy.Config.AutoGatherConfig.LandingDistance;
             var player = Player.Position;
             List<Vector3> path;
 
             if (_navState.flying && _navState.stage == PathfindingStage.Done
                 && !Dalamud.Conditions[ConditionFlag.Diving]
-                && (path = VNavmesh.Path.ListWaypoints()).Count < _navState.landWP)
+                && (path = Navigation.Path.ListWaypoints()).Count < _navState.landWP)
             {
                 // Switch vnavmesh to no-fly mode when close to landing point
                 path = [.. path]; // Clone, because Stop() clears the list
-                VNavmesh.Path.Stop();
-                VNavmesh.Path.MoveTo(path, false);
+                Navigation.Path.Stop();
+                Navigation.Path.MoveTo(path, false);
                 _navState.flying = false;
                 Dismount(); // Try to land (not dismount)
                 GatherBuddy.Log.Debug($"Switching to ground movement, {path.Count} waypoints left.");
@@ -322,7 +328,7 @@ namespace GatherBuddy.AutoGather
             if (_navState.flying && _navState.mountingUp && Dalamud.Conditions[ConditionFlag.Mounted])
             {
                 // Switch vnavmesh to fly mode when mounted up
-                var waypoints = VNavmesh.Path.ListWaypoints();
+                var waypoints = Navigation.Path.ListWaypoints();
                 // Remove waypoints that are too close.
                 var skip = 0;
                 while (skip < waypoints.Count && Vector2.DistanceSquared(player.AsVector2(), waypoints[skip].AsVector2()) < 16f)
@@ -332,8 +338,8 @@ namespace GatherBuddy.AutoGather
 
                 path = waypoints.GetRange(skip, waypoints.Count - skip);
 
-                VNavmesh.Path.Stop();
-                VNavmesh.Path.MoveTo(path, true);
+                Navigation.Path.Stop();
+                Navigation.Path.MoveTo(path, true);
                 _navState.mountingUp = false;
                 GatherBuddy.Log.Debug($"Switching to flying movement, {path.Count} waypoints left.");
                 return;
@@ -363,16 +369,16 @@ namespace GatherBuddy.AutoGather
             {
                 if (_navState.direct || _navState.stage == PathfindingStage.FallbackDirectPathfinding)
                 {
-                    GatherBuddy.Log.Error($"VNavmesh failed to find a path.");
+                    GatherBuddy.Log.Error($"Navigation failed to find a path.");
                     StopNavigation();
                     _advancedUnstuck.Force();
                 }
                 else if (_navState.stage == PathfindingStage.InitialCombinedPathfinding)
                 {
-                    GatherBuddy.Log.Debug($"VNavmesh failed to find a combined path, falling back to direct path.");
+                    GatherBuddy.Log.Debug($"Navigation failed to find a combined path, falling back to direct path.");
                     _navState.stage++;
                     _navState.cts = new CancellationTokenSource();
-                    _navState.task = VNavmesh.Nav.PathfindCancelable(player, _navState.destination, _navState.flying, _navState.cts.Token);
+                    _navState.task = Navigation.PathfindCancelable(player, _navState.destination, _navState.flying, _navState.cts.Token);
                 }
                 else if (_navState.stage != PathfindingStage.RetryCombinedPathfinding)
                 {
@@ -412,9 +418,9 @@ namespace GatherBuddy.AutoGather
                     RemovePassedWaypoints(path);
                 }
 
-                VNavmesh.Path.Stop();
-                VNavmesh.Path.MoveTo(path, _navState.flying && !_navState.mountingUp);
-                GatherBuddy.Log.Debug($"VNavmesh started moving via {pathtype} path, {path.Count} waypoints.");
+                Navigation.Path.Stop();
+                Navigation.Path.MoveTo(path, _navState.flying && !_navState.mountingUp);
+                GatherBuddy.Log.Debug($"Navigation started moving via {pathtype} path, {path.Count} waypoints.");
             }
 
             static void RemovePassedWaypoints(List<Vector3> path)
@@ -451,13 +457,13 @@ namespace GatherBuddy.AutoGather
 
         private static async Task<List<Vector3>> FindCombinedPath(Vector3 player, Vector3 target, float landingDistance, bool flying, CancellationToken token)
         {
-            var point = flying ? VNavmesh.Query.Mesh.PointOnFloor(player, false, 5f) : player;
+            var point = flying ? Navigation.Query.Mesh.PointOnFloor(player, false, 5f) : player;
             if (point == null)
             {
                 return [];
             }
 
-            var groundPath = await VNavmesh.Nav.PathfindCancelable(point.Value, target, false, token);
+            var groundPath = await Navigation.PathfindCancelable(point.Value, target, false, token);
             if (groundPath.Count == 0)
             {
                 return [];
@@ -465,7 +471,7 @@ namespace GatherBuddy.AutoGather
 
             var n = FindIntersection(groundPath, target, landingDistance);
             var landingWP = GetPointAtRadius(groundPath[n], groundPath[n + 1], target, landingDistance);
-            var meshWP = VNavmesh.Query.Mesh.NearestPoint(landingWP, landingDistance, 10f); // Diadem fix
+            var meshWP = Navigation.Query.Mesh.NearestPoint(landingWP, landingDistance, 10f); // Diadem fix
             if (meshWP == null)
             {
                 return [];
@@ -476,7 +482,7 @@ namespace GatherBuddy.AutoGather
                 return []; // Sanity check
             }
 
-            var flyPath = await VNavmesh.Nav.PathfindCancelable(player, meshWP.Value, true, token);
+            var flyPath = await Navigation.PathfindCancelable(player, meshWP.Value, true, token);
             if (flyPath.Count == 0)
             {
                 return [];
@@ -555,7 +561,7 @@ namespace GatherBuddy.AutoGather
                 float separation;
                 if (WorldData.NodeOffsets.TryGetValue(destination, out offset))
                 {
-                    offset = VNavmesh.Query.Mesh.NearestPoint(offset, MaxHorizontalSeparation, MaxVerticalSeparation).GetValueOrDefault(offset);
+                    offset = Navigation.Query.Mesh.NearestPoint(offset, MaxHorizontalSeparation, MaxVerticalSeparation).GetValueOrDefault(offset);
                     if ((separation = Vector2.Distance(offset.ToVector2(), destination.ToVector2())) > MaxHorizontalSeparation)
                     {
                         GatherBuddy.Log.Warning($"Offset is ignored because the horizontal separation {separation} is too large after correcting for mesh. Maximum allowed is {MaxHorizontalSeparation}.");
