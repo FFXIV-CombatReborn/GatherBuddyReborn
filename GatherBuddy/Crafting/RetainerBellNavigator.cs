@@ -105,6 +105,16 @@ public class RetainerBellNavigator
                 return;
             }
 
+            if (Navigation.IsControlledElsewhere)
+            {
+                if (Navigation.Path.IsRunning())
+                {
+                    Navigation.Path.Stop();
+                }
+
+                return;
+            }
+
             if (!Navigation.Path.IsRunning())
             {
                 if (DateTime.UtcNow < _nextRestartAttempt)

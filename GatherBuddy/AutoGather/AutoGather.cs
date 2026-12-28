@@ -666,6 +666,17 @@ namespace GatherBuddy.AutoGather
                 return;
             }
 
+            if (!IsGathering && NavigationEnabled && Navigation.IsControlledElsewhere)
+            {
+                if (CurrentDestination != default)
+                {
+                    StopNavigation();
+                }
+
+                AutoStatus = "Waiting for MappingTheRealm to finish its route...";
+                return;
+            }
+
             HandlePathfinding(); // This should be done before checking TaskManager
 
             if (Dalamud.Conditions[ConditionFlag.Jumping61] && IsPathing) // Jumping Windmire

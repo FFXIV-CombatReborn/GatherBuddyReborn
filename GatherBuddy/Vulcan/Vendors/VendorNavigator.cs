@@ -770,6 +770,12 @@ public class VendorNavigator
 
         try
         {
+            if (Navigation.IsControlledElsewhere)
+            {
+                StopPathing();
+                return;
+            }
+
             switch (_state)
             {
                 case State.Teleporting:
