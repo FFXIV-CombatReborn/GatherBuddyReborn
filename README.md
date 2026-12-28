@@ -41,7 +41,10 @@ The repository's plugins now appear in the Available Plugins tab of the Dalamud 
 
 ## Links
 
-[vnavmesh](https://github.com/awgil/ffxiv_navmesh) Required for automated navigation
+[NavReborn](https://github.com/FFXIV-CombatReborn/NavReborn) or [MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm) - Required for automated navigation.
+
+## Other Languages
+- Multi-language support is available through Crowdin. If you want to help translate GatherBuddyReborn into your language, please visit [Crowdin](https://crowdin.com/project/gatherbuddy-reborn/).
 
 ## Attribution and Acknowledgements
 
@@ -50,4 +53,3 @@ GatherBuddyReborn relies heavily on the work of the people below. Without it, Ga
 - All of the contributors to Dalamud and FFXIVLauncher
 - [Artisan](https://github.com/PunishXIV/Artisan): Taurenkey, pksage, Limiana, et al.
 - [GatherBuddy](https://github.com/Ottermandias/GatherBuddy): Ottermandias, et al.
-- [vnavmesh](https://github.com/awgil/ffxiv_navmesh): awgil, xanderscore, et al.
