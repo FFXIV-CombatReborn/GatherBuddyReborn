@@ -6,6 +6,8 @@
 ![Github License](https://img.shields.io/github/license/FFXIV-CombatReborn/GatherBuddyReborn.svg?label=License&style=for-the-badge)
 [![](https://dcbadge.limes.pink/api/server/p54TZMPnC9)](https://discord.gg/p54TZMPnC9)
 
+[![Crowdin](https://badges.crowdin.net/gatherbuddy-reborn/localized.svg)](https://crowdin.com/project/gatherbuddy-reborn)
+
 GatherBuddyReborn (GBR) is a community-made fork of the original GatherBuddy plugin for Final Fantasy XIV. It helps with all things gathering, and adds automated routes using the vnavmesh navigation plugin.
 
 ## Features
