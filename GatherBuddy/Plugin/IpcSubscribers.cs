@@ -411,6 +411,8 @@ namespace GatherBuddy.Plugin
         {
             EzIPC.Init(typeof(MappingTheRealm), "MappingTheRealm");
             Debug.Assert(IsReady != null);
+            Debug.Assert(IsPathing != null);
+            Debug.Assert(IsPathingForCaller != null);
             Debug.Assert(IsMoving != null);
             Debug.Assert(IsPathfinding != null);
             Debug.Assert(GetMeshStatus != null);
@@ -429,6 +431,12 @@ namespace GatherBuddy.Plugin
 
         [EzIPC("MappingTheRealm.IsReady", applyPrefix: false)]
         internal static readonly Func<bool> IsReady;
+
+        [EzIPC("MappingTheRealm.IsPathing", applyPrefix: false)]
+        internal static readonly Func<bool> IsPathing;
+
+        [EzIPC("MappingTheRealm.IsPathingForCaller", applyPrefix: false)]
+        internal static readonly Func<bool> IsPathingForCaller;
 
         [EzIPC("MappingTheRealm.IsMoving", applyPrefix: false)]
         internal static readonly Func<bool> IsMoving;

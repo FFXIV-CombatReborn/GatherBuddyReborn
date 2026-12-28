@@ -1,4 +1,5 @@
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Plugin.Ipc.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -96,6 +97,19 @@ internal static class MappingTheRealmNavigation
 
     internal static bool IsPlanning()
         => CurrentRoute() is { Planned: true } && !MappingTheRealm.IsMoving();
+
+    internal static bool IsUsedByOthers()
+    {
+        try
+        {
+            return !MappingTheRealm.IsPathingForCaller()
+             && (MappingTheRealm.IsPathing() || Volatile.Read(ref _route) == null && MappingTheRealm.IsMoving());
+        }
+        catch (IpcNotReadyError)
+        {
+            return false;
+        }
+    }
 
     internal static int NumWaypoints()
         => CurrentRoute()?.Remaining ?? 0;

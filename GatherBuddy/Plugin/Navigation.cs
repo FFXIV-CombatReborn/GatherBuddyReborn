@@ -92,6 +92,9 @@ internal static class Navigation
     internal static bool Enabled
         => ActiveBackend != NavBackend.None;
 
+    internal static bool IsControlledElsewhere
+        => MappingTheRealm.Enabled && MappingTheRealmNavigation.IsUsedByOthers();
+
     internal static bool IsAvailable(NavigationPlugin plugin)
         => Resolve(plugin) != NavBackend.None;
 

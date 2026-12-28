@@ -72,6 +72,17 @@ public class RepairNPCNavigator
 
         try
         {
+            if (Navigation.IsControlledElsewhere)
+            {
+                if (Navigation.Path.IsRunning())
+                {
+                    Navigation.Path.Stop();
+                }
+
+                _stateStartTime = DateTime.UtcNow;
+                return;
+            }
+
             switch (_state)
             {
                 case NavigationState.Teleporting:
