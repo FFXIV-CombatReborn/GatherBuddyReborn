@@ -11,6 +11,15 @@ namespace GatherBuddy.Plugin;
 internal static class MappingTheRealmNavigation
 {
     private const float ProgressLookahead = 15f;
+    private const float LandingProbeHeight = 2f;
+    private const float LandingProbeExtent = 0.25f;
+    private const float MaxLandingDistance = 3f;
+    private const float MaxLandingHeightDifference = 2.5f;
+    private const int LandingAttemptTimeoutMs = 1000;
+    private const int LandingSearchTimeoutMs = 6000;
+
+    private static readonly float[] LandingRadii = [2f, 3f, 1f];
+    private static readonly float[] LandingTurns = [0f, 0.5f, 0.25f, 0.75f, 0.125f, 0.625f, 0.875f, 0.375f];
 
     private sealed class Route(Vector3[] waypoints, Vector3 origin, bool fly, bool planned)
     {
@@ -92,6 +101,67 @@ internal static class MappingTheRealmNavigation
         return [.. path];
     }
 
+    internal static async Task<List<Vector3>> PathfindNear(Vector3 from, Vector3 to, bool fly, CancellationToken token)
+    {
+        var path = await Pathfind(from, to, fly, token).ConfigureAwait(false);
+        if (path.Count > 0 || !fly)
+        {
+            return path;
+        }
+
+        var deadline = Environment.TickCount64 + LandingSearchTimeoutMs;
+        var heading = MathF.Atan2(from.Z - to.Z, from.X - to.X);
+        foreach (var radius in LandingRadii)
+        {
+            foreach (var turn in LandingTurns)
+            {
+                if (Environment.TickCount64 >= deadline)
+                {
+                    return [];
+                }
+
+                if (FindLanding(to, radius, heading + turn * MathF.Tau) is not { } landing)
+                {
+                    continue;
+                }
+
+                path = await TryFlyTo(from, landing, token).ConfigureAwait(false);
+                if (path.Count > 0)
+                {
+                    GatherBuddy.Log.Debug($"MappingTheRealm can't land at {to}, landing at {landing} instead.");
+                    return path;
+                }
+            }
+        }
+
+        return [];
+    }
+
+    private static Vector3? FindLanding(Vector3 to, float radius, float angle)
+    {
+        var (sin, cos) = MathF.SinCos(angle);
+        var probe = to + new Vector3(cos * radius, LandingProbeHeight, sin * radius);
+        return MappingTheRealm.GetFloor(probe, true, LandingProbeExtent) is { } floor
+         && Vector2.Distance(new(floor.X, floor.Z), new(to.X, to.Z)) <= MaxLandingDistance
+         && MathF.Abs(floor.Y - to.Y) <= MaxLandingHeightDifference
+                ? floor
+                : null;
+    }
+
+    private static async Task<List<Vector3>> TryFlyTo(Vector3 from, Vector3 landing, CancellationToken token)
+    {
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(token);
+        attempt.CancelAfter(LandingAttemptTimeoutMs);
+        try
+        {
+            return await Pathfind(from, landing, true, attempt.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            return [];
+        }
+    }
+
     internal static bool IsRunning()
         => CurrentRoute() != null;
 
@@ -128,7 +198,7 @@ internal static class MappingTheRealmNavigation
         Vector3[] points = [.. waypoints];
         if (!fly && ShouldReplanWithJumps(points))
         {
-            Start(points, false, false, () => MappingTheRealm.MoveTo(points[^1], false));
+            Start(points, false, true, () => MappingTheRealm.MoveTo(points[^1], false));
             return;
         }
 
