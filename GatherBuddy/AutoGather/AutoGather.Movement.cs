@@ -23,6 +23,10 @@ namespace GatherBuddy.AutoGather
 {
     public partial class AutoGather
     {
+        private const float NodeReachHorizontal = 3.5f;
+        private const float NodeReachVertical = 3f;
+        private Vector3 _lastStraightDescent;
+
         private unsafe void EnqueueDismount()
         {
             TaskManager.Enqueue(StopNavigation);
@@ -206,6 +210,7 @@ namespace GatherBuddy.AutoGather
             StopPathfinding();
 
             _navState = default;
+            _lastStraightDescent = default;
             if (Navigation.Enabled)
             {
                 Navigation.Path.Stop();
@@ -282,7 +287,9 @@ namespace GatherBuddy.AutoGather
 
             if (_navState.direct)
             {
-                _navState.task = Navigation.PathfindCancelable(Player.Position, offsettedDestination, shouldFly, _navState.cts.Token);
+                _navState.task = _navState.offset
+                    ? Navigation.PathfindCancelable(Player.Position, offsettedDestination, shouldFly, _navState.cts.Token)
+                    : Navigation.PathfindNearCancelable(Player.Position, offsettedDestination, shouldFly, _navState.cts.Token);
                 GatherBuddy.Log.Debug($"Starting direct pathfinding to {offsettedDestination} (original: {destination}), flying: {shouldFly}.");
             }
             else
@@ -367,7 +374,18 @@ namespace GatherBuddy.AutoGather
 
             if (path.Count == 0)
             {
-                if (_navState.direct || _navState.stage == PathfindingStage.FallbackDirectPathfinding)
+                if (_navState.offset)
+                {
+                    GatherBuddy.Log.Debug($"Navigation failed to find a path to the offset, falling back to the node.");
+                    _navState.offset = false;
+                    _navState.cts = new CancellationTokenSource();
+                    _navState.task = Navigation.PathfindNearCancelable(player, _navState.destination, _navState.flying, _navState.cts.Token);
+                }
+                else if (TryStraightDescent(player))
+                {
+                    GatherBuddy.Log.Debug($"No ground path from the air to {_navState.destination}, flying straight to it.");
+                }
+                else if (_navState.direct || _navState.stage == PathfindingStage.FallbackDirectPathfinding)
                 {
                     GatherBuddy.Log.Error($"Navigation failed to find a path.");
                     StopNavigation();
@@ -378,7 +396,7 @@ namespace GatherBuddy.AutoGather
                     GatherBuddy.Log.Debug($"Navigation failed to find a combined path, falling back to direct path.");
                     _navState.stage++;
                     _navState.cts = new CancellationTokenSource();
-                    _navState.task = Navigation.PathfindCancelable(player, _navState.destination, _navState.flying, _navState.cts.Token);
+                    _navState.task = Navigation.PathfindNearCancelable(player, _navState.destination, _navState.flying, _navState.cts.Token);
                 }
                 else if (_navState.stage != PathfindingStage.RetryCombinedPathfinding)
                 {
@@ -450,6 +468,22 @@ namespace GatherBuddy.AutoGather
             }
         }
 
+        private bool TryStraightDescent(Vector3 player)
+        {
+            if (_navState.flying || !Dalamud.Conditions[ConditionFlag.InFlight] || Dalamud.Conditions[ConditionFlag.Diving]
+                || Vector2.Distance(player.ToVector2(), _navState.destination.ToVector2()) >= NodeReachHorizontal
+                || Vector3.Distance(player, _lastStraightDescent) < 1f)
+            {
+                return false;
+            }
+
+            _lastStraightDescent = player;
+            _navState.flying = true;
+            Navigation.Path.Stop();
+            Navigation.Path.MoveTo([_navState.destination], true);
+            return true;
+        }
+
         private unsafe void Dismount()
         {
             ActionManager.Instance()->UseAction(ActionType.GeneralAction, 23); // Hotkey Z
@@ -464,7 +498,9 @@ namespace GatherBuddy.AutoGather
             }
 
             var groundPath = await Navigation.PathfindCancelable(point.Value, target, false, token);
-            if (groundPath.Count == 0)
+            if (groundPath.Count == 0
+                || Vector2.Distance(groundPath[^1].ToVector2(), target.ToVector2()) >= NodeReachHorizontal
+                || Math.Abs(groundPath[^1].Y - target.Y) >= NodeReachVertical)
             {
                 return [];
             }
