@@ -219,23 +219,9 @@ public class VendorNavigator
         {
             if (TryGetNearestHousingEntryAetheryte(out var aetheryte, out var horizontalDistance, out var distance)
              && aetheryte != null
-             && horizontalDistance > AetheryteSourceStopApproachDistance)
+             && horizontalDistance > AetheryteSourceStopApproachDistance
+             && TryApproachAethernetSource(aetheryte, horizontalDistance, distance, false, "Firmament entry"))
             {
-                if (Navigation.Path.IsRunning() || Navigation.SimpleMove.PathfindInProgress())
-                {
-                    return true;
-                }
-
-                if (!Navigation.IsReady())
-                {
-                    return true;
-                }
-
-                if (!Navigation.SimpleMove.PathfindAndMoveTo(aetheryte.Position, false))
-                {
-                    LogHousingEntryStatus($"[VendorNavigator] Failed to start movement toward Foundation aetheryte '{aetheryte.Name.TextValue}' before Firmament entry ({distance:F1}m)");
-                }
-
                 return true;
             }
 
@@ -570,6 +556,13 @@ public class VendorNavigator
     private const float AetheryteSourceHorizontalInteractionDistance = 9.0f;
     private const float AetheryteSourceStopApproachDistance = 4.5f;
     private const float AethernetShardInteractionDistance = 4.6f;
+    private const float LifestreamAetheryteDetectionDistance = 11.0f;
+    private const int SourceApproachMaxAttempts = 5;
+    private const double SourceApproachRetryCooldown = 1.0;
+    private const float SourceApproachMinimumProgress = 0.5f;
+    private const float SourceApproachStandOffStep = 1.0f;
+    private const float SourceApproachMeshSearchRadius = 1.0f;
+    private const float SourceApproachRangeMargin = 0.75f;
     private const float LocalAethernetDestinationProximityThreshold = 10.0f;
     private const float LocalAethernetEstimatedInteractionCost = 10.0f;
     private const float LocalAethernetMinimumSavings = 15.0f;
@@ -688,6 +681,10 @@ public class VendorNavigator
     private int _groundRetryCount;
     private DateTime _forceInteractionRangeApproachUntil;
     private DateTime _lastTeleportWaitDiagnosticsLogTime;
+    private ulong _sourceApproachObjectId;
+    private float _sourceApproachBestDistance = float.MaxValue;
+    private int _sourceApproachAttempts;
+    private DateTime _lastSourceApproachTime;
 
     public bool IsReadyToPurchase => _state == State.ReadyToPurchase;
     public bool IsFailed => _state == State.Failed;
@@ -840,6 +837,10 @@ public class VendorNavigator
         _forceInteractionRangeApproachUntil = DateTime.MinValue;
         _teleportWaitStartTime = DateTime.MinValue;
         _lastTeleportWaitDiagnosticsLogTime = DateTime.MinValue;
+        _sourceApproachObjectId = 0;
+        _sourceApproachBestDistance = float.MaxValue;
+        _sourceApproachAttempts = 0;
+        _lastSourceApproachTime = DateTime.MinValue;
     }
 
     private static unsafe void PlaceMapFlag(VendorNpcLocation target)
@@ -1176,31 +1177,11 @@ public class VendorNavigator
             return true;
         }
 
-        var interactionDistance = GetAethernetSourceInteractionDistance(sourceAetheryte);
-        var horizontalInteractionDistance = GetAethernetSourceHorizontalInteractionDistance(sourceAetheryte);
         var sourceReady = IsLifestreamAethernetSourceReady(sourceAetheryte, out var housingShardSourceState);
         var needsApproach = !IsWithinAethernetSourceInteractionRange(sourceAetheryte, sourceHorizontalDistance, sourceDistance)
                          || (!sourceReady && sourceHorizontalDistance > AetheryteSourceStopApproachDistance);
-        if (needsApproach)
+        if (needsApproach && TryApproachAethernetSource(sourceAetheryte, sourceHorizontalDistance, sourceDistance, sourceReady, $"housing shard '{_pendingHousingShardTeleportName}'"))
         {
-            if (Navigation.Path.IsRunning() || Navigation.SimpleMove.PathfindInProgress())
-            {
-                return true;
-            }
-
-            if (!Navigation.IsReady() || !CanIssueHousingEntryAction())
-            {
-                return true;
-            }
-
-            var started = Navigation.SimpleMove.PathfindAndMoveTo(sourceAetheryte.Position, false);
-            if (started)
-            {
-                _lastHousingEntryActionTime = DateTime.UtcNow;
-                return true;
-            }
-
-            LogHousingEntryStatus($"[VendorNavigator] Failed to start movement toward residential aetheryte '{sourceAetheryte.Name.TextValue}' before housing aethernet teleport (horizontal={sourceHorizontalDistance:F1}m, distance={sourceDistance:F1}m, need <= {horizontalInteractionDistance:F1}m horizontal / {interactionDistance:F1}m distance)");
             return true;
         }
 
@@ -1260,31 +1241,20 @@ public class VendorNavigator
             return true;
         }
 
-        var interactionDistance = GetAethernetSourceInteractionDistance(sourceAetheryte);
-        var horizontalInteractionDistance = GetAethernetSourceHorizontalInteractionDistance(sourceAetheryte);
         var sourceReady = IsLifestreamAethernetSourceReady(sourceAetheryte, out var localAethernetSourceState);
         var needsApproach = !IsWithinAethernetSourceInteractionRange(sourceAetheryte, sourceHorizontalDistance, sourceDistance)
                          || (!sourceReady && sourceHorizontalDistance > AetheryteSourceStopApproachDistance);
         if (needsApproach)
         {
-            if (Navigation.Path.IsRunning() || Navigation.SimpleMove.PathfindInProgress())
+            if (!CanIssueTeleportRequest())
             {
                 return true;
             }
 
-            if (!Navigation.IsReady() || !CanIssueTeleportRequest())
+            if (TryApproachAethernetSource(sourceAetheryte, sourceHorizontalDistance, sourceDistance, sourceReady, $"aethernet to '{_pendingAethernetName}'"))
             {
                 return true;
             }
-
-            var started = Navigation.SimpleMove.PathfindAndMoveTo(sourceAetheryte.Position, false);
-            if (started)
-            {
-                return true;
-            }
-
-            LogHousingEntryStatus($"[VendorNavigator] Failed to start movement toward local aetheryte source '{sourceAetheryte.Name.TextValue}' before aethernet to '{_pendingAethernetName}' (horizontal={sourceHorizontalDistance:F1}m, distance={sourceDistance:F1}m, need <= {horizontalInteractionDistance:F1}m horizontal / {interactionDistance:F1}m distance)");
-            return true;
         }
 
         if (Navigation.Path.IsRunning())
@@ -2195,25 +2165,107 @@ public class VendorNavigator
             return false;
         }
 
+        return TryApproachAethernetSource(aetheryte, horizontalDistance, distance, false, "housing ward entry");
+    }
+
+    private bool TryApproachAethernetSource(IGameObject source, float horizontalDistance, float distance, bool sourceReady, string purpose)
+    {
         if (Navigation.Path.IsRunning() || Navigation.SimpleMove.PathfindInProgress())
         {
             return true;
         }
 
-        if (!CanIssueHousingEntryAction())
+        if (sourceReady)
         {
             return false;
         }
 
-        var started = Navigation.SimpleMove.PathfindAndMoveTo(aetheryte.Position, false);
-        if (started)
+        if (!Navigation.IsReady())
         {
-            _lastHousingEntryActionTime = DateTime.UtcNow;
             return true;
         }
 
-        LogHousingEntryStatus($"[VendorNavigator] Failed to start movement toward city aetheryte '{aetheryte.Name.TextValue}' ({distance:F1}m)");
-        return false;
+        var now = DateTime.UtcNow;
+        if ((now - _lastSourceApproachTime).TotalSeconds < SourceApproachRetryCooldown)
+        {
+            return true;
+        }
+
+        if (_sourceApproachObjectId != source.GameObjectId || distance <= _sourceApproachBestDistance - SourceApproachMinimumProgress)
+        {
+            _sourceApproachObjectId = source.GameObjectId;
+            _sourceApproachBestDistance = distance;
+            _sourceApproachAttempts = 0;
+        }
+
+        var withinRange = IsWithinAethernetSourceInteractionRange(source, horizontalDistance, distance);
+        var attemptsExhausted = _sourceApproachAttempts >= SourceApproachMaxAttempts;
+        if (attemptsExhausted && !withinRange)
+        {
+            GatherBuddy.Log.Error($"[VendorNavigator] Could not get within range of '{source.Name.TextValue}' for {purpose} after {_sourceApproachAttempts} attempts (horizontal={horizontalDistance:F1}m, distance={distance:F1}m, need <= {GetAethernetSourceHorizontalInteractionDistance(source):F1}m horizontal / {GetAethernetSourceInteractionDistance(source):F1}m distance)");
+            StopPathing();
+            _state = State.Failed;
+            return true;
+        }
+
+        _lastSourceApproachTime = now;
+        var approachPoint = attemptsExhausted
+            ? null
+            : FindAethernetSourceApproachPoint(source, withinRange ? distance - SourceApproachMinimumProgress : float.MaxValue, _sourceApproachAttempts);
+        if (withinRange && !approachPoint.HasValue)
+        {
+            return false;
+        }
+
+        ++_sourceApproachAttempts;
+        var destination = approachPoint ?? source.Position;
+        GatherBuddy.Log.Debug($"[VendorNavigator] Approaching '{source.Name.TextValue}' at {destination} for {purpose} (attempt {_sourceApproachAttempts}/{SourceApproachMaxAttempts}, horizontal={horizontalDistance:F1}m, distance={distance:F1}m)");
+        if (!Navigation.SimpleMove.PathfindAndMoveTo(destination, false))
+        {
+            GatherBuddy.Log.Debug($"[VendorNavigator] Failed to start movement toward '{source.Name.TextValue}' for {purpose}");
+        }
+
+        return true;
+    }
+
+    private static Vector3? FindAethernetSourceApproachPoint(IGameObject source, float maximumDistance, int skipCount)
+    {
+        var player = Dalamud.Objects.LocalPlayer;
+        if (player == null)
+        {
+            return null;
+        }
+
+        var direction = new Vector3(player.Position.X - source.Position.X, 0f, player.Position.Z - source.Position.Z);
+        direction = direction.LengthSquared() < 0.01f ? Vector3.UnitZ : Vector3.Normalize(direction);
+
+        var usableDistance = source.ObjectKind == ObjectKind.Aetheryte ? LifestreamAetheryteDetectionDistance : AethernetShardInteractionDistance;
+        maximumDistance = MathF.Min(maximumDistance, usableDistance - SourceApproachRangeMargin);
+        Vector3? approachPoint = null;
+        for (var standOff = usableDistance - SourceApproachStandOffStep; standOff > 0f; standOff -= SourceApproachStandOffStep)
+        {
+            foreach (var angle in VendorApproachCandidateAngles)
+            {
+                var candidate = source.Position + RotateHorizontal(direction, angle) * standOff;
+                if (Navigation.Query.Mesh.NearestPoint(candidate, SourceApproachMeshSearchRadius, VendorApproachFloorSearchHeight) is not { } point)
+                {
+                    continue;
+                }
+
+                if (Vector3.Distance(point, source.Position) > maximumDistance)
+                {
+                    continue;
+                }
+
+                approachPoint = point;
+                if (skipCount-- <= 0)
+                {
+                    return approachPoint;
+                }
+            }
+        }
+
+        return approachPoint;
     }
 
     private static bool TryGetNearestHousingEntryAetheryte(out IGameObject? aetheryte, out float horizontalDistance, out float distance)

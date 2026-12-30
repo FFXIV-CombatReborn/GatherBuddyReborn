@@ -76,19 +76,30 @@ public static class GatherableSources
             _ => TimeInterval.Invalid,
         };
 
-    public static ILocation? PredictLocation(IGatherable item)
+    public static Dictionary<uint, ILocation> TargetLocations()
     {
+        var targets = new Dictionary<uint, ILocation>();
         if (GatherBuddy.AutoGather is { } autoGather)
         {
             foreach (var target in autoGather.ItemsToGather)
             {
-                if (target.Item.ItemId == item.ItemId)
-                {
-                    return target.Location;
-                }
+                targets.TryAdd(target.Item.ItemId, target.Location);
             }
         }
 
+        return targets;
+    }
+
+    public static (ILocation Location, TimeInterval Uptime) PlannedLocation(IGatherable item, ILocation? preferredLocation,
+        Dictionary<uint, ILocation> targetLocations)
+    {
+        var (bestLocation, bestUptime) = GatherBuddy.UptimeManager.BestLocation(item);
+        var location = preferredLocation ?? targetLocations.GetValueOrDefault(item.ItemId) ?? PredictLocation(item) ?? bestLocation;
+        return (location, location == bestLocation ? bestUptime : Uptime(item, location, GatherBuddy.Time.ServerTime));
+    }
+
+    private static ILocation? PredictLocation(IGatherable item)
+    {
         var locations = Locations(item);
         if (locations.Count == 0)
         {

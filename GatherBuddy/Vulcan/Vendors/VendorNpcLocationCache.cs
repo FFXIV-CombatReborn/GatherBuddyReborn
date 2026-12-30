@@ -20,6 +20,7 @@ public static class VendorNpcLocationCache
     private const uint LimsaLowerDecksTerritoryId = 129u;
     private const uint OldGridaniaTerritoryId = 133u;
     private const float EulmoreUpperLevelMinY = 60f;
+    private const int LgbLayerChunkIdOffset = 12;
     private readonly record struct VendorNpcLocationOverride(uint? TerritoryId = null, uint? MapRowId = null, Vector3? Position = null);
     private static readonly Lock BuildLock = new();
     private static readonly Lock SupplementalNpcPlacesLock = new();
@@ -210,15 +211,16 @@ public static class VendorNpcLocationCache
                 ResolveFromDataShare(result, vendorNpcIds, npcNames, mapSheet);
                 ResolveFromLevelSheet(result, vendorNpcIds, npcNames, mapSheet);
                 ResolveFromSupplementalNpcPlaces(result, vendorNpcIds, npcNames, mapSheet);
-                ResolveFromLgb(result, vendorNpcIds, npcNames, mapSheet);
+                ResolveFromLgb(result, vendorNpcIds, npcNames, mapSheet, "planevent.lgb");
             }
             else
             {
-                ResolveFromLgb(result, vendorNpcIds, npcNames, mapSheet);
+                ResolveFromLgb(result, vendorNpcIds, npcNames, mapSheet, "planevent.lgb");
                 ResolveFromLevelSheet(result, vendorNpcIds, npcNames, mapSheet);
                 ResolveFromSupplementalNpcPlaces(result, vendorNpcIds, npcNames, mapSheet);
                 ResolveFromDataShare(result, vendorNpcIds, npcNames, mapSheet);
             }
+            ResolveFromLgb(result, GetNpcIdsWithoutHeight(result, vendorNpcIds), npcNames, mapSheet, "planner.lgb");
             ResolveFromKnownNpcOverrides(result, vendorNpcIds, npcNames, mapSheet);
 
             _locations = result;
@@ -462,6 +464,11 @@ public static class VendorNpcLocationCache
 
             if (cmp == 0)
             {
+                cmp = GetLocationHeightPriority(a.Location).CompareTo(GetLocationHeightPriority(b.Location));
+            }
+
+            if (cmp == 0)
+            {
                 cmp = a.Location.MapRowId.CompareTo(b.Location.MapRowId);
             }
 
@@ -600,7 +607,8 @@ public static class VendorNpcLocationCache
         Dictionary<uint, List<VendorNpcLocation>> result,
         IReadOnlySet<uint> vendorNpcIds,
         IReadOnlyDictionary<uint, string> npcNames,
-        ExcelSheet<Map> mapSheet)
+        ExcelSheet<Map> mapSheet,
+        string fileName)
     {
         var candidateNpcIds = new HashSet<uint>();
         foreach (var id in vendorNpcIds)
@@ -640,7 +648,7 @@ public static class VendorNpcLocationCache
                     continue;
                 }
 
-                var lgb = Dalamud.GameData.GetFile<LgbFile>($"bg/{bg.Substring(0, levelIdx + 1)}level/planevent.lgb");
+                var lgb = LoadLgbFile($"bg/{bg.Substring(0, levelIdx + 1)}level/{fileName}");
                 if (lgb == null)
                 {
                     continue;
@@ -685,7 +693,17 @@ public static class VendorNpcLocationCache
             }
         }
 
-        GatherBuddy.Log.Debug($"[VendorNpcLocationCache] LGB pass resolved {CountResolvedNpcIds(result, vendorNpcIds, mapSheet) - before} NPCs");
+        GatherBuddy.Log.Debug($"[VendorNpcLocationCache] {fileName} pass resolved {CountResolvedNpcIds(result, vendorNpcIds, mapSheet) - before} NPCs");
+    }
+
+    private static LgbFile? LoadLgbFile(string path)
+    {
+        var file = Dalamud.GameData.GetFile(path);
+        return file != null
+            && file.Data.Length >= LgbLayerChunkIdOffset + 4
+            && file.Data.AsSpan(LgbLayerChunkIdOffset, 4).SequenceEqual("LGP1"u8)
+                ? Dalamud.GameData.GetFile<LgbFile>(path)
+                : null;
     }
 
     private static void ResolveFromKnownNpcOverrides(
@@ -710,6 +728,20 @@ public static class VendorNpcLocationCache
 
             AddLocation(result, vendorLocation, mapSheet);
         }
+    }
+
+    private static HashSet<uint> GetNpcIdsWithoutHeight(IReadOnlyDictionary<uint, List<VendorNpcLocation>> result, IReadOnlySet<uint> vendorNpcIds)
+    {
+        var npcIds = new HashSet<uint>();
+        foreach (var id in vendorNpcIds)
+        {
+            if (!result.TryGetValue(id, out var locations) || locations.Count == 0 || GetLocationHeightPriority(locations[0]) != 0)
+            {
+                npcIds.Add(id);
+            }
+        }
+
+        return npcIds;
     }
 
     private static HashSet<uint> GetPendingNpcIds(

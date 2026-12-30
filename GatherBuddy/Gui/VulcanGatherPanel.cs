@@ -446,18 +446,14 @@ public class VulcanGatherPanel
          || _cachedTerritoryId != territoryId
          || nowUtc - _cachedGroupsAt >= CacheTtl)
         {
-            var now = GatherBuddy.Time.ServerTime;
+            var targetLocations = GatherableSources.TargetLocations();
             var data = new List<(IGatherable Item, ILocation Location, TimeInterval Uptime, uint Quantity, int ListIndex, bool Enabled, ILocation? PreferredLocation)>(visibleItemIndices.Count);
 
             foreach (var idx in visibleItemIndices)
             {
                 var item = list.Items[idx];
                 var prefLoc = list.PreferredLocations.GetValueOrDefault(item);
-                var (bestLoc, bestTime) = GatherBuddy.UptimeManager.BestLocation(item);
-                var loc = prefLoc ?? GatherableSources.PredictLocation(item) ?? bestLoc;
-                var uptime = loc == bestLoc
-                    ? bestTime
-                    : GatherableSources.Uptime(item, loc, now);
+                var (loc, uptime) = GatherableSources.PlannedLocation(item, prefLoc, targetLocations);
                 var quantity = list.Quantities.TryGetValue(item, out var q) ? q : 1u;
                 var enabled = list.EnabledItems[item];
 

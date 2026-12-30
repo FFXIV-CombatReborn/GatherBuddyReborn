@@ -1409,15 +1409,12 @@ public static class GatherRouteTable
     }
 
     private static long TravelSortKey(RouteRow row, ushort streamX, ushort streamY, ushort plane)
-    {
-        var ae = row.Aetheryte;
-        if (ae == null && row.Location?.ClosestAetheryte != null)
-        {
-            ae = row.Location.ClosestAetheryte;
-        }
+        => TravelSortKey(row.Aetheryte ?? row.Location?.ClosestAetheryte, row.TerritoryId, streamX, streamY, plane);
 
-        if (ae == null && row.TerritoryId != 0
-            && GatherBuddy.GameData.Territories.TryGetValue(row.TerritoryId, out var territory)
+    internal static long TravelSortKey(GbrAetheryte? ae, uint territoryId, ushort streamX, ushort streamY, ushort plane)
+    {
+        if (ae == null && territoryId != 0
+            && GatherBuddy.GameData.Territories.TryGetValue(territoryId, out var territory)
             && territory.Aetherytes.Count > 0)
         {
             var bestDistance = long.MaxValue;
@@ -1440,7 +1437,7 @@ public static class GatherRouteTable
         return ae.AetherDistance(streamX, streamY, plane);
     }
 
-    private static (ushort X, ushort Y, ushort Plane) GetPlayerAetherStream()
+    internal static (ushort X, ushort Y, ushort Plane) GetPlayerAetherStream()
     {
         try
         {
