@@ -105,6 +105,7 @@ internal sealed partial class GatherBuddySettings
                 Toggle(() => Config.ShowGatherWindowTimers),
                 Toggle(() => Config.ShowGatherWindowAlarms),
                 Toggle(() => Config.SortGatherWindowByUptime),
+                Toggle(() => Config.SortGatherWindowByRegion),
                 Toggle(() => Config.ShowGatherWindowOnlyAvailable),
                 Toggle(() => Config.HideGatherWindowCompletedItems),
                 Toggle(() => Config.HideGatherWindowInDuty),

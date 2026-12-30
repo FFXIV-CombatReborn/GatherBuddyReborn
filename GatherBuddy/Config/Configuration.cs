@@ -361,6 +361,9 @@ public partial class Configuration : IPluginConfiguration
     [Setting("Sort gather window by uptime", "Sort the items in the gather window by their uptimes.")]
     public bool SortGatherWindowByUptime { get; set; } = false;
     [Node("gatherwindow")]
+    [Setting("Sort gather window by region", "Group the items in the gather window under a header for each region. Click a header to fold it. Also works together with sorting by uptime.", Keywords = "zone group location")]
+    public bool SortGatherWindowByRegion { get; set; } = false;
+    [Node("gatherwindow")]
     [Setting("Show only available items", "Only show the items from your gather window setup that are available right now.")]
     public bool ShowGatherWindowOnlyAvailable { get; set; } = false;
     [Node("gatherwindow")]

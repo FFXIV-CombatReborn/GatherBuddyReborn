@@ -380,12 +380,15 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
 {
     private readonly List<(IGatherable Item, ILocation Location, TimeInterval Uptime, uint Quantity)> _data = [];
     private readonly Dictionary<IGatherable, long> _quantities = [];
-    private readonly List<int> _inventoryCounts = [];
+    private readonly List<int?> _inventoryCounts = [];
+    private readonly Dictionary<uint, (TimeInterval Uptime, long Travel)> _regions = [];
+    private readonly HashSet<uint> _collapsedRegions = [];
     private int _autoGatherRevision = -1;
     private int _presetRevision = -1;
     private TimeStamp _lastRefreshTime;
     private long _lastRefreshTick;
     private bool _lastSortByUptime;
+    private bool _lastSortByRegion;
     private uint _lastTerritory;
     private int _deleteSet = -1;
     private int _deleteItemIdx = -1;
@@ -467,43 +470,43 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
         var showTimers = GatherBuddy.Config.ShowGatherWindowTimers;
         var maxItemW = 0f;
         var maxTimerW = 0f;
+        var maxRegionW = 0f;
+        var cellPadX = M3.Space2;
+        var lineH = ImGui.GetTextLineHeight();
+        var now = GatherBuddy.Time.ServerTime;
         _inventoryCounts.Clear();
-        if (autoSizeWidth)
+        foreach (var (item, loc, time, quantity) in _data)
         {
-            _inventoryCounts.Capacity = System.Math.Max(_inventoryCounts.Capacity, _data.Count);
-            var lineH = ImGui.GetTextLineHeight();
-            var now = GatherBuddy.Time.ServerTime;
-            var onlyAvail = GatherBuddy.Config.ShowGatherWindowOnlyAvailable;
-            var hideCompleted = GatherBuddy.Config.HideGatherWindowCompletedItems;
-            foreach (var (item, _, time, quantity) in _data)
+            var visibleCount = VisibleInventoryCount(item, time, quantity);
+            _inventoryCounts.Add(visibleCount);
+            if (!autoSizeWidth || visibleCount is not { } invCount)
             {
-                if (onlyAvail && time.Start > now)
-                {
-                    _inventoryCounts.Add(0);
-                    continue;
-                }
+                continue;
+            }
 
-                var invCount = item.GetTotalCount(plugin.AutoGatherListsManager.UsesRetainerInventory(item));
-                _inventoryCounts.Add(invCount);
-
-                if (quantity > 0 && invCount >= quantity && hideCompleted)
+            if (_lastSortByRegion)
+            {
+                var territory = RegionOf(loc);
+                maxRegionW = MathF.Max(maxRegionW, lineH + M3.Space1 + ImGui.CalcTextSize(RegionName(territory)).X + 4f * M3.Scale);
+                if (_collapsedRegions.Contains(territory.Id))
                 {
                     continue;
                 }
+            }
 
-                var qtyText = quantity > 0 ? $" ({invCount}/{quantity})" : string.Empty;
-                var label = $"{item.Name[GatherBuddy.Language]}{qtyText}";
-                maxItemW = MathF.Max(maxItemW, lineH + M3.Space1 + ImGui.CalcTextSize(label).X + 4f * M3.Scale);
-                if (showTimers && !time.Equals(TimeInterval.Always))
-                {
-                    var timerText = TimeInterval.DurationString(time.Start <= now ? time.End : time.Start, now, false);
-                    maxTimerW = MathF.Max(maxTimerW, ImGui.CalcTextSize(timerText).X + 4f * M3.Scale);
-                }
+            var qtyText = quantity > 0 ? $" ({invCount}/{quantity})" : string.Empty;
+            var label = $"{item.Name[GatherBuddy.Language]}{qtyText}";
+            maxItemW = MathF.Max(maxItemW, lineH + M3.Space1 + ImGui.CalcTextSize(label).X + 4f * M3.Scale);
+            if (showTimers && !time.Equals(TimeInterval.Always))
+            {
+                var timerText = TimeInterval.DurationString(time.Start <= now ? time.End : time.Start, now, false);
+                maxTimerW = MathF.Max(maxTimerW, ImGui.CalcTextSize(timerText).X + 4f * M3.Scale);
             }
         }
 
+        maxItemW = MathF.Max(maxItemW, maxRegionW - (maxTimerW > 0f ? maxTimerW + (cellPadX * 2f) : 0f));
+
         using var tableStyle = M3Table.PushStyle();
-        var cellPadX = M3.Space2;
         using var cellPad = ImRaii.PushStyle(ImGuiStyleVar.CellPadding, new Vector2(cellPadX, M3.Space1 * 0.5f));
         using var table = ImRaii.Table("##table", showTimers ? 2 : 1,
             ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
@@ -526,11 +529,31 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
                 }
             }
 
+            uint? region = null;
             for (var i = 0; i < _data.Count; i++)
             {
+                if (_inventoryCounts[i] is not { } inventoryCount)
+                {
+                    continue;
+                }
+
                 var (item, loc, time, quantity) = _data[i];
-                int? precomputed = autoSizeWidth && i < _inventoryCounts.Count ? _inventoryCounts[i] : null;
-                DrawItem(item, loc, time, quantity, precomputed);
+                if (_lastSortByRegion)
+                {
+                    var territory = RegionOf(loc);
+                    if (region != territory.Id)
+                    {
+                        region = territory.Id;
+                        DrawRegionHeader(territory);
+                    }
+
+                    if (_collapsedRegions.Contains(territory.Id))
+                    {
+                        continue;
+                    }
+                }
+
+                DrawItem(item, loc, time, quantity, inventoryCount);
             }
         }
 
@@ -595,15 +618,19 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
 
         var now = GatherBuddy.Time.ServerTime;
         var sortByUptime = GatherBuddy.Config.SortGatherWindowByUptime;
+        var sortByRegion = GatherBuddy.Config.SortGatherWindowByRegion;
         var territory = Dalamud.ClientState.TerritoryType;
         var nowTick = Environment.TickCount64;
         if (listsChanged || now != _lastRefreshTime || nowTick - _lastRefreshTick >= 250
-         || sortByUptime != _lastSortByUptime || territory != _lastTerritory)
+         || sortByUptime != _lastSortByUptime || sortByRegion != _lastSortByRegion || territory != _lastTerritory)
         {
             _data.Clear();
+            var targetLocations = sortByRegion ? GatherableSources.TargetLocations() : null;
             foreach (var (item, quantity) in _quantities)
             {
-                var (loc, time) = GatherBuddy.UptimeManager.BestLocation(item);
+                var (loc, time) = targetLocations != null && quantity > 0
+                    ? GatherableSources.PlannedLocation(item, plugin.AutoGatherListsManager.GetPreferredLocation(item), targetLocations)
+                    : GatherBuddy.UptimeManager.BestLocation(item);
                 _data.Add((item, loc, time, (uint)quantity));
             }
 
@@ -612,11 +639,17 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
                 _data.StableSort(static (x, y) => x.Uptime.Compare(y.Uptime));
             }
 
+            if (sortByRegion)
+            {
+                SortDataByRegion(sortByUptime);
+            }
+
             _autoGatherRevision = agRevision;
             _presetRevision = presetRevision;
             _lastRefreshTime = now;
             _lastRefreshTick = nowTick;
             _lastSortByUptime = sortByUptime;
+            _lastSortByRegion = sortByRegion;
             _lastTerritory = territory;
         }
 
@@ -641,20 +674,106 @@ internal sealed class GatherWindowContent(GatherBuddy plugin)
         return true;
     }
 
-    private void DrawItem(IGatherable item, ILocation loc, TimeInterval time, uint quantity, int? precomputedInventoryCount = null)
+    private void SortDataByRegion(bool sortByUptime)
+    {
+        var (streamX, streamY, plane) = GatherRouteTable.GetPlayerAetherStream();
+        _regions.Clear();
+        foreach (var (item, loc, time, quantity) in _data)
+        {
+            var territory = RegionOf(loc).Id;
+            var travel = GatherRouteTable.TravelSortKey(loc?.ClosestAetheryte, territory, streamX, streamY, plane);
+            var uptime = sortByUptime && VisibleInventoryCount(item, time, quantity) != null ? time : TimeInterval.Always;
+            if (_regions.TryGetValue(territory, out var region))
+            {
+                uptime = uptime.Compare(region.Uptime) < 0 ? uptime : region.Uptime;
+                travel = System.Math.Min(travel, region.Travel);
+            }
+
+            _regions[territory] = (uptime, travel);
+        }
+
+        _data.StableSort((x, y) =>
+        {
+            var lhs = RegionOf(x.Location);
+            var rhs = RegionOf(y.Location);
+            if (lhs.Id == rhs.Id)
+            {
+                return 0;
+            }
+
+            var (lhsUptime, lhsTravel) = _regions[lhs.Id];
+            var (rhsUptime, rhsTravel) = _regions[rhs.Id];
+            var c = lhsUptime.Compare(rhsUptime);
+            if (c != 0)
+            {
+                return c;
+            }
+
+            c = lhsTravel.CompareTo(rhsTravel);
+            if (c != 0)
+            {
+                return c;
+            }
+
+            c = StringComparer.OrdinalIgnoreCase.Compare(lhs.Name, rhs.Name);
+            return c != 0 ? c : lhs.Id.CompareTo(rhs.Id);
+        });
+    }
+
+    private int? VisibleInventoryCount(IGatherable item, TimeInterval time, uint quantity)
     {
         if (GatherBuddy.Config.ShowGatherWindowOnlyAvailable && time.Start > GatherBuddy.Time.ServerTime)
         {
-            return;
+            return null;
         }
 
-        var inventoryCount = precomputedInventoryCount ?? item.GetTotalCount(plugin.AutoGatherListsManager.UsesRetainerInventory(item));
+        var inventoryCount = item.GetTotalCount(plugin.AutoGatherListsManager.UsesRetainerInventory(item));
+        return quantity > 0 && inventoryCount >= quantity && GatherBuddy.Config.HideGatherWindowCompletedItems ? null : inventoryCount;
+    }
 
-        if (quantity > 0 && inventoryCount >= quantity && GatherBuddy.Config.HideGatherWindowCompletedItems)
+    private static Territory RegionOf(ILocation? location)
+        => location?.Territory ?? Territory.Invalid;
+
+    private static string RegionName(Territory territory)
+        => territory.Name.Length > 0 ? territory.Name : "Unknown region";
+
+    private void DrawRegionHeader(Territory territory)
+    {
+        ImGui.TableNextRow();
+        ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0, 0);
+        if (!ImGui.TableNextColumn())
         {
             return;
         }
 
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(M3.Space1, 0f));
+        var pos = ImGui.GetCursorScreenPos();
+        var lineH = ImGui.GetTextLineHeight();
+        if (ImGui.Selectable($"##gw_region_{territory.Id}", false, ImGuiSelectableFlags.SpanAllColumns)
+         && !_collapsedRegions.Remove(territory.Id))
+        {
+            _collapsedRegions.Add(territory.Id);
+        }
+
+        var right = ImGui.GetItemRectMax().X;
+        var textX = pos.X + lineH + M3.Space1;
+        var fullName = RegionName(territory);
+        var name = M3Navigation.Truncate(fullName, MathF.Max(1f, right - M3.Space2 - textX));
+        if (!ReferenceEquals(name, fullName))
+        {
+            M3Tooltip.Hovered(fullName);
+        }
+
+        var drawList = ImGui.GetWindowDrawList();
+        var clipMax = drawList.GetClipRectMax();
+        drawList.PushClipRect(drawList.GetClipRectMin(), clipMax with { X = MathF.Max(clipMax.X, right) }, false);
+        M3Draw.Chevron(drawList, pos + new Vector2(lineH * 0.5f), _collapsedRegions.Contains(territory.Id) ? 0f : 1f, M3.Scheme.Primary);
+        drawList.AddText(new Vector2(textX, pos.Y), M3.TextU32(M3.Scheme.Primary), name);
+        drawList.PopClipRect();
+    }
+
+    private void DrawItem(IGatherable item, ILocation loc, TimeInterval time, uint quantity, int inventoryCount)
+    {
         var hasPredatorIssue = GatherWindow.HasPredatorTimerIssue(item);
 
         ImGui.TableNextRow();

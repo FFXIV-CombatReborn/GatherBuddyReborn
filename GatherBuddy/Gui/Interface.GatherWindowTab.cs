@@ -135,7 +135,7 @@ public partial class Interface
 
         row.Next(ImGui.GetFrameHeight(), M3.Space2);
         M3Widgets.HelpMarker(
-            "If the gather window is not sorted by uptimes, items are added once each, in the order of the enabled presets and then their items.\n"
+            "If the gather window is not sorted by uptimes or region, items are added once each, in the order of the enabled presets and then their items.\n"
           + "Drag presets in the list to move them.\n"
           + "Drag items in a preset to move them.\n"
           + "Drag an item onto another preset in the list to move it there.\n"
